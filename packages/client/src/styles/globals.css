@@ -8758,3 +8758,8 @@ html[data-marinara-reduced-effects="true"] .mari-window {
   outline-offset: 3px;
   border-radius: 0.5rem;
 }
+
+/* The settings field supplies its own accessible clear button. */
+.mari-settings-search-header input[type="search"]::-webkit-search-cancel-button {
+  appearance: none;
+}

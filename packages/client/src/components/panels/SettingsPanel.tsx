@@ -1732,8 +1732,8 @@ export function SettingsPanel() {
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();
-              setSearchOpen(false);
               searchInputRef.current?.focus();
+              setSearchOpen(false);
             }
           }}
         >
@@ -1807,7 +1807,7 @@ export function SettingsPanel() {
               <h2 className="text-sm font-semibold text-[var(--foreground)]">
                 {focusedSection
                   ? localize(focusedSection.label)
-                  : t(showAll ? "settings.navigation.allInCategory" : "settings.navigation.topics")}
+                  : t(showAll ? "settings.navigation.allInView" : "settings.navigation.topics")}
               </h2>
             </div>
             <button
