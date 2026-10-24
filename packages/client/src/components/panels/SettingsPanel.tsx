@@ -1609,7 +1609,6 @@ export function SettingsPanel() {
           onClick={() => {
             setAppearanceGroup(mode);
             setFocusedSectionId(null);
-            setShowAll(false);
           }}
           className={cn(
             SETTINGS_BUTTON_CLASS,
@@ -1690,7 +1689,7 @@ export function SettingsPanel() {
               type="button"
               role="tab"
               aria-selected={settingsTab === tab.id}
-              aria-controls={`settings-panel-${tab.id}`}
+              aria-controls={browsing ? `settings-topics-${tab.id}` : `settings-panel-${tab.id}`}
               tabIndex={settingsTab === tab.id ? 0 : -1}
               onClick={() => browseCategory(tab.id)}
               onKeyDown={(event) => {
@@ -1823,7 +1822,12 @@ export function SettingsPanel() {
           </div>
 
           {browsing && (
-            <div className="min-h-0 flex-1 overflow-y-auto p-3">
+            <div
+              id={`settings-topics-${settingsTab}`}
+              role="tabpanel"
+              aria-labelledby={`settings-tab-${settingsTab}`}
+              className="min-h-0 flex-1 overflow-y-auto p-3"
+            >
               {modeNavigation}
               <p className="my-3 text-xs leading-relaxed text-[var(--muted-foreground)]">
                 {t(activeTab.descriptionKey)}

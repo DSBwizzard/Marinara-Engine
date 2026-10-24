@@ -1659,11 +1659,11 @@ export function searchSettings(
   localize: (englishText: string) => string,
   t: SettingsTranslate,
 ): SettingsSearchResult[] {
-  const normalized = query.trim().toLocaleLowerCase();
+  const normalized = query.trim().toLowerCase();
   if (!normalized) return [];
   const parts = normalized.split(/\s+/u).filter(Boolean);
   const score = (labels: string[], aliases: readonly string[], descriptions: string[], context: string[]) => {
-    const lower = (values: readonly string[]) => values.map((value) => value.toLocaleLowerCase());
+    const lower = (values: readonly string[]) => values.map((value) => value.toLowerCase());
     const label = lower(labels);
     const alias = lower(aliases);
     const description = lower(descriptions);
