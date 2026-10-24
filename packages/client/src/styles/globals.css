@@ -8751,3 +8751,10 @@ html[data-marinara-reduced-effects="true"] .mari-window {
 [data-drag-source="true"] {
   opacity: 0.5;
 }
+
+/* Keep the destination visible after opening a search result. */
+.mari-settings-panel-chrome [data-settings-search-target] {
+  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  outline-offset: 3px;
+  border-radius: 0.5rem;
+}

@@ -1659,44 +1659,59 @@ export function searchSettings(
   localize: (englishText: string) => string,
   t: SettingsTranslate,
 ): SettingsSearchResult[] {
-  const normalized = query.trim().toLowerCase();
+  const normalized = query.trim().toLocaleLowerCase();
   if (!normalized) return [];
   const parts = normalized.split(/\s+/u).filter(Boolean);
-
-  const controlResults = SETTINGS_SEARCHABLE_CONTROLS.flatMap((control) => {
+  const score = (labels: string[], aliases: readonly string[], descriptions: string[], context: string[]) => {
+    const lower = (values: readonly string[]) => values.map((value) => value.toLocaleLowerCase());
+    const label = lower(labels);
+    const alias = lower(aliases);
+    const description = lower(descriptions);
+    const fields = [label, alias, description, lower(context)];
+    if (!parts.every((part) => fields.some((group) => group.some((value) => value.includes(part))))) return 0;
+    if (label.some((value) => value === normalized)) return 1000;
+    if (label.some((value) => value.startsWith(normalized))) return 900;
+    if (label.some((value) => value.includes(normalized))) return 800;
+    return parts.reduce(
+      (total, part) =>
+        total +
+        (label.some((value) => value.includes(part))
+          ? 100
+          : alias.some((value) => value.includes(part))
+            ? 70
+            : description.some((value) => value.includes(part))
+              ? 30
+              : 5),
+      0,
+    );
+  };
+  const ranked: { result: SettingsSearchResult; score: number }[] = [];
+  for (const control of SETTINGS_SEARCHABLE_CONTROLS) {
     const section = SETTINGS_SECTION_BY_ID.get(control.sectionId);
-    if (!section) return [];
-    // Both the English and the translated copy match, so a query works in either language.
-    const haystack = [
-      control.label,
-      settingsControlLabel(control, t),
-      control.description,
-      settingsControlDescription(control, t),
-      control.kind,
-      localize(control.kind),
-      section.label,
-      localize(section.label),
-      section.description,
-      localize(section.description),
-      ...control.aliases,
-    ]
-      .join(" ")
-      .toLowerCase();
-    return parts.every((part) => haystack.includes(part)) ? [{ type: "control" as const, control, section }] : [];
-  });
-
-  const sectionResults = SETTINGS_SECTIONS.filter((section) => {
-    const haystack = [
-      section.label,
-      localize(section.label),
-      section.description,
-      localize(section.description),
-      ...section.aliases,
-    ]
-      .join(" ")
-      .toLowerCase();
-    return parts.every((part) => haystack.includes(part));
-  }).map((section) => ({ type: "section" as const, section }));
-
-  return [...controlResults, ...sectionResults];
+    if (!section) continue;
+    const value = score(
+      [control.label, settingsControlLabel(control, t)],
+      [...control.aliases, ...(control.keywords ?? [])],
+      [control.description, settingsControlDescription(control, t)],
+      [
+        control.kind,
+        localize(control.kind),
+        section.label,
+        localize(section.label),
+        section.description,
+        localize(section.description),
+      ],
+    );
+    if (value) ranked.push({ result: { type: "control", control, section }, score: value });
+  }
+  for (const section of SETTINGS_SECTIONS) {
+    const value = score(
+      [section.label, localize(section.label)],
+      section.aliases,
+      [section.description, localize(section.description)],
+      [],
+    );
+    if (value) ranked.push({ result: { type: "section", section }, score: value - 1 });
+  }
+  return ranked.sort((a, b) => b.score - a.score).map(({ result }) => result);
 }

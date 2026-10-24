@@ -43,7 +43,6 @@ import {
   settingsControlLabel,
   type SettingsSearchResult,
   type SettingsSectionId,
-  type SettingsSectionMeta,
   type SettingsTabId,
 } from "../../lib/settings-registry";
 import { cn, copyToClipboard } from "../../lib/utils";
@@ -121,6 +120,8 @@ import {
   Trash2,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Loader2,
   Search,
   Palette,
@@ -132,7 +133,6 @@ import {
   Paintbrush,
   AlertTriangle,
   ShieldAlert,
-  Tag,
   Code,
   Plus,
   Save,
@@ -191,6 +191,8 @@ import {
   SETTINGS_PRIMARY_BUTTON_CLASS,
   SETTINGS_PRIMARY_FULL_BUTTON_CLASS,
   SettingsIntro,
+  SettingsFocusContext,
+  SettingsTopic,
   SettingsSection,
   SettingsSwitch,
   ToggleSetting,
@@ -1498,7 +1500,6 @@ function appearanceGroupForSection(id: SettingsSectionId): AppearanceGroup {
 
 export function SettingsPanel() {
   const [mountedSettingsTabs] = useState(() => new Set<string>());
-  const { t: localizeUi } = useUiTranslation();
   const { t } = useTranslation();
   const localize = useLocalizedUiText();
   const rawSettingsTab = useUIStore((s) => s.settingsTab);
@@ -1509,92 +1510,88 @@ export function SettingsPanel() {
   const setSettingsTargetSectionId = useUIStore((s) => s.setSettingsTargetSectionId);
   const settingsTab = normalizeSettingsTab(rawSettingsTab);
   const [settingsSearch, setSettingsSearch] = useState("");
-  const [quickAccessOpen, setQuickAccessOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [focusedSectionId, setFocusedSectionId] = useState<SettingsSectionId | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const [appearanceGroup, setAppearanceGroup] = useState<AppearanceGroup>("app");
   const activePanelRef = useRef<HTMLDivElement | null>(null);
+  const searchResultsRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const activeSection = focusedSectionId ? SETTINGS_SECTION_BY_ID.get(focusedSectionId) : undefined;
+  const focusedSection = activeSection?.tab === settingsTab ? activeSection : undefined;
+  const activeTab = TABS.find((tab) => tab.id === settingsTab)!;
+  const activeSections = SETTINGS_SECTIONS.filter(
+    (section) =>
+      section.tab === settingsTab &&
+      (settingsTab !== "appearance" || appearanceGroupForSection(section.id) === appearanceGroup),
+  );
+  const searchResults = searchSettings(settingsSearch, localize, t);
+  const searching = searchOpen && !!settingsSearch.trim();
+  const browsing = !focusedSection && !showAll;
 
   useEffect(() => {
-    if (rawSettingsTab !== settingsTab) {
-      setSettingsTab(settingsTab);
-    }
+    if (rawSettingsTab !== settingsTab) setSettingsTab(settingsTab);
   }, [rawSettingsTab, setSettingsTab, settingsTab]);
-
   mountedSettingsTabs.add(settingsTab);
 
-  const activeSections = SETTINGS_SECTIONS.filter((section) => section.tab === settingsTab);
-  const searchResults = searchSettings(settingsSearch, localize, t);
-
-  const jumpToSection = useCallback(
-    (section: SettingsSectionMeta) => {
-      if (isOmnibarSettingsTarget({ sectionId: section.id })) {
-        useUIStore.getState().openOmnibarSettings();
-        return;
-      }
-      setSettingsTab(section.tab);
-      if (section.tab === "appearance") setAppearanceGroup(appearanceGroupForSection(section.id));
-      mountedSettingsTabs.add(section.tab);
-      window.requestAnimationFrame(() => {
-        const panel = activePanelRef.current;
-        const target = document.getElementById(getSettingsSectionAnchorId(section.id));
-        if (!panel || !target) return;
-        panel.scrollTo({ top: Math.max(0, target.offsetTop - 12), behavior: "smooth" });
-      });
-    },
-    [setSettingsTab, mountedSettingsTabs],
-  );
+  const browseCategory = (tab: SettingsTabId) => {
+    setSettingsTab(tab);
+    setFocusedSectionId(null);
+    setShowAll(false);
+    setSearchOpen(false);
+  };
 
   const jumpToSearchResult = useCallback(
     (result: SettingsSearchResult) => {
-      setSettingsSearch("");
       const section = result.section;
-      // Q2: the omnibar's settings live in the omnibar; open them there, at the control.
+      setSearchOpen(false);
       if (isOmnibarSettingsTarget({ sectionId: section.id })) {
         useUIStore.getState().openOmnibarSettings(result.type === "control" ? result.control.id : null);
         return;
       }
-      if (section.tab === "appearance") setAppearanceGroup(appearanceGroupForSection(section.id));
-      const targetId =
-        result.type === "control"
-          ? getSettingsControlAnchorId(result.control.id)
-          : getSettingsSectionAnchorId(section.id);
       setSettingsTab(section.tab);
+      setFocusedSectionId(section.id);
+      setShowAll(false);
+      if (section.tab === "appearance") setAppearanceGroup(appearanceGroupForSection(section.id));
       mountedSettingsTabs.add(section.tab);
-      window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() =>
         window.requestAnimationFrame(() => {
           const panel = activePanelRef.current;
+          if (!panel) return;
           const target =
-            document.getElementById(targetId) ?? document.getElementById(getSettingsSectionAnchorId(section.id));
-          if (!panel || !target) return;
-          panel.scrollTo({ top: Math.max(0, target.offsetTop - 12), behavior: "smooth" });
+            panel.querySelector<HTMLElement>(
+              `#${result.type === "control" ? getSettingsControlAnchorId(result.control.id) : getSettingsSectionAnchorId(section.id)}`,
+            ) ?? panel.querySelector<HTMLElement>(`#${getSettingsSectionAnchorId(section.id)}`);
+          if (!target) return;
+          panel
+            .querySelectorAll("[data-settings-search-target]")
+            .forEach((previous) => previous.removeAttribute("data-settings-search-target"));
+          if (result.type === "control") target.setAttribute("data-settings-search-target", "true");
+          const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          const top = target.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop;
+          panel.scrollTo({ top: Math.max(0, top - 12), behavior: reducedMotion ? "instant" : "smooth" });
           const focusTarget =
             result.type === "control"
               ? target.querySelector<HTMLElement>(
-                  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+                  'button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
                 )
               : target;
           if (focusTarget === target) target.tabIndex = -1;
           focusTarget?.focus({ preventScroll: true });
-        });
-      });
+        }),
+      );
     },
-    [setSettingsTab, mountedSettingsTabs],
+    [mountedSettingsTabs, setSettingsTab],
   );
 
   useEffect(() => {
     if (!settingsTargetControlId) return;
     const control = SETTINGS_SEARCHABLE_CONTROLS.find((entry) => entry.id === settingsTargetControlId);
     const section = control ? SETTINGS_SECTION_BY_ID.get(control.sectionId) : null;
-    if (control && section) {
-      jumpToSearchResult({ type: "control", control, section });
-    }
+    if (control && section) jumpToSearchResult({ type: "control", control, section });
     setSettingsTargetControlId(null);
   }, [jumpToSearchResult, setSettingsTargetControlId, settingsTargetControlId]);
 
-  // A jump that names a section rather than one control, which is what the
-  // omnibar's section rows ask for. It goes through `jumpToSearchResult` rather
-  // than `jumpToSection` because it can arrive from another tab with the panel
-  // freshly mounted: that path waits two frames and falls back to the section
-  // anchor, where `jumpToSection`'s single frame can still see the old panel.
   useEffect(() => {
     if (!settingsTargetSectionId) return;
     const section = SETTINGS_SECTION_BY_ID.get(settingsTargetSectionId);
@@ -1602,168 +1599,269 @@ export function SettingsPanel() {
     setSettingsTargetSectionId(null);
   }, [jumpToSearchResult, setSettingsTargetSectionId, settingsTargetSectionId]);
 
+  const modeNavigation = settingsTab === "appearance" && (
+    <div role="group" aria-label={t("settings.appearance.modeNavigation")} className="grid grid-cols-4 gap-1">
+      {(["app", "conversation", "roleplay", "game"] as const).map((mode) => (
+        <button
+          key={mode}
+          type="button"
+          aria-pressed={appearanceGroup === mode}
+          onClick={() => {
+            setAppearanceGroup(mode);
+            setFocusedSectionId(null);
+            setShowAll(false);
+          }}
+          className={cn(
+            SETTINGS_BUTTON_CLASS,
+            "min-h-10 min-w-0 px-1 text-[0.625rem]",
+            appearanceGroup === mode && "bg-[var(--primary)]/15 text-[var(--primary)]",
+          )}
+        >
+          {t(`settings.appearance.modes.${mode}`)}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="mari-settings-panel-chrome flex h-full flex-col overflow-hidden">
       <div className="mari-editor-header mari-settings-search-header">
-        <div className="flex w-full items-center gap-2">
-          <label className="relative min-w-0 flex-1">
-            <Search
-              size="0.875rem"
-              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]"
-            />
-            <input
-              value={settingsSearch}
-              onChange={(event) => setSettingsSearch(event.target.value)}
-              placeholder={localize("Search settings")}
-              className="mari-chrome-field h-9 w-full rounded-lg pl-8 pr-8 text-xs"
-            />
-            {settingsSearch && (
-              <button
-                type="button"
-                onClick={() => setSettingsSearch("")}
-                aria-label={localize("Clear settings search")}
-                className={cn(SETTINGS_ICON_BUTTON_CLASS, "absolute right-1 top-1/2 -translate-y-1/2")}
-              >
-                <X size="0.75rem" />
-              </button>
-            )}
-          </label>
-        </div>
-        {settingsSearch.trim() && (
-          <div className="mt-2 max-h-40 overflow-y-auto rounded-lg border border-[var(--border)]/70 bg-[var(--background)]/40 p-1.5">
-            {searchResults.length ? (
-              <div className="grid gap-1">
-                {searchResults.map((result) => {
-                  const section = result.section;
-                  const tab = TABS.find((entry) => entry.id === section.tab);
-                  const label =
-                    result.type === "control" ? settingsControlLabel(result.control, t) : localize(section.label);
-                  const description =
-                    result.type === "control"
-                      ? settingsControlDescription(result.control, t)
-                      : localize(section.description);
-                  return (
-                    <button
-                      key={`${result.type}-${result.type === "control" ? result.control.id : section.id}`}
-                      type="button"
-                      onClick={() => jumpToSearchResult(result)}
-                      className="grid min-w-0 gap-0.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-[var(--accent)]/70"
-                    >
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <span className="truncate text-xs font-semibold text-[var(--foreground)]">{label}</span>
-                        <span className="shrink-0 rounded-full border border-[var(--border)]/70 px-1.5 py-px text-[0.5625rem] font-medium text-[var(--muted-foreground)]">
-                          {localize(result.type === "control" ? result.control.kind : "Section")}
-                        </span>
-                      </span>
-                      <span className="truncate text-[0.625rem] text-[var(--muted-foreground)]">
-                        {tab ? t(tab.labelKey) : localize("Settings")} / {localize(section.label)} / {description}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="px-2 py-2 text-[0.625rem] text-[var(--muted-foreground)]">
-                {localize("No matching settings.")}
-              </div>
-            )}
-          </div>
-        )}
+        <label className="relative block w-full">
+          <Search
+            size="0.875rem"
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]"
+          />
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={settingsSearch}
+            onChange={(event) => {
+              setSettingsSearch(event.target.value);
+              setSearchOpen(true);
+            }}
+            onFocus={() => setSearchOpen(true)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                setSearchOpen(false);
+              }
+              if (searching && event.key === "Enter" && searchResults[0]) {
+                event.preventDefault();
+                jumpToSearchResult(searchResults[0]);
+              }
+              if (searching && event.key === "ArrowDown") {
+                event.preventDefault();
+                searchResultsRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+              }
+            }}
+            aria-label={t("settings.navigation.searchAll")}
+            aria-controls={searching ? "settings-search-results" : undefined}
+            placeholder={t("settings.navigation.searchAll")}
+            className="mari-chrome-field h-10 w-full rounded-lg pl-9 pr-9 text-xs"
+          />
+          {settingsSearch && (
+            <button
+              type="button"
+              onClick={() => {
+                setSettingsSearch("");
+                searchInputRef.current?.focus();
+                setSearchOpen(false);
+              }}
+              aria-label={localize("Clear settings search")}
+              className={cn(SETTINGS_ICON_BUTTON_CLASS, "absolute right-1 top-1/2 -translate-y-1/2")}
+            >
+              <X size="0.75rem" />
+            </button>
+          )}
+        </label>
       </div>
 
-      <div className="flex shrink-0 flex-col gap-1.5 border-b border-[var(--border)]/70 px-2.5 py-1.5">
-        <div
-          role="tablist"
-          aria-label={localize("Settings categories")}
-          className="grid grid-cols-3 gap-x-1.5 gap-y-1 rounded-xl border border-[var(--border)]/70 bg-[var(--background)]/32 p-1 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--foreground)_7%,transparent)]"
-        >
-          {TABS.map((tab) => {
-            const Icon = tab.icon;
-            const active = settingsTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                id={`settings-tab-${tab.id}`}
-                type="button"
-                role="tab"
-                aria-selected={settingsTab === tab.id}
-                aria-controls={`settings-panel-${tab.id}`}
-                tabIndex={settingsTab === tab.id ? 0 : -1}
-                onClick={() => setSettingsTab(tab.id)}
-                className={cn(
-                  "group relative isolate flex min-h-8 min-w-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-md border px-1 py-0.5 text-center text-[0.625rem] font-semibold leading-tight transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40",
-                  active
-                    ? "border-[var(--primary)]/35 bg-[var(--primary)]/10 text-[var(--foreground)] shadow-[inset_0_1px_0_color-mix(in_srgb,var(--foreground)_11%,transparent)]"
-                    : "border-transparent text-[var(--muted-foreground)] hover:border-[var(--border)]/80 hover:bg-[var(--accent)]/60 hover:text-[var(--foreground)]",
-                )}
-                title={t(tab.descriptionKey)}
-              >
-                {active && (
-                  <>
-                    <span className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(135deg,color-mix(in_srgb,var(--primary)_18%,transparent),color-mix(in_srgb,var(--primary)_7%,transparent)_62%,transparent)]" />
-                    <span className="pointer-events-none absolute inset-x-3 bottom-0 h-px rounded-full bg-[var(--primary)]/60" />
-                  </>
-                )}
-                <span
-                  className={cn(
-                    "flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition-colors",
-                    active
-                      ? "border-[var(--primary)]/35 bg-[var(--primary)]/16 text-[var(--primary)]"
-                      : "border-[var(--border)]/55 bg-[var(--secondary)]/45 text-[var(--muted-foreground)] group-hover:text-[var(--foreground)]",
-                  )}
-                >
-                  <Icon size="0.6875rem" />
-                </span>
-                <span className="w-full min-w-0 break-words px-0.5">{t(tab.labelKey)}</span>
-              </button>
-            );
-          })}
-        </div>
+      <div
+        role="tablist"
+        aria-label={localize("Settings categories")}
+        className="grid shrink-0 grid-cols-3 gap-1 border-b border-[var(--border)]/70 px-3 py-2"
+      >
+        {TABS.map((tab, index) => {
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              id={`settings-tab-${tab.id}`}
+              type="button"
+              role="tab"
+              aria-selected={settingsTab === tab.id}
+              aria-controls={`settings-panel-${tab.id}`}
+              tabIndex={settingsTab === tab.id ? 0 : -1}
+              onClick={() => browseCategory(tab.id)}
+              onKeyDown={(event) => {
+                const next =
+                  event.key === "ArrowRight"
+                    ? (index + 1) % TABS.length
+                    : event.key === "ArrowLeft"
+                      ? (index + TABS.length - 1) % TABS.length
+                      : event.key === "Home"
+                        ? 0
+                        : event.key === "End"
+                          ? TABS.length - 1
+                          : -1;
+                if (next < 0) return;
+                event.preventDefault();
+                browseCategory(TABS[next].id);
+                document.getElementById(`settings-tab-${TABS[next].id}`)?.focus();
+              }}
+              className={cn(
+                "flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-md px-1 text-[0.6875rem] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[var(--primary)]",
+                settingsTab === tab.id
+                  ? "bg-[var(--primary)]/12 text-[var(--foreground)]"
+                  : "text-[var(--muted-foreground)] hover:bg-[var(--accent)]",
+              )}
+              title={t(tab.descriptionKey)}
+            >
+              <Icon size="0.8125rem" className="shrink-0" />
+              <span className="min-w-0 break-words">{t(tab.labelKey)}</span>
+            </button>
+          );
+        })}
+      </div>
 
-        {activeSections.length > 1 && (
-          <div className="min-w-0 rounded-xl border border-[var(--border)]/60 bg-[var(--background)]/24 p-0.5 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--foreground)_6%,transparent)]">
-            <div className="flex max-w-full flex-wrap items-center gap-1">
+      {searching ? (
+        <div
+          ref={searchResultsRef}
+          id="settings-search-results"
+          className="min-h-0 flex-1 overflow-y-auto p-3"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              setSearchOpen(false);
+              searchInputRef.current?.focus();
+            }
+          }}
+        >
+          <p role="status" className="mb-3 text-xs text-[var(--muted-foreground)]">
+            {t("settings.navigation.results", { count: searchResults.length })}
+          </p>
+          {searchResults.length ? (
+            <div className="divide-y divide-[var(--border)]/60">
+              {searchResults.map((result) => {
+                const tab = TABS.find((entry) => entry.id === result.section.tab)!;
+                const label =
+                  result.type === "control" ? settingsControlLabel(result.control, t) : localize(result.section.label);
+                const description =
+                  result.type === "control"
+                    ? settingsControlDescription(result.control, t)
+                    : localize(result.section.description);
+                return (
+                  <button
+                    key={`${result.type}-${result.type === "control" ? result.control.id : result.section.id}`}
+                    type="button"
+                    onClick={() => jumpToSearchResult(result)}
+                    className="group flex w-full items-center gap-2 rounded-md px-2 py-3 text-left hover:bg-[var(--accent)]/60 focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[0.6875rem] text-[var(--muted-foreground)]">
+                        {t(tab.labelKey)} / {localize(result.section.label)}
+                      </span>
+                      <span className="mt-1 block text-sm font-semibold text-[var(--foreground)]">
+                        <SettingsSearchHighlight text={label} query={settingsSearch} />
+                      </span>
+                      <span className="mt-1 block text-xs leading-relaxed text-[var(--muted-foreground)]">
+                        {description}
+                      </span>
+                    </span>
+                    <ChevronRight size="0.875rem" className="shrink-0 text-[var(--muted-foreground)]" />
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="py-6 text-center">
+              <Search size="1.25rem" className="mx-auto mb-3 text-[var(--muted-foreground)]" />
+              <p className="text-sm font-semibold">{localize("No matching settings.")}</p>
+              <p className="mt-2 text-xs text-[var(--muted-foreground)]">{t("settings.navigation.searchHint")}</p>
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="flex shrink-0 items-center gap-2 border-b border-[var(--border)]/60 px-3 py-2">
+            {(!browsing || settingsSearch.trim()) && (
               <button
                 type="button"
-                onClick={() => setQuickAccessOpen((open) => !open)}
-                aria-expanded={quickAccessOpen}
-                className={cn(SETTINGS_BUTTON_CLASS, "max-w-full")}
-                title={localize(quickAccessOpen ? "Collapse Quick Access" : "Expand Quick Access")}
+                aria-label={t(
+                  settingsSearch.trim() ? "settings.navigation.backToResults" : "settings.navigation.backToTopics",
+                )}
+                onClick={() => {
+                  if (settingsSearch.trim()) setSearchOpen(true);
+                  else {
+                    setFocusedSectionId(null);
+                    setShowAll(false);
+                  }
+                }}
+                className={cn(SETTINGS_ICON_BUTTON_CLASS, "min-h-9 min-w-9")}
               >
-                <Tag size="0.75rem" className="shrink-0" />
-                <span>
-                  {localize("Quick Access")} ({activeSections.length})
-                </span>
-                <ChevronDown
-                  size="0.75rem"
-                  className={cn("shrink-0 transition-transform", quickAccessOpen ? "rotate-180" : "")}
-                />
+                <ChevronLeft size="0.875rem" />
               </button>
-              {quickAccessOpen &&
-                activeSections.map((section) => (
+            )}
+            <div className="min-w-0 flex-1">
+              <span className="block text-[0.6875rem] text-[var(--muted-foreground)]">{t(activeTab.labelKey)}</span>
+              <h2 className="text-sm font-semibold text-[var(--foreground)]">
+                {focusedSection
+                  ? localize(focusedSection.label)
+                  : t(showAll ? "settings.navigation.allInCategory" : "settings.navigation.topics")}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setFocusedSectionId(null);
+                setShowAll(!showAll);
+              }}
+              className={SETTINGS_BUTTON_CLASS}
+            >
+              {t(showAll ? "settings.navigation.topics" : "settings.navigation.showAll")}
+            </button>
+          </div>
+
+          {browsing && (
+            <div className="min-h-0 flex-1 overflow-y-auto p-3">
+              {modeNavigation}
+              <p className="my-3 text-xs leading-relaxed text-[var(--muted-foreground)]">
+                {t(activeTab.descriptionKey)}
+              </p>
+              <nav aria-label={t("settings.navigation.topicNavigation")} className="divide-y divide-[var(--border)]/60">
+                {activeSections.map((section) => (
                   <button
                     key={section.id}
                     type="button"
-                    onClick={() => jumpToSection(section)}
-                    className={cn(SETTINGS_BUTTON_CLASS, "max-w-full")}
-                    title={localizeUi("ui.panels.settingspanel.value1Value2", {
-                      value1: localize(section.label),
-                      value2: localize(section.description),
-                    })}
+                    onClick={() => jumpToSearchResult({ type: "section", section })}
+                    className="flex w-full items-center gap-3 rounded-md px-2 py-3 text-left hover:bg-[var(--accent)]/60 focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
                   >
-                    <span>{localize(section.label)}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-[var(--foreground)]">
+                        {localize(section.label)}
+                      </span>
+                      <span className="mt-1 block text-xs leading-relaxed text-[var(--muted-foreground)]">
+                        {localize(section.description)}
+                      </span>
+                    </span>
+                    {section.id === "omnibar" ? (
+                      <ExternalLink size="0.875rem" className="shrink-0 text-[var(--muted-foreground)]" />
+                    ) : (
+                      <ChevronRight size="0.875rem" className="shrink-0 text-[var(--muted-foreground)]" />
+                    )}
                   </button>
                 ))}
+              </nav>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </>
+      )}
 
-      <div className="relative min-h-0 flex-1">
+      <div className={cn("relative min-h-0 flex-1", (searching || browsing) && "hidden")}>
         {TABS.map((tab) => {
           if (!mountedSettingsTabs.has(tab.id)) return null;
           const Comp = SETTINGS_COMPONENTS[tab.id];
-          const active = settingsTab === tab.id;
+          const active = settingsTab === tab.id && !searching && !browsing;
           return (
             <Activity key={tab.id} mode={active ? "visible" : "hidden"}>
               <div
@@ -1773,47 +1871,41 @@ export function SettingsPanel() {
                 hidden={!active}
                 ref={active ? activePanelRef : undefined}
                 className="absolute inset-0 overflow-y-auto p-3"
-                style={active ? undefined : { clipPath: "inset(100%)", pointerEvents: "none" }}
               >
-                {tab.id === "appearance" ? (
-                  <>
-                    <div
-                      role="group"
-                      aria-label={localizeUi("settings.appearance.modeNavigation")}
-                      className="@container mb-3 grid grid-cols-4 divide-x divide-[var(--border)] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--secondary)]/40"
-                    >
-                      {(["app", "conversation", "roleplay", "game"] as const).map((mode) => (
-                        <button
-                          key={mode}
-                          type="button"
-                          aria-pressed={appearanceGroup === mode}
-                          onClick={() => {
-                            setAppearanceGroup(mode);
-                            activePanelRef.current?.scrollTo({ top: 0 });
-                          }}
-                          className={cn(
-                            "min-h-11 min-w-0 whitespace-nowrap px-0.5 py-2 font-semibold transition-colors",
-                            appearanceGroup === mode
-                              ? "bg-[var(--primary)]/15 text-[var(--primary)]"
-                              : "text-[var(--muted-foreground)] hover:bg-[var(--accent)]",
-                          )}
-                          style={{ fontSize: "clamp(0.5rem, 3.5cqi, 0.625rem)" }}
-                        >
-                          {localizeUi(`settings.appearance.modes.${mode}`)}
-                        </button>
-                      ))}
-                    </div>
-                    <AppearanceSettings group={appearanceGroup} />
-                  </>
-                ) : (
-                  <Comp />
-                )}
+                <SettingsFocusContext value={showAll ? null : (focusedSection?.id ?? null)}>
+                  {tab.id === "appearance" ? (
+                    <>
+                      {showAll && <div className="mb-3">{modeNavigation}</div>}
+                      <AppearanceSettings group={appearanceGroup} />
+                    </>
+                  ) : (
+                    <Comp />
+                  )}
+                </SettingsFocusContext>
               </div>
             </Activity>
           );
         })}
       </div>
     </div>
+  );
+}
+
+function SettingsSearchHighlight({ text, query }: { text: string; query: string }) {
+  const tokens = query
+    .trim()
+    .split(/\s+/u)
+    .filter(Boolean)
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!tokens.length) return text;
+  return text.split(new RegExp(`(${tokens.join("|")})`, "giu")).map((part, index) =>
+    index % 2 ? (
+      <mark key={index} className="rounded-sm bg-[var(--primary)]/20 text-inherit">
+        {part}
+      </mark>
+    ) : (
+      part
+    ),
   );
 }
 
@@ -2311,7 +2403,7 @@ function GeneralSettings() {
 
   return (
     <div className="flex flex-col gap-3">
-      <SettingsIntro>{t("settings.application.intro")}</SettingsIntro>
+      <SettingsIntro overviewOnly>{t("settings.application.intro")}</SettingsIntro>
 
       <SettingsSection
         title={t("settings.application.title")}
@@ -3784,7 +3876,7 @@ function AppearanceSettings({ group = "app" }: { group?: AppearanceGroup }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <SettingsIntro>
+      <SettingsIntro overviewOnly>
         {localizeUi("ui.panels.appearancesettings.visualPreferencesGroupedByGlobalChromeTextConversationRoleplay")}
       </SettingsIntro>
 
@@ -4821,9 +4913,9 @@ function AppearanceSettings({ group = "app" }: { group?: AppearanceGroup }) {
           <h2 className="text-sm font-semibold" data-appearance-group="roleplay">
             {localizeUi("settings.appearance.groups.roleplay")}
           </h2>
-          <div id={getSettingsSectionAnchorId("roleplay-tracker")} className="flex scroll-mt-3 flex-col gap-3">
+          <SettingsTopic sectionId="roleplay-tracker" className="flex scroll-mt-3 flex-col gap-3">
             <TrackerPanelAppearanceDrawer />
-          </div>
+          </SettingsTopic>
 
           <SettingsSection
             title={localizeUi("settings.sections.roleplayMessages.title")}
@@ -5325,7 +5417,7 @@ function GenerationsSettings() {
 
   return (
     <div className="flex flex-col gap-3">
-      <SettingsIntro>
+      <SettingsIntro overviewOnly>
         {localizeUi("ui.panels.generationssettings.globalDefaultsForGeneratedImagesVideosAndReusablePrompt")}
       </SettingsIntro>
 
@@ -5350,7 +5442,7 @@ function GenerationsSettings() {
           <OverallGenerationSettings />
           <ImageGenerationSettings />
           <VideoGenerationSettings />
-          <div id={getSettingsSectionAnchorId("prompt-overrides")} className="flex flex-col gap-3">
+          <SettingsTopic sectionId="prompt-overrides" className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)]/70 bg-[var(--background)]/35 px-3 py-2">
               <div className="min-w-0">
                 <div className="text-xs font-semibold text-[var(--foreground)]">
@@ -5374,7 +5466,7 @@ function GenerationsSettings() {
               help={localizeUi("settings.prompts.image.help")}
               preferredKey="game.npcPortrait"
             />
-          </div>
+          </SettingsTopic>
         </>
       )}
     </div>
@@ -5386,7 +5478,7 @@ function AddonsSettings() {
   const { data: extensionPolicy } = usePersonalExtensionPolicy();
   return (
     <div className="flex flex-col gap-3">
-      <SettingsIntro>
+      <SettingsIntro overviewOnly>
         {localizeUi("ui.panels.addonssettings.privateCustomBehaviorAndAppearanceSyncedByThisMarinara")}
       </SettingsIntro>
       <PersonalExtensionsSettings showIntro={false} />
@@ -5703,7 +5795,7 @@ function ThemesSettings({ showIntro = true }: { showIntro?: boolean } = {}) {
   return (
     <div className="flex flex-col gap-3">
       {showIntro && (
-        <SettingsIntro>
+        <SettingsIntro overviewOnly>
           {localizeUi("ui.panels.themessettings.createOrImportCustomCssThemesThemesSyncAcross")}
         </SettingsIntro>
       )}
@@ -6541,7 +6633,7 @@ function ImportSettings() {
 
   return (
     <div className="flex flex-col gap-3">
-      <SettingsIntro>
+      <SettingsIntro overviewOnly>
         {localizeUi("ui.panels.importsettings.importDataFromMarinaraExportsSillytavernOrAssetFolders")}
       </SettingsIntro>
 
@@ -7450,7 +7542,7 @@ function AdvancedSettings() {
         onSelect={handleExportProfileChoice}
       />
 
-      <SettingsIntro>
+      <SettingsIntro overviewOnly>
         {localizeUi("ui.panels.advancedsettings.serverMaintenanceMessageUtilitiesBackupsAndDataRemoval")}
       </SettingsIntro>
       <MultiplayerSettings />

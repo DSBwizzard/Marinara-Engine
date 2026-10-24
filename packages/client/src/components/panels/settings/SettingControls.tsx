@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { Bell, BellRing, Loader2, Play, Trash2, Upload, Volume2 } from "lucide-react";
 import { useTranslation, useTranslation as useUiTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -37,8 +37,40 @@ export const SETTINGS_ICON_BUTTON_CLASS = "mari-chrome-control mari-chrome-contr
 /** One-of-N choice card (title, description, optional preview); selected look comes from aria-pressed. */
 export const SETTINGS_CHOICE_CARD_CLASS = "mari-chrome-control mari-chrome-control--card text-xs";
 
-export function SettingsIntro({ children }: { children: ReactNode }) {
+/** Focus changes visibility only: existing controls and their draft state stay mounted. */
+export const SettingsFocusContext = createContext<string | null>(null);
+
+function useSettingsTopicHidden(anchorId?: string) {
+  const focused = useContext(SettingsFocusContext);
+  if (!anchorId?.startsWith("settings-section-")) return false;
+  const section = anchorId.replace("settings-section-", "");
+  // External extensions share the existing Personal Extensions destination.
+  const topic = section === "external-extensions" ? "personal-extensions" : section;
+  return !!(focused && topic && topic !== focused);
+}
+
+export function SettingsTopic({
+  sectionId,
+  className,
+  children,
+}: {
+  sectionId: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const id = `settings-section-${sectionId}`;
+  const hidden = useSettingsTopicHidden(id);
+  return (
+    <div id={id} hidden={hidden} className={className}>
+      {children}
+    </div>
+  );
+}
+
+export function SettingsIntro({ children, overviewOnly = false }: { children: ReactNode; overviewOnly?: boolean }) {
   const localize = useLocalizedUiText();
+  const focused = useContext(SettingsFocusContext);
+  if (overviewOnly && focused) return null;
   return (
     <p className="text-xs leading-relaxed text-[var(--marinara-chat-chrome-panel-muted)]">
       {localizeStringNode(children, localize)}
@@ -71,10 +103,12 @@ export function SettingsSection({
 }) {
   const localize = useLocalizedUiText();
   const localizedDescription = localizeStringNode(description, localize);
+  const hidden = useSettingsTopicHidden(anchorId);
 
   return (
     <section
       id={anchorId}
+      hidden={hidden}
       className={cn(
         "overflow-hidden rounded-lg border bg-[var(--background)]/35 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--foreground)_8%,transparent)]",
         tone === "danger" ? "border-[var(--destructive)]/30 bg-[var(--destructive)]/5" : "border-[var(--border)]/70",
