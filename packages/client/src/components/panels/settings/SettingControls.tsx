@@ -325,11 +325,7 @@ export function ConversationSoundSetting() {
       <div className="mt-1 flex items-center gap-1.5">
         <Bell size="0.75rem" className="text-[var(--muted-foreground)]" />
         <span className="text-xs font-medium">{localize("Background Notifications")}</span>
-        <HelpTooltip
-          text={localize(
-            "Show a private operating-system notification when an autonomous Conversation message arrives while Marinara is not focused. Message content is hidden.",
-          )}
-        />
+        <HelpTooltip text={localizeUi("settings.help.backgroundNotifications")} />
       </div>
       <ToggleSetting
         anchorId="settings-control-browser-background-notifications"
@@ -365,11 +361,7 @@ export function ConversationSoundSetting() {
       <div className="mt-1 flex items-center gap-1.5">
         <BellRing size="0.75rem" className="text-[var(--muted-foreground)]" />
         <span className="text-xs font-medium">{localize("Generation Completion Notifications")}</span>
-        <HelpTooltip
-          text={localize(
-            "Show a private operating-system notification when a reply you started manually finishes in Conversation, Roleplay, or Game mode while Marinara is not focused. Message content is hidden.",
-          )}
-        />
+        <HelpTooltip text={localizeUi("settings.help.generationCompletionNotifications")} />
       </div>
       <ToggleSetting
         anchorId="settings-control-browser-generation-notifications"
@@ -526,7 +518,7 @@ export function ToggleSetting({
   label: ReactNode;
   checked: boolean;
   onChange: (v: boolean) => void;
-  help?: string;
+  help?: ReactNode;
   endAction?: ReactNode;
   disabled?: boolean;
   anchorId?: string;
@@ -672,7 +664,7 @@ type SettingsSwitchProps = SettingsSwitchAccessibleLabel & {
   onChange: (v: boolean) => void;
   title?: string;
   description?: ReactNode;
-  help?: string;
+  help?: ReactNode;
   helpPosition?: "control" | "label";
   endAction?: ReactNode;
   disabled?: boolean;
@@ -729,7 +721,7 @@ export function SettingsSwitch({
   );
   const switchCluster = (
     <span className="inline-flex shrink-0 items-center gap-1.5">
-      {help && helpPosition === "control" && <HelpTooltip text={localize(help)} />}
+      {help && helpPosition === "control" && <HelpTooltip text={localizeStringNode(help, localize)} />}
       {switchControl}
       {endAction}
     </span>
@@ -740,7 +732,7 @@ export function SettingsSwitch({
         <label htmlFor={inputId} className={cn("min-w-0", disabled ? "cursor-not-allowed" : "cursor-pointer")}>
           {localizedLabel}
         </label>
-        {help && helpPosition === "label" && <HelpTooltip text={localize(help)} />}
+        {help && helpPosition === "label" && <HelpTooltip text={localizeStringNode(help, localize)} />}
       </span>
       {localizedDescription && (
         <label

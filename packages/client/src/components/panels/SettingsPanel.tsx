@@ -69,7 +69,7 @@ import {
 } from "@/lib/profile-import-warnings";
 import React, { Activity, useRef, useState, useCallback, useEffect, useMemo } from "react";
 import type { TFunction } from "i18next";
-import { useTranslation, useTranslation as useUiTranslation } from "react-i18next";
+import { Trans, useTranslation, useTranslation as useUiTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
   APP_VERSION,
@@ -1318,7 +1318,7 @@ function TrackerPanelAppearanceDrawer() {
             gradient
             compact
             label={localizeUi("settings.controls.panelBackground.label")}
-            helpText="Pick the Tracker panel and tracker section background. CSS colors and gradients are accepted."
+            helpText={localizeUi("settings.help.panelBackground")}
             emptyText={localizeUi("ui.panels.trackerpanelappearancedrawer.defaultValue1", {
               value1: TRACKER_PANEL_DEFAULT_BACKGROUND_COLOR,
             })}
@@ -1924,6 +1924,7 @@ function SettingsSearchHighlight({ text, query }: { text: string; query: string 
 }
 
 function QuickRepliesSetting() {
+  const { t: localizeUi } = useUiTranslation();
   const localize = useLocalizedUiText();
   const showQuickRepliesMenu = useUIStore((s) => s.showQuickRepliesMenu);
   const setShowQuickRepliesMenu = useUIStore((s) => s.setShowQuickRepliesMenu);
@@ -1962,11 +1963,7 @@ function QuickRepliesSetting() {
             <span className="min-w-0 text-xs">{localize("Quick replies")}</span>
           </label>
           <span className="shrink-0" onClick={(event) => event.preventDefault()}>
-            <HelpTooltip
-              text={localize(
-                "Adds alternate draft actions beside Send. One action appears directly; multiple actions open from the ellipsis.",
-              )}
-            />
+            <HelpTooltip text={localizeUi("settings.help.quickReplies")} />
           </span>
         </div>
         <button
@@ -2433,7 +2430,7 @@ function GeneralSettings() {
             label={localizeUi("settings.controls.confirmBeforeDelete.label")}
             checked={confirmBeforeDelete}
             onChange={setConfirmBeforeDelete}
-            help={localizeUi("settings.controls.confirmBeforeDelete.help")}
+            help={<Trans i18nKey="settings.help.confirmBeforeDeleting" components={{ strong: <strong /> }} />}
           />
           <ToggleSetting
             anchorId={getSettingsControlAnchorId("hide-chat-help-button")}
@@ -2531,11 +2528,7 @@ function GeneralSettings() {
             <div className="flex items-center gap-2">
               <span className="text-xs">{localize("Streaming speed")}</span>
               <span className="text-xs tabular-nums text-[var(--muted-foreground)]">{streamingSpeed}</span>
-              <HelpTooltip
-                text={localize(
-                  "How fast streaming tokens appear on screen. Lower values give a slower typewriter effect so you can read along. Higher values show text almost instantly.",
-                )}
-              />
+              <HelpTooltip text={localizeUi("settings.help.streamingSpeed")} />
             </div>
             <input
               type="range"
@@ -2573,11 +2566,7 @@ function GeneralSettings() {
             className="flex scroll-mt-3 flex-wrap items-center gap-2.5 rounded-lg p-1 transition-colors hover:bg-[var(--accent)]/50"
           >
             <span className="text-xs">{localize("Messages per page")}</span>
-            <HelpTooltip
-              text={localize(
-                "How many messages to load at a time. Click 'Load More' in the chat to see older messages. Set to 0 to load all messages at once.",
-              )}
-            />
+            <HelpTooltip text={localizeUi("settings.help.messagesPerPage")} />
             <DraftNumberInput
               value={messagesPerPage}
               min={0}
@@ -2729,11 +2718,7 @@ function GeneralSettings() {
           >
             <div className="flex items-center gap-2">
               <span className="text-xs">{localize("Quote style")}</span>
-              <HelpTooltip
-                text={localize(
-                  "Choose how straight and smart quotation marks are unified in chat inputs and displayed AI output.",
-                )}
-              />
+              <HelpTooltip text={localizeUi("settings.help.quoteStyle")} />
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               {QUOTE_FORMAT_OPTIONS.map((option) => {
@@ -2786,11 +2771,7 @@ function GeneralSettings() {
               <div className="flex items-center gap-2">
                 <span className="text-xs">{localize("Game narration speed")}</span>
                 <span className="text-xs tabular-nums text-[var(--muted-foreground)]">{gameTextSpeed}</span>
-                <HelpTooltip
-                  text={localize(
-                    "How fast the typewriter effect displays narration text in Game mode. Lower values give a slower cinematic reveal. Higher values show text almost instantly.",
-                  )}
-                />
+                <HelpTooltip text={localizeUi("settings.help.gameNarrationSpeed")} />
               </div>
               <input
                 type="range"
@@ -2822,11 +2803,7 @@ function GeneralSettings() {
                   }).format(gameAutoPlayDelay / 1000),
                 })}
               </span>
-              <HelpTooltip
-                text={localize(
-                  "Pause between each narration segment when auto-play is enabled in Game mode. Enable auto-play via the ▶ button next to Next.",
-                )}
-              />
+              <HelpTooltip text={localizeUi("settings.help.gameAutoPlaySegmentDelay")} />
             </div>
             <input
               type="range"
@@ -4037,7 +4014,7 @@ function AppearanceSettings({ group = "app" }: { group?: AppearanceGroup }) {
                   gradient
                   compact
                   label={localizeUi("settings.controls.backgroundColor.label")}
-                  helpText="Colors the main app shell background. Leave it on the scheme default to follow Dark and Light mode automatically. Gradients are supported for the shell paint."
+                  helpText={localizeUi("settings.help.backgroundColor")}
                   emptyText={localizeUi("ui.panels.trackerpanelappearancedrawer.defaultValue1", {
                     value1: defaultAppBackgroundColor,
                   })}
@@ -4450,7 +4427,7 @@ function AppearanceSettings({ group = "app" }: { group?: AppearanceGroup }) {
                   gradient
                   compact
                   label={localizeUi("settings.colors.chatText")}
-                  helpText="Controls the main chat message text color. Leave it on the scheme default to keep dark and light mode readable. Gradients are accepted for layouts that support them."
+                  helpText={localizeUi("settings.help.chatTextColor")}
                   emptyText={localizeUi("ui.panels.appearancesettings.schemeDefaultValue1", {
                     value1: getDefaultChatTextColor(theme),
                   })}
@@ -4465,7 +4442,7 @@ function AppearanceSettings({ group = "app" }: { group?: AppearanceGroup }) {
                   onChange={setDefaultDialogueColor}
                   compact
                   label={localizeUi("settings.colors.defaultDialogue")}
-                  helpText="Colors dialogue for character and persona cards that do not have their own Dialogue Highlight Color. A card's own dialogue color always overrides it."
+                  helpText={localizeUi("settings.help.defaultDialogueColor")}
                   emptyText={localizeUi("ui.panels.appearancesettings.schemeDefaultValue1", {
                     value1: getDefaultChatTextColor(theme),
                   })}
@@ -4481,7 +4458,7 @@ function AppearanceSettings({ group = "app" }: { group?: AppearanceGroup }) {
                   gradient
                   compact
                   label={localizeUi("settings.colors.chatChrome")}
-                  helpText="Controls ordinary chrome copy in tracker widgets, folder labels, settings descriptors, and windows opened from chat buttons. Accent-colored button text and active icons follow Accent Color instead. Gradients use a compatible fallback where plain CSS color is required."
+                  helpText={localizeUi("settings.help.chatChromeTextColor")}
                   emptyText={localizeUi("ui.panels.appearancesettings.schemeDefaultValue1", {
                     value1: getDefaultChatChromeTextColor(theme),
                   })}
@@ -4502,7 +4479,7 @@ function AppearanceSettings({ group = "app" }: { group?: AppearanceGroup }) {
                   onChange={(value) => setTextStrokeColor(value || "#000000")}
                   compact
                   label={localizeUi("settings.colors.textOutline")}
-                  helpText="Controls the outline color used when text stroke width is above 0."
+                  helpText={localizeUi("settings.help.textOutlineColor")}
                   clearLabel="Reset to default"
                   clearValue="#000000"
                 />
