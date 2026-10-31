@@ -1,0 +1,96 @@
+import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { SETTINGS_SECTIONS, SETTINGS_TABS } from "../packages/shared/src/constants/settings-registry.js";
+import { seedUIState } from "./ui-state-fixture.js";
+
+const version = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+
+test.beforeEach(async ({ page }) => {
+  await seedUIState(page, {
+    hasCompletedOnboarding: true,
+    sidebarOpen: false,
+    rightPanelOpen: true,
+    rightPanel: "settings",
+    settingsTab: "general",
+  });
+  await page.route("**/api/app-settings/ui", (route) => route.fulfill({ json: { value: "" } }));
+  await page.addInitScript((value) => localStorage.setItem("marinara:whats-new:seen-version", value), version);
+  await page.goto("/");
+});
+
+test("Settings search keeps composition keys in the input", async ({ page }) => {
+  const search = page.getByRole("searchbox", { name: "Search all settings", exact: true });
+  const results = page.locator("#settings-search-results");
+  await search.fill("Chat Font Size");
+  await expect(results.getByRole("button").first()).toContainText("Chat Font Size");
+  for (const key of ["Enter", "ArrowDown", "Escape"]) {
+    await search.dispatchEvent("keydown", { key, isComposing: true });
+    await expect(results).toBeVisible();
+    await expect(search).toBeFocused();
+  }
+  await search.dispatchEvent("keydown", { key: "Enter", keyCode: 229 });
+  await expect(results).toBeVisible();
+  await expect(search).toBeFocused();
+  await search.press("ArrowDown");
+  await expect(results.getByRole("button").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(search).toBeFocused();
+  await expect(results).toBeHidden();
+});
+
+test("Settings back navigation restores focus and preserves a control value", async ({ page }) => {
+  const topic = page.locator("#settings-topic-application");
+  await topic.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#settings-section-application")).toBeFocused();
+  const back = page.getByRole("button", { name: "Back to topics", exact: true });
+  await back.focus();
+  await page.keyboard.press("Enter");
+  await expect(topic).toBeFocused();
+
+  const search = page.getByRole("searchbox", { name: "Search all settings", exact: true });
+  await search.fill("Chat Font Size");
+  await search.press("Enter");
+  const font = page.locator('#settings-control-chat-font-size input[type="range"]');
+  await expect
+    .poll(() =>
+      page.locator("#settings-control-chat-font-size").evaluate((element) => element.contains(document.activeElement)),
+    )
+    .toBe(true);
+  await font.focus();
+  const original = await font.inputValue();
+  await font.press("ArrowRight");
+  const changed = await font.inputValue();
+  expect(changed).not.toBe(original);
+  await page.getByRole("button", { name: "Back to search results", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("Chat Font Size");
+  await expect(page.locator("#settings-search-results")).toBeVisible();
+  await search.press("Enter");
+  await expect(font).toHaveValue(changed);
+  await font.fill(original);
+});
+
+test("Settings topics retain every registered destination", async ({ page }) => {
+  const seen = new Set<string>();
+  for (const tab of SETTINGS_TABS) {
+    await page.getByRole("tab", { name: tab.label, exact: true }).click();
+    const groups = tab.id === "appearance" ? ["App", "Conversation", "Roleplay", "Game"] : [null];
+    for (const group of groups) {
+      if (group) {
+        await page
+          .getByRole("group", { name: "Appearance by chat mode", exact: true })
+          .getByRole("button", { name: group, exact: true })
+          .click();
+      }
+      const topics = page.getByRole("navigation", { name: "Settings topics", exact: true }).getByRole("button");
+      for (const id of await topics.evaluateAll((buttons) => buttons.map((button) => button.id))) {
+        expect(seen.has(id)).toBe(false);
+        seen.add(id);
+        await expect(page.locator(`#${id}`)).toBeVisible();
+      }
+    }
+  }
+  expect([...seen].sort()).toEqual(SETTINGS_SECTIONS.map((section) => `settings-topic-${section.id}`).sort());
+});

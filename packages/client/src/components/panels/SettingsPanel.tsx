@@ -1612,7 +1612,7 @@ export function SettingsPanel() {
           }}
           className={cn(
             SETTINGS_BUTTON_CLASS,
-            "min-h-10 min-w-0 px-1 text-[0.625rem]",
+            "min-h-10 min-w-0 whitespace-normal px-1 text-[0.625rem] [overflow-wrap:anywhere]",
             appearanceGroup === mode && "bg-[var(--primary)]/15 text-[var(--primary)]",
           )}
         >
@@ -1640,6 +1640,7 @@ export function SettingsPanel() {
             }}
             onFocus={() => setSearchOpen(true)}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
               if (event.key === "Escape") {
                 event.preventDefault();
                 setSearchOpen(false);
@@ -1795,6 +1796,14 @@ export function SettingsPanel() {
                     setFocusedSectionId(null);
                     setShowAll(false);
                   }
+                  window.requestAnimationFrame(() => {
+                    const target = settingsSearch.trim()
+                      ? searchInputRef.current
+                      : document.getElementById(
+                          focusedSection ? `settings-topic-${focusedSection.id}` : `settings-tab-${settingsTab}`,
+                        );
+                    target?.focus();
+                  });
                 }}
                 className={cn(SETTINGS_ICON_BUTTON_CLASS, "min-h-9 min-w-9")}
               >
@@ -1836,6 +1845,7 @@ export function SettingsPanel() {
                 {activeSections.map((section) => (
                   <button
                     key={section.id}
+                    id={`settings-topic-${section.id}`}
                     type="button"
                     onClick={() => jumpToSearchResult({ type: "section", section })}
                     className="flex w-full items-center gap-3 rounded-md px-2 py-3 text-left hover:bg-[var(--accent)]/60 focus-visible:outline-2 focus-visible:outline-[var(--primary)]"

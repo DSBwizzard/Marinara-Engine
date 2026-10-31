@@ -6,7 +6,10 @@ import { seedUIState } from "./ui-state-fixture.js";
 const version = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
 for (const mode of ["roleplay", "conversation"] as const) {
-  test(`${mode} guided regeneration keeps its guidance unless the setting clears it`, async ({ page, request }, testInfo) => {
+  test(`${mode} guided regeneration keeps its guidance unless the setting clears it`, async ({
+    page,
+    request,
+  }, testInfo) => {
     const chatIds: string[] = [];
     let connectionId: string | undefined;
     let pending: Route | undefined;
@@ -219,9 +222,9 @@ for (const mode of ["roleplay", "conversation"] as const) {
 
       // With Keep guidance after regenerating off, guided regeneration consumes its guidance (#6815).
       await clickTopbarPanel(page, "settings");
-      await page.getByPlaceholder("Search settings").fill("keep guidance");
+      await page.getByRole("searchbox", { name: "Search all settings", exact: true }).fill("keep guidance");
       await page
-        .locator(".mari-settings-search-header button")
+        .locator("#settings-search-results button")
         .filter({ hasText: "Keep guidance after regenerating" })
         .first()
         .click();

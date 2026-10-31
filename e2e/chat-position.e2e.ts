@@ -157,6 +157,7 @@ async function settledLayout(page: Page, check: (layout: Layout) => void) {
 async function choosePosition(page: Page, position: Position) {
   await clickTopbarPanel(page, "settings");
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
   await page
     .getByRole("group", { name: "Appearance by chat mode", exact: true })
     .getByRole("button", { name: "Roleplay", exact: true })

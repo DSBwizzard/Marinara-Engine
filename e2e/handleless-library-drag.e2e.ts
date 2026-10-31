@@ -133,8 +133,8 @@ test("background thumbnail picks up without selecting the background", async ({ 
     await page.goto("/");
     await clickTopbarPanel(page, "settings");
     await page.getByRole("tab", { name: "Appearance", exact: true }).click();
-    await page.getByPlaceholder("Search settings").fill("Backgrounds");
-    await page.getByRole("button", { name: /Backgrounds Section/ }).click();
+    await page.getByRole("searchbox", { name: "Search all settings", exact: true }).fill("Backgrounds");
+    await page.getByRole("button", { name: /Appearance \/ Backgrounds Backgrounds/ }).click();
     await page.getByRole("button", { name: "Browse library", exact: true }).click();
     const library = page.getByRole("dialog", { name: "Background Library" });
     await library.getByPlaceholder("Search backgrounds").fill(filename.replace(/\.gif$/, ""));
@@ -213,8 +213,8 @@ test("background reordering preserves folder membership in the All view", async 
     await page.goto("/");
     await clickTopbarPanel(page, "settings");
     await page.getByRole("tab", { name: "Appearance", exact: true }).click();
-    await page.getByPlaceholder("Search settings").fill("Backgrounds");
-    await page.getByRole("button", { name: /Backgrounds Section/ }).click();
+    await page.getByRole("searchbox", { name: "Search all settings", exact: true }).fill("Backgrounds");
+    await page.getByRole("button", { name: /Appearance \/ Backgrounds Backgrounds/ }).click();
     await page.getByRole("button", { name: "Browse library", exact: true }).click();
     const library = page.getByRole("dialog", { name: "Background Library" });
     await library.getByPlaceholder("Search backgrounds").fill(prefix);

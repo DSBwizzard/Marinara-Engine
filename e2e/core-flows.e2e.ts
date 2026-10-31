@@ -553,6 +553,7 @@ test(
     await page.goto("/");
     await clickTopbarPanel(page, "settings");
     await page.getByRole("tab", { name: "Appearance" }).click();
+    await page.getByRole("button", { name: "Show all", exact: true }).click();
 
     const cursorToggle = page.getByLabel("Custom Mouse Pointer");
     await expect(cursorToggle).toBeChecked();
@@ -642,6 +643,7 @@ test("Appearance distinguishes the square avatar-shape preview from the circular
   await page.goto("/");
   await clickTopbarPanel(page, "settings");
   await page.getByRole("tab", { name: "Appearance" }).click();
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
 
   const circle = page.locator('[data-avatar-shape-preview="circle"]');
   await page
@@ -664,6 +666,7 @@ test("Art scale sliders stay interactive at the largest display size", async ({ 
   await page.goto("/");
   await clickTopbarPanel(page, "settings");
   await page.getByRole("tab", { name: "Appearance" }).click();
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
 
   const exerciseSlider = async (controlId: string) => {
     await page
@@ -722,6 +725,7 @@ test("custom theme live preview batches stylesheet updates while typing", async 
   await page.goto("/");
   await clickTopbarPanel(page, "settings");
   await page.getByRole("tab", { name: "Addons" }).click();
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
   await page.getByRole("button", { name: "Create Theme" }).click();
 
   const themeCssEditor = page.getByPlaceholder("/* Enter your CSS here... */");
@@ -776,6 +780,7 @@ test("gradient Accent Pulse keeps animating while Appearance settings are open",
   await page.goto("/");
   await clickTopbarPanel(page, "settings");
   await page.getByRole("tab", { name: "Appearance" }).click();
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
   const accentColorControl = page.locator("#settings-control-app-accent-color");
   await accentColorControl.getByRole("button", { name: /Default/ }).click();
   await accentColorControl.getByRole("button", { name: "Gradient", exact: true }).click();
@@ -908,6 +913,7 @@ test("default dialogue color fills only cards without their own dialogue color",
 
     await clickTopbarPanel(page, "settings");
     await page.getByRole("tab", { name: "Appearance" }).click();
+    await page.getByRole("button", { name: "Show all", exact: true }).click();
     const dialogueColorControl = page.locator("#settings-control-default-dialogue-color");
     await dialogueColorControl.scrollIntoViewIfNeeded();
     await expect(dialogueColorControl.locator('input[type="checkbox"]')).toHaveCount(0);
@@ -6691,6 +6697,7 @@ for (const mode of ["conversation", "roleplay"] as const) {
       const openAppearance = async () => {
         await clickTopbarPanel(page, "settings");
         await page.getByRole("tab", { name: "Appearance", exact: true }).click();
+        await page.getByRole("button", { name: "Show all", exact: true }).click();
         await page
           .getByRole("group", { name: "Appearance by chat mode" })
           .getByRole("button", { name: mode === "conversation" ? "Conversation" : "Roleplay", exact: true })
@@ -7709,6 +7716,7 @@ test("Roleplay can show streaming reasoning inline and control automatic collaps
     });
     await clickTopbarPanel(page, "settings");
     await page.getByRole("tab", { name: "Appearance" }).click();
+    await page.getByRole("button", { name: "Show all", exact: true }).click();
 
     const showControl = page.locator("#settings-control-show-roleplay-thinking-in-messages");
     await page
@@ -8603,6 +8611,7 @@ test("legacy browser records are cleaned while extension imports stay locked", a
 
   await clickTopbarPanel(page, "settings");
   await page.getByRole("tab", { name: "Addons" }).click();
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
   await expect(page.getByText("Personal Extensions", { exact: true }).first()).toBeVisible();
   await expect(
     page
@@ -8628,6 +8637,7 @@ test("Personal Extensions default to the Professor Mari-only locked workflow", a
   await page.goto("/");
   await clickTopbarPanel(page, "settings");
   await page.getByRole("tab", { name: "Addons" }).click();
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
 
   await expect(page.getByText("Personal Extensions", { exact: true }).first()).toBeVisible();
   await expect(
@@ -8644,6 +8654,7 @@ test("Personal Extensions default to the Professor Mari-only locked workflow", a
   await expect(page.getByText("External Extensions", { exact: true })).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Advanced" }).click();
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
   const importToggle = page.getByLabel("Allow third-party extension imports");
   const clearAllButton = page.getByRole("button", { name: "Clear All Data" });
   await expect(clearAllButton).toBeVisible();
@@ -8740,6 +8751,7 @@ test("external Agent imports require the Danger Zone gate and explicit capabilit
 
     await clickTopbarPanel(page, "settings");
     await page.getByRole("tab", { name: "Advanced" }).click();
+    await page.getByRole("button", { name: "Show all", exact: true }).click();
     const agentImportToggle = page.getByLabel("Allow custom Agent imports");
     await expect(agentImportToggle).toBeEnabled();
     await expect(agentImportToggle).not.toBeChecked();
@@ -13674,8 +13686,8 @@ test("Storyboard Agent settings stay organized and contained at phone widths", a
 test("Backup & Export identifies the automatic backup location", async ({ page }) => {
   await page.goto("/");
   await clickTopbarPanel(page, "settings");
-  await page.getByPlaceholder("Search settings").fill("automatic backups");
-  await page.locator(".mari-settings-search-header button").filter({ hasText: "Automatic backups" }).first().click();
+  await page.getByRole("searchbox", { name: "Search all settings", exact: true }).fill("automatic backups");
+  await page.locator("#settings-search-results button").filter({ hasText: "Automatic backups" }).first().click();
 
   const backupSection = page.locator("#settings-section-backup-export");
   await expect(backupSection).toBeVisible();
@@ -13720,9 +13732,11 @@ test("custom generation parameters become reusable chat controls", async ({ page
   try {
     await page.goto("/");
     await clickTopbarPanel(page, "settings");
-    await page.getByPlaceholder("Search settings").fill("custom generation parameters");
     await page
-      .locator(".mari-settings-search-header button")
+      .getByRole("searchbox", { name: "Search all settings", exact: true })
+      .fill("custom generation parameters");
+    await page
+      .locator("#settings-search-results button")
       .filter({ hasText: "Custom generation parameters" })
       .first()
       .click();
@@ -14249,7 +14263,7 @@ test("UI language selection downloads packs on demand and persists across reload
   // Community locales are intentionally partial. A newly extracted English
   // key must render in English when the selected locale has not translated it.
   await selectUILanguage(page, "es");
-  await expect(page.getByPlaceholder("Search settings")).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search all settings", exact: true })).toBeVisible();
   await expect(page.getByText("Confirm before deleting", { exact: true })).toBeVisible();
 
   await selectUILanguage(page, "en");
@@ -19662,6 +19676,7 @@ test("Settings profile import reuses its preview upload and skips one invalid as
     await page.goto("/");
     await clickTopbarPanel(page, "settings");
     await page.getByRole("tab", { name: "Imports", exact: true }).click();
+    await page.getByRole("button", { name: "Show all", exact: true }).click();
     await page.locator('input[type="file"][accept*="application/zip"]').setInputFiles({
       name: `profile-import-${suffix}.json`,
       mimeType: "application/json",
@@ -21728,6 +21743,7 @@ test("Roleplay reduced paint effects preserve semantic and custom styling", asyn
 
     await clickTopbarPanel(page, "settings");
     await page.getByRole("tab", { name: "Appearance" }).click();
+    await page.getByRole("button", { name: "Show all", exact: true }).click();
     const reducedPaintToggle = page.getByLabel("Reduced paint effects");
     await page
       .getByRole("group", { name: "Appearance by chat mode" })
@@ -23925,6 +23941,7 @@ test("Updates shows the installed channel before checks and after a failed check
   await page.goto("/");
   await clickTopbarPanel(page, "settings");
   await page.getByRole("tab", { name: "Advanced" }).click();
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
   const channel = page.getByLabel("Release Channel");
   await expect(channel).toHaveValue("staging");
   await page.getByRole("button", { name: "Check for Updates" }).click();
@@ -24016,6 +24033,7 @@ test("mobile Docker update checks offer the selected staging image", async ({ pa
   await page.goto("/");
   await clickTopbarPanel(page, "settings");
   await page.getByRole("tab", { name: "Advanced" }).click();
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
   await page.getByLabel("Release Channel").selectOption("staging");
   await page.getByRole("button", { name: "Check for Updates" }).click();
 
@@ -24496,8 +24514,8 @@ test("Background cards keep names readable and load thumbnails", async ({ page }
   await page.goto("/");
   await clickTopbarPanel(page, "settings");
   await page.getByRole("tab", { name: "Appearance" }).click();
-  await page.getByPlaceholder("Search settings").fill("Backgrounds");
-  await page.getByRole("button", { name: /Backgrounds Section/ }).click();
+  await page.getByRole("searchbox", { name: "Search all settings", exact: true }).fill("Backgrounds");
+  await page.getByRole("button", { name: /Appearance \/ Backgrounds Backgrounds/ }).click();
   await page.getByRole("button", { name: "Browse library" }).click();
   await expect(page.getByRole("dialog", { name: "Background Library" })).toBeVisible();
 
@@ -24595,8 +24613,8 @@ test("Roleplay displays a selected background when its file route is GET-only", 
     await page.goto("/");
 
     await clickTopbarPanel(page, "settings");
-    await page.getByPlaceholder("Search settings").fill("Backgrounds");
-    await page.getByRole("button", { name: /Backgrounds Section/ }).click();
+    await page.getByRole("searchbox", { name: "Search all settings", exact: true }).fill("Backgrounds");
+    await page.getByRole("button", { name: /Appearance \/ Backgrounds Backgrounds/ }).click();
     await page.getByRole("button", { name: "Clear selection" }).click();
     await expect
       .poll(async () =>
@@ -24695,8 +24713,8 @@ test("Background library organization works with desktop drag and touch drag", a
     await page.goto("/");
     await clickTopbarPanel(page, "settings");
     await page.getByRole("tab", { name: "Appearance" }).click();
-    await page.getByPlaceholder("Search settings").fill("Backgrounds");
-    await page.getByRole("button", { name: /Backgrounds Section/ }).click();
+    await page.getByRole("searchbox", { name: "Search all settings", exact: true }).fill("Backgrounds");
+    await page.getByRole("button", { name: /Appearance \/ Backgrounds Backgrounds/ }).click();
     await page.getByRole("button", { name: "Browse library" }).click();
     await expect(page.getByRole("dialog", { name: "Background Library" })).toBeVisible();
     await expect(page.getByRole("button", { name: /My uploads/ })).toBeVisible();

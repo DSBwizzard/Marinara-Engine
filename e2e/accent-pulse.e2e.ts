@@ -10,6 +10,7 @@ const version = JSON.parse(readFileSync(new URL("../package.json", import.meta.u
 async function openAppearance(page: Page) {
   await clickTopbarPanel(page, "settings");
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
 }
 
 async function readAccentPreferences(page: Page) {
@@ -298,6 +299,7 @@ for (const color of ["#a78bfa", "linear-gradient(90deg, #a78bfa, #ec4899, #22d3e
       await page.goto("/");
       await clickTopbarPanel(page, "settings", "tap");
       await page.getByRole("tab", { name: "Appearance", exact: true }).tap();
+      await page.getByRole("button", { name: "Show all", exact: true }).click();
       await expect(page.getByLabel("Accent Pulse", { exact: true })).toBeChecked();
       const root = page.locator("html");
       await expect(root).toHaveAttribute("data-marinara-accent-animation");
@@ -394,6 +396,7 @@ for (const theme of ["dark", "light"] as const) {
       }
       await clickTopbarPanel(page, "settings");
       await page.getByRole("tab", { name: "Appearance", exact: true }).click();
+      await page.getByRole("button", { name: "Show all", exact: true }).click();
       await expect(page.locator(".mari-right-panel:visible")).toHaveCSS(
         "background-color",
         await renderedColor("var(--sidebar)"),
@@ -413,18 +416,17 @@ for (const theme of ["dark", "light"] as const) {
         await renderedColor(`color-mix(in oklab, ${border} 30%, transparent)`),
       );
       const modes = page.getByRole("group", { name: "Appearance by chat mode", exact: true });
-      await expect(modes).toHaveCSS("border-top-color", await renderedColor(border));
+      await expect(modes.getByRole("button", { name: "App", exact: true })).toHaveCSS(
+        "border-top-color",
+        await renderedColor("var(--marinara-chat-chrome-button-border-active)"),
+      );
       await expect(modes.getByRole("button", { name: "App", exact: true })).toHaveCSS(
         "border-right-color",
-        await renderedColor(border),
+        await renderedColor("var(--marinara-chat-chrome-button-border-active)"),
       );
-      await expect(page.getByRole("tab", { name: "General", exact: true }).locator("span").first()).toHaveCSS(
-        "border-top-color",
-        await renderedColor(`color-mix(in oklab, ${border} 55%, transparent)`),
-      );
-      await expect(page.getByRole("button", { name: /^Quick Access/u }).locator("../..")).toHaveCSS(
-        "border-top-color",
-        await renderedColor(`color-mix(in oklab, ${border} 60%, transparent)`),
+      await expect(page.getByRole("tablist", { name: "Settings categories" })).toHaveCSS(
+        "border-bottom-color",
+        await renderedColor(`color-mix(in oklab, ${border} 70%, transparent)`),
       );
       if (!info.project.name.includes("mobile")) {
         const edgeColor = await renderedColor(`color-mix(in srgb, ${color} 14%, var(--background) 86%)`);
