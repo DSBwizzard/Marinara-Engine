@@ -20973,9 +20973,9 @@ test("home browser hub scales cleanly and opens FAQ as a bookmark window", async
       module.useUIStore.getState().setReduceAmbientEffects(false);
     });
     await clickTopbarPanel(page, "settings");
-    // Slice 57 moved these two toggles into the omnibar's own settings page; they are
-    // `role="switch"` there, reached via the main panel's "Open" row.
-    await page.getByRole("button", { name: "Open Search and Professor Mari settings", exact: true }).click();
+    // Search and Professor Mari settings have a dedicated General topic.
+    await page.getByRole("tab", { name: "General", exact: true }).click();
+    await page.locator("#settings-topic-omnibar").click();
     const omnibarSettingsDialog = page.locator('[data-component="GlobalOmnibar"]');
     const suggestionsToggle = omnibarSettingsDialog.getByRole("switch", { name: "Reply chips" });
     await expect(suggestionsToggle).toBeVisible();

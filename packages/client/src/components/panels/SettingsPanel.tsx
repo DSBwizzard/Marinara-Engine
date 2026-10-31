@@ -2457,25 +2457,6 @@ function GeneralSettings() {
             )}
             disabled={!musicDjInstalled}
           />
-          {/* Q2: every omnibar and Professor Mari setting lives in the omnibar; this row opens it. */}
-          <div
-            id={getSettingsSectionAnchorId("omnibar")}
-            className="flex scroll-mt-3 items-center justify-between gap-3 p-1.5"
-          >
-            <span className="flex min-w-0 items-center gap-1.5 text-xs">
-              <span id="settings-omnibar-row-label">{localizeUi("settings.controls.omnibarSettings.label")}</span>
-              <HelpTooltip text={localizeUi("settings.controls.omnibarSettings.help")} />
-            </span>
-            <button
-              type="button"
-              id="settings-omnibar-row-open"
-              aria-labelledby="settings-omnibar-row-open settings-omnibar-row-label"
-              className={SETTINGS_BUTTON_CLASS}
-              onClick={() => useUIStore.getState().openOmnibarSettings()}
-            >
-              {localizeUi("settings.controls.omnibarSettings.open")}
-            </button>
-          </div>
         </div>
       </SettingsSection>
 

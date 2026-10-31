@@ -114,8 +114,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionMeta[] = [
     aliases: ["language", "delete", "confirm", "music", "achievements", "app"],
   },
   {
-    // Q2: lives in the omnibar's own settings view, not in this panel. General shows one row
-    // that opens it, and every jump to this section or its controls opens the omnibar instead.
+    // Lives in Search's settings view. General's dedicated topic and every settings search
+    // result for this section or its controls open that view.
     id: "omnibar",
     tab: "general",
     label: "Search and Professor Mari",

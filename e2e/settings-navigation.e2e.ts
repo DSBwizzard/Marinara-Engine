@@ -72,6 +72,16 @@ test("Settings back navigation restores focus and preserves a control value", as
   await font.fill(original);
 });
 
+test("App Behavior has no duplicate Search and Professor Mari launcher", async ({ page }) => {
+  await page.locator("#settings-topic-application").click();
+  await expect(page.locator("#settings-omnibar-row-open")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open Search and Professor Mari settings", exact: true })).toHaveCount(
+    0,
+  );
+  await page.getByRole("button", { name: "Back to topics", exact: true }).click();
+  await expect(page.locator("#settings-topic-omnibar")).toBeVisible();
+});
+
 test("Settings topics retain every registered destination", async ({ page }) => {
   const seen = new Set<string>();
   for (const tab of SETTINGS_TABS) {
@@ -95,7 +105,7 @@ test("Settings topics retain every registered destination", async ({ page }) => 
   expect([...seen].sort()).toEqual(SETTINGS_SECTIONS.map((section) => `settings-topic-${section.id}`).sort());
 });
 
-for (const entry of ["topic", "search", "show-all"] as const) {
+for (const entry of ["topic", "search", "return-from-show-all"] as const) {
   for (const dismiss of ["Escape", "Back"] as const) {
     test(`Search from Settings ${entry} closes one layer at a time with ${dismiss}`, async ({ page }) => {
       if (entry === "topic") {
@@ -108,7 +118,9 @@ for (const entry of ["topic", "search", "show-all"] as const) {
         await page.locator("#settings-search-results button").first().click();
       } else {
         await page.getByRole("button", { name: "Show all", exact: true }).click();
-        await page.getByRole("button", { name: "Open Search and Professor Mari settings", exact: true }).click();
+        await expect(page.locator("#settings-omnibar-row-open")).toHaveCount(0);
+        await page.getByRole("button", { name: "Back to topics", exact: true }).click();
+        await page.locator("#settings-topic-omnibar").click();
       }
       const dialog = page.locator('[data-component="GlobalOmnibar"]');
       const sheet = page.locator('[data-component="GlobalOmnibar.Settings"]');
