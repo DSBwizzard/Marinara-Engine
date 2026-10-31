@@ -82,6 +82,30 @@ test("App Behavior has no duplicate Search and Professor Mari launcher", async (
   await expect(page.locator("#settings-topic-omnibar")).toBeVisible();
 });
 
+test("Show all uses Topics as its only return-to-topics action", async ({ page }) => {
+  for (const tab of SETTINGS_TABS) {
+    await page.getByRole("tab", { name: tab.label, exact: true }).click();
+    await page.getByRole("button", { name: "Show all", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Back to topics", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Back to search results", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Topics", exact: true }).click();
+    await expect(page.getByRole("navigation", { name: "Settings topics", exact: true })).toBeVisible();
+  }
+});
+
+test("Show all keeps retained search reachable through Topics", async ({ page }) => {
+  const search = page.getByRole("searchbox", { name: "Search all settings", exact: true });
+  await search.fill("Chat Font Size");
+  await search.press("Enter");
+  await expect(page.getByRole("button", { name: "Back to search results", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Back to search results", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Topics", exact: true }).click();
+  await expect(search).toHaveValue("Chat Font Size");
+  await page.getByRole("button", { name: "Back to search results", exact: true }).click();
+  await expect(page.locator("#settings-search-results")).toBeVisible();
+});
+
 test("Settings topics retain every registered destination", async ({ page }) => {
   const seen = new Set<string>();
   for (const tab of SETTINGS_TABS) {
@@ -119,7 +143,7 @@ for (const entry of ["topic", "search", "return-from-show-all"] as const) {
       } else {
         await page.getByRole("button", { name: "Show all", exact: true }).click();
         await expect(page.locator("#settings-omnibar-row-open")).toHaveCount(0);
-        await page.getByRole("button", { name: "Back to topics", exact: true }).click();
+        await page.getByRole("button", { name: "Topics", exact: true }).click();
         await page.locator("#settings-topic-omnibar").click();
       }
       const dialog = page.locator('[data-component="GlobalOmnibar"]');
