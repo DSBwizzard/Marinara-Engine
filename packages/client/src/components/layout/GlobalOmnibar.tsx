@@ -1083,7 +1083,8 @@ export function GlobalOmnibarDialog({ onClose }: { onClose: () => void }) {
     setSession((current) => (current.activeResultId === next ? current : { ...current, activeResultId: next }));
   }, [activeChatId, activeResultId, deferredQuery, presentation.groups, resultIdsKey, results]);
 
-  useEffect(() => {
+  // Capture the opener before a child sheet moves focus.
+  useLayoutEffect(() => {
     restoreRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     requestAnimationFrame(() => {
       // The settings sheet owns focus when it opens the omnibar directly

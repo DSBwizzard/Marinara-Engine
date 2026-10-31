@@ -94,3 +94,57 @@ test("Settings topics retain every registered destination", async ({ page }) => 
   }
   expect([...seen].sort()).toEqual(SETTINGS_SECTIONS.map((section) => `settings-topic-${section.id}`).sort());
 });
+
+for (const entry of ["topic", "search", "show-all"] as const) {
+  for (const dismiss of ["Escape", "Back"] as const) {
+    test(`Search from Settings ${entry} closes one layer at a time with ${dismiss}`, async ({ page }) => {
+      if (entry === "topic") {
+        await page.locator("#settings-topic-omnibar").click();
+      } else if (entry === "search") {
+        await page
+          .getByRole("searchbox", { name: "Search all settings", exact: true })
+          .fill("Search and Professor Mari");
+        await page.locator("#settings-search-results button").first().click();
+      } else {
+        await page.getByRole("button", { name: "Show all", exact: true }).click();
+        await page.getByRole("button", { name: "Open Search and Professor Mari settings", exact: true }).click();
+      }
+      const dialog = page.locator('[data-component="GlobalOmnibar"]');
+      const sheet = page.locator('[data-component="GlobalOmnibar.Settings"]');
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByRole("button", { name: "Back", exact: true })).toBeFocused();
+      if (dismiss === "Back") await sheet.getByRole("button", { name: "Back", exact: true }).click();
+      else await page.keyboard.press("Escape");
+      await expect(sheet).toBeHidden();
+      await expect(dialog).toBeVisible();
+      await expect.poll(() => dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(page.locator(".mari-settings-panel-chrome")).toBeVisible();
+      if (entry === "topic") await expect(page.locator("#settings-topic-omnibar")).toBeFocused();
+    });
+  }
+}
+
+test("Search opened normally keeps its settings-button focus and Escape behavior", async ({ page }) => {
+  const opener = page.getByRole("searchbox", { name: "Search all settings", exact: true });
+  await opener.focus();
+  const shortcut = await page.evaluate(() => {
+    const platform =
+      (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ??
+      navigator.platform;
+    return /mac|iphone|ipad|ipod/i.test(platform ?? "") ? "Meta+k" : "Control+k";
+  });
+  await page.keyboard.press(shortcut);
+  const dialog = page.locator('[data-component="GlobalOmnibar"]');
+  const settingsButton = dialog.getByRole("button", { name: "Search and Professor Mari settings", exact: true });
+  await settingsButton.click();
+  const sheet = page.locator('[data-component="GlobalOmnibar.Settings"]');
+  await expect(sheet.getByRole("button", { name: "Back", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(settingsButton).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+});

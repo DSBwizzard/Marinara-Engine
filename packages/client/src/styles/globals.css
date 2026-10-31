@@ -2448,6 +2448,8 @@
 }
 
 .mari-settings-search-header {
+  justify-content: center;
+  padding-block: 0.5rem;
   height: auto;
   min-height: 3.8125rem;
   flex: 0 0 auto;

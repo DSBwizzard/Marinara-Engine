@@ -36,11 +36,16 @@ export function useInDialogFocusScope(scopeRef: RefObject<HTMLElement | null>, o
     if (!open) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const scope = scopeRef.current;
+    const dialog = scope?.closest<HTMLElement>('[aria-modal="true"]');
     tabStops(scope)[0]?.focus();
     return () => {
       // Closed by a click somewhere else: leave focus where that click put it.
       const active = document.activeElement;
-      if (!active || active === document.body || scope?.contains(active)) opener?.focus();
+      if (!active || active === document.body || scope?.contains(active)) {
+        // An external opener must not take focus behind a dialog that is still open.
+        const target = dialog?.isConnected && !dialog.contains(opener) ? tabStops(dialog)[0] : opener;
+        target?.focus();
+      }
     };
   }, [open, scopeRef]);
 
