@@ -1,11 +1,13 @@
 import { useLibraryFolderDrag } from "../../../hooks/use-library-folder-drag";
 import { useLibraryOrder } from "../../../hooks/use-library-order";
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useId, type DragEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUpDown,
   Check,
   ChevronDown,
+  ChevronRight,
+  RotateCcw,
   Folder,
   FolderInput,
   FolderPlus,
@@ -240,6 +242,7 @@ export function BackgroundPicker({
   const folderDrag = useLibraryFolderDrag("background");
   const { t: localizeUi } = useUiTranslation();
   const [open, setOpen] = useState(false);
+  const selectionId = useId();
   const [pendingSelection, setPendingSelection] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [editingTags, setEditingTags] = useState<string | null>(null);
@@ -1019,13 +1022,14 @@ export function BackgroundPicker({
 
   return (
     <>
-      {/* Stacked, not one row: the preview reads as the current value, and the two actions get a
-          full-width line each instead of being squeezed against it. */}
-      <div className="flex flex-col gap-1.5">
+      <div className="flex min-w-0 items-center gap-1.5">
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="group flex min-w-0 items-center gap-2.5 rounded-lg p-1.5 text-left ring-1 ring-[var(--border)] transition-colors hover:bg-[var(--accent)]/55 hover:ring-[var(--primary)]/45"
+          aria-label={localizeUi("settings.backgroundPicker.chooseFromLibrary")}
+          aria-describedby={selectionId}
+          aria-haspopup="dialog"
+          className="group flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1.5 text-left ring-1 ring-[var(--border)] transition-colors hover:bg-[var(--accent)]/55 hover:ring-[var(--primary)]/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
         >
           <span className="relative aspect-video w-20 shrink-0 overflow-hidden rounded-md bg-[var(--secondary)] ring-1 ring-[var(--border)]">
             {previewUrl ? (
@@ -1043,29 +1047,26 @@ export function BackgroundPicker({
             )}
           </span>
           <span className="min-w-0 flex-1 basis-24">
-            <div className="truncate text-xs font-semibold text-[var(--foreground)]">
+            <div id={selectionId} className="truncate text-xs font-semibold text-[var(--foreground)]">
               {selectedBackground
                 ? getBackgroundLibraryTitle(selectedBackground)
                 : localizeUi("ui.panels.backgroundpicker.defaultBackground")}
             </div>
-            <div className="mt-0.5 truncate text-[0.625rem] text-[var(--muted-foreground)]">
-              {localizeUi("ui.panels.backgroundpicker.value1BackgroundsAvailable", { value1: backgrounds.length })}
+            <div className="mt-0.5 truncate text-[0.6875rem] text-[var(--primary)]">
+              {localizeUi("settings.backgroundPicker.chooseFromLibrary")}
             </div>
           </span>
-        </button>
-        <button type="button" onClick={() => setOpen(true)} className={cn(SETTINGS_BUTTON_CLASS, "w-full")}>
-          <Image size="0.75rem" />
-          {localizeUi("ui.panels.backgroundpicker.browseLibrary")}
+          <ChevronRight size="0.875rem" className="shrink-0 text-[var(--muted-foreground)]" aria-hidden="true" />
         </button>
         {selected && (
           <button
             type="button"
             onClick={() => onSelect(null)}
-            className={cn(SETTINGS_BUTTON_CLASS, "w-full")}
-            title={localizeUi("ui.panels.backgroundpicker.clearSelection")}
+            className={cn(SETTINGS_ICON_BUTTON_CLASS, "min-h-11 min-w-11 shrink-0")}
+            aria-label={localizeUi("settings.backgroundPicker.resetToDefault")}
+            title={localizeUi("settings.backgroundPicker.resetToDefault")}
           >
-            <X size="0.75rem" />
-            {localizeUi("ui.panels.backgroundpicker.clearSelection")}
+            <RotateCcw size="0.875rem" aria-hidden="true" />
           </button>
         )}
       </div>

@@ -390,7 +390,7 @@ test("UX sweep: Background library mobile toolbar, accent marker and settled mod
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search all settings", exact: true }).fill("Backgrounds");
   await page.getByRole("button", { name: /Appearance \/ Backgrounds Backgrounds/ }).click();
-  await page.getByRole("button", { name: "Browse library", exact: true }).click();
+  await page.getByRole("button", { name: "Choose from library", exact: true }).click();
   const library = page.getByRole("dialog", { name: "Background Library" });
   await expect(library).toBeVisible();
   await expect(library.locator(".mari-modal-panel")).toHaveCSS("transform", "none");
@@ -409,11 +409,8 @@ test("UX sweep: Background library mobile toolbar, accent marker and settled mod
   const useButton = card.getByRole("button", { name: /Use .* for this chat/ });
   await useButton.click();
   await expect(library).toBeHidden();
-  await expect(page.getByRole("button", { name: "Clear selection", exact: true })).toHaveAttribute(
-    "class",
-    (await page.getByRole("button", { name: "Browse library", exact: true }).getAttribute("class"))!,
-  );
-  await page.getByRole("button", { name: "Browse library", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Reset to default", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Choose from library", exact: true }).click();
   await expect(library).toHaveCSS("opacity", "1");
   await expect(library.locator(".mari-modal-panel")).toHaveCSS("transform", "none");
   const marker = card.locator("[data-background-selection-indicator]");
@@ -671,7 +668,7 @@ for (const mode of ["roleplay", "game", "conversation"] as const) {
         await wizard.getByRole("button", { name: "Next", exact: true }).click();
         await expect(wizard.getByRole("heading", { name: "Pick a background", exact: true })).toBeVisible();
         await expect(wizard.locator('img[src*="/api/backgrounds/file/"]')).toBeVisible();
-        await wizard.getByRole("button", { name: "Browse library", exact: true }).click();
+        await wizard.getByRole("button", { name: "Choose from library", exact: true }).click();
         await expect(page.getByRole("dialog", { name: "Background Library" })).toBeVisible();
         await page.getByRole("button", { name: "Close Background Library" }).click();
         await page.screenshot({ path: testInfo.outputPath("roleplay-setup-background.png") });
@@ -707,7 +704,7 @@ for (const mode of ["roleplay", "game", "conversation"] as const) {
       await expect(header).toHaveAttribute("aria-expanded", wasExpanded!);
       await headerRow.getByRole("button", { name: "Show help", exact: true }).click();
       if ((await header.getAttribute("aria-expanded")) !== "true") await header.click();
-      await section.getByRole("button", { name: "Browse library", exact: true }).click();
+      await section.getByRole("button", { name: "Choose from library", exact: true }).click();
       const library = page.getByRole("dialog", { name: "Background Library" });
       if (mode === "game") await expect(library.locator("[data-background-default-toggle]")).toHaveCount(0);
       else await expect(library.locator("[data-background-default-toggle]").first()).toBeVisible();
@@ -715,10 +712,7 @@ for (const mode of ["roleplay", "game", "conversation"] as const) {
       await choice.getByRole("button", { name: /Use .* for this chat/ }).click();
       await expect(library).toBeHidden();
       await expect(section.locator('img[src*="ancient_library.jpg"]')).toBeVisible();
-      await expect(section.getByRole("button", { name: "Clear selection", exact: true })).toHaveAttribute(
-        "class",
-        (await section.getByRole("button", { name: "Browse library", exact: true }).getAttribute("class"))!,
-      );
+      await expect(section.getByRole("button", { name: "Reset to default", exact: true })).toBeVisible();
       await expect
         .poll(async () => {
           const data = await (await request.get(`/api/chats/${chat.id}`)).json();

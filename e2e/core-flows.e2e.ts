@@ -24516,7 +24516,7 @@ test("Background cards keep names readable and load thumbnails", async ({ page }
   await page.getByRole("tab", { name: "Appearance" }).click();
   await page.getByRole("searchbox", { name: "Search all settings", exact: true }).fill("Backgrounds");
   await page.getByRole("button", { name: /Appearance \/ Backgrounds Backgrounds/ }).click();
-  await page.getByRole("button", { name: "Browse library" }).click();
+  await page.getByRole("button", { name: "Choose from library" }).click();
   await expect(page.getByRole("dialog", { name: "Background Library" })).toBeVisible();
 
   const card = page.locator('[data-background-id="user:collapsible-background-tags.png"]');
@@ -24560,7 +24560,7 @@ test("Background cards keep names readable and load thumbnails", async ({ page }
   await card.getByRole("button", { name: /Use .* for this chat/ }).click();
   // Selecting closes the modal, so the card detaches. Re-open and assert the persisted selection.
   await expect(page.getByRole("dialog", { name: "Background Library" })).toBeHidden();
-  await page.getByRole("button", { name: "Browse library" }).click();
+  await page.getByRole("button", { name: "Choose from library" }).click();
   await expect(page.getByRole("dialog", { name: "Background Library" })).toBeVisible();
   await expect(page.locator('[data-background-id="user:collapsible-background-tags.png"]')).toHaveAttribute(
     "data-background-selected",
@@ -24615,7 +24615,7 @@ test("Roleplay displays a selected background when its file route is GET-only", 
     await clickTopbarPanel(page, "settings");
     await page.getByRole("searchbox", { name: "Search all settings", exact: true }).fill("Backgrounds");
     await page.getByRole("button", { name: /Appearance \/ Backgrounds Backgrounds/ }).click();
-    await page.getByRole("button", { name: "Clear selection" }).click();
+    await page.getByRole("button", { name: "Reset to default" }).click();
     await expect
       .poll(async () =>
         page
@@ -24625,7 +24625,7 @@ test("Roleplay displays a selected background when its file route is GET-only", 
           ),
       )
       .toBe(true);
-    await page.getByRole("button", { name: "Browse library" }).click();
+    await page.getByRole("button", { name: "Choose from library" }).click();
     const library = page.getByRole("dialog", { name: "Background Library" });
     await expect(library).toBeVisible();
     await library
@@ -24715,7 +24715,7 @@ test("Background library organization works with desktop drag and touch drag", a
     await page.getByRole("tab", { name: "Appearance" }).click();
     await page.getByRole("searchbox", { name: "Search all settings", exact: true }).fill("Backgrounds");
     await page.getByRole("button", { name: /Appearance \/ Backgrounds Backgrounds/ }).click();
-    await page.getByRole("button", { name: "Browse library" }).click();
+    await page.getByRole("button", { name: "Choose from library" }).click();
     await expect(page.getByRole("dialog", { name: "Background Library" })).toBeVisible();
     await expect(page.getByRole("button", { name: /My uploads/ })).toBeVisible();
     await page.getByRole("button", { name: /My uploads/ }).click();
@@ -24744,7 +24744,7 @@ test("Background library organization works with desktop drag and touch drag", a
     const backgroundLibrary = page.getByRole("dialog", { name: "Background Library" });
     await backgroundLibrary.getByRole("button", { name: "Close Background Library" }).click();
     await expect(backgroundLibrary).toBeHidden();
-    await page.getByRole("button", { name: "Browse library" }).click();
+    await page.getByRole("button", { name: "Choose from library" }).click();
     await expect(backgroundLibrary).toBeVisible();
     await page.getByPlaceholder("Search backgrounds").fill(`rainy-arcade-${suffix}`);
 

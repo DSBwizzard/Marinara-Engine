@@ -4908,6 +4908,8 @@
   "settings.application.language.label": "Language",
   "settings.application.language.refresh": "Refresh language pack",
   "settings.application.title": "App Behavior",
+  "settings.backgroundPicker.chooseFromLibrary": "Choose from library",
+  "settings.backgroundPicker.resetToDefault": "Reset to default",
   "settings.colors.chatChrome": "Chat Chrome Text Color",
   "settings.colors.chatText": "Chat Text Color",
   "settings.colors.defaultDialogue": "Default Dialogue Color",
