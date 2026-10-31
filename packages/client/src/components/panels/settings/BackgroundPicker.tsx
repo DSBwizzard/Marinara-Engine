@@ -1062,7 +1062,7 @@ export function BackgroundPicker({
           <button
             type="button"
             onClick={() => onSelect(null)}
-            className={cn(SETTINGS_ICON_BUTTON_CLASS, "min-h-11 min-w-11 shrink-0")}
+            className={cn(SETTINGS_ICON_BUTTON_CLASS, "!min-h-11 !min-w-11 shrink-0")}
             aria-label={localizeUi("settings.backgroundPicker.resetToDefault")}
             title={localizeUi("settings.backgroundPicker.resetToDefault")}
           >
