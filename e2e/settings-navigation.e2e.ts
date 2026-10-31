@@ -99,7 +99,8 @@ for (const entry of ["topic", "search", "show-all"] as const) {
   for (const dismiss of ["Escape", "Back"] as const) {
     test(`Search from Settings ${entry} closes one layer at a time with ${dismiss}`, async ({ page }) => {
       if (entry === "topic") {
-        await page.locator("#settings-topic-omnibar").click();
+        await page.locator("#settings-topic-omnibar").focus();
+        await page.keyboard.press("Enter");
       } else if (entry === "search") {
         await page
           .getByRole("searchbox", { name: "Search all settings", exact: true })
@@ -138,7 +139,8 @@ test("Search opened normally keeps its settings-button focus and Escape behavior
   await page.keyboard.press(shortcut);
   const dialog = page.locator('[data-component="GlobalOmnibar"]');
   const settingsButton = dialog.getByRole("button", { name: "Search and Professor Mari settings", exact: true });
-  await settingsButton.click();
+  await settingsButton.focus();
+  await page.keyboard.press("Enter");
   const sheet = page.locator('[data-component="GlobalOmnibar.Settings"]');
   await expect(sheet.getByRole("button", { name: "Back", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
