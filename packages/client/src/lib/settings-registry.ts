@@ -195,10 +195,10 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
   },
   {
     id: "disable-seasonal-themes",
-    sectionId: "application",
+    sectionId: "app-style",
     labelKey: "settings.controls.disableSeasonalThemes.label",
     label: "Disable seasonal ME themes",
-    description: "Holiday themes won't turn on by themselves.",
+    description: "Prevents holiday themes from turning on automatically during their scheduled dates.",
     descriptionKey: "settings.controls.disableSeasonalThemes.help",
     aliases: ["seasonal themes", "holiday", "halloween", "christmas", "easter"],
     kind: "Toggle",
