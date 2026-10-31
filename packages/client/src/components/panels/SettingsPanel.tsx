@@ -1838,9 +1838,6 @@ export function SettingsPanel() {
               className="min-h-0 flex-1 overflow-y-auto p-3"
             >
               {modeNavigation}
-              <p className="my-3 text-xs leading-relaxed text-[var(--muted-foreground)]">
-                {t(activeTab.descriptionKey)}
-              </p>
               <nav aria-label={t("settings.navigation.topicNavigation")} className="divide-y divide-[var(--border)]/60">
                 {activeSections.map((section) => (
                   <button
@@ -1853,9 +1850,6 @@ export function SettingsPanel() {
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold text-[var(--foreground)]">
                         {localize(section.label)}
-                      </span>
-                      <span className="mt-1 block text-xs leading-relaxed text-[var(--muted-foreground)]">
-                        {localize(section.description)}
                       </span>
                     </span>
                     {section.id === "omnibar" ? (
