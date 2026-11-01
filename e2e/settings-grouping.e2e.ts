@@ -186,9 +186,7 @@ test("A theme draft stays in its topic and survives a topic change", async ({ pa
   await expect(pane.getByText("Imported themes stay inactive until you select one.", { exact: true })).toBeVisible();
   await expect(pane.getByText(/CSS themes can override/)).toHaveCount(0);
   await pane.getByRole("button", { name: "Create Theme", exact: true }).click();
-  const reference = pane
-    .locator("details")
-    .filter({ has: pane.locator("summary").getByText("CSS Variable Reference", { exact: true }) });
+  const reference = pane.locator("details").filter({ hasText: "CSS Variable Reference" });
   await expect(reference).not.toHaveAttribute("open");
   await reference.locator("summary").click();
   await expect(reference).toContainText("--marinara-chat-chrome-surface-bg");
