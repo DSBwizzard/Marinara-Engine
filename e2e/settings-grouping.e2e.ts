@@ -226,6 +226,7 @@ test("Settings search focuses each field, including an anchor on the field itsel
 test("Global Search has one voice result and keeps inline toggles and Settings navigation", async ({ page }) => {
   await page.route("**/api/tts/config", (route) => route.fulfill({ json: ttsConfigSchema.parse({}) }));
   await page.goto("/");
+  await expect(page.getByRole("searchbox", { name: "Search all settings", exact: true })).toBeVisible();
   await page.keyboard.press("Control+k");
   const dialog = page.locator('[data-component="GlobalOmnibar"]');
   const search = dialog.getByRole("searchbox", { name: "Search Marinara", exact: true });
