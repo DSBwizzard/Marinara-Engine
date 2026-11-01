@@ -80,7 +80,7 @@ test("App Behavior has no duplicate Search and Professor Mari launcher", async (
 test("Show all uses Topics as its only return-to-topics action", async ({ page }) => {
   for (const tab of SETTINGS_TABS) {
     await page.getByRole("tab", { name: tab.label, exact: true }).click();
-    await page.getByRole("button", { name: "Show all", exact: true }).click();
+    await page.getByRole("button", { name: "All settings", exact: true }).click();
     await expect(page.getByRole("button", { name: "Back to topics", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Back to search results", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Topics", exact: true }).click();
@@ -93,7 +93,7 @@ test("Show all keeps retained search reachable through Topics", async ({ page })
   await search.fill("Chat Font Size");
   await search.press("Enter");
   await expect(page.getByRole("button", { name: "Back to search results", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Show all", exact: true }).click();
+  await page.getByRole("button", { name: "All settings", exact: true }).click();
   await expect(page.getByRole("button", { name: "Back to search results", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Topics", exact: true }).click();
   await expect(search).toHaveValue("Chat Font Size");
@@ -115,38 +115,30 @@ test("Settings topics retain every registered destination", async ({ page }) => 
   expect([...seen].sort()).toEqual(SETTINGS_SECTIONS.map((section) => `settings-topic-${section.id}`).sort());
 });
 
-for (const entry of ["topic", "search", "return-from-show-all"] as const) {
-  for (const dismiss of ["Escape", "Back"] as const) {
-    test(`Search from Settings ${entry} closes one layer at a time with ${dismiss}`, async ({ page }) => {
-      if (entry === "topic") {
-        await page.locator("#settings-topic-omnibar").focus();
-        await page.keyboard.press("Enter");
-      } else if (entry === "search") {
-        await page
-          .getByRole("searchbox", { name: "Search all settings", exact: true })
-          .fill("Search and Professor Mari");
-        await page.locator("#settings-search-results button").first().click();
-      } else {
-        await page.getByRole("button", { name: "Show all", exact: true }).click();
-        await expect(page.locator("#settings-omnibar-row-open")).toHaveCount(0);
+for (const entry of ["topic", "search", "return-from-all-settings"] as const) {
+  test(`Search and Professor Mari settings open inline from ${entry}`, async ({ page }) => {
+    if (entry === "search") {
+      await page.getByRole("searchbox", { name: "Search all settings", exact: true }).fill("Search and Professor Mari");
+      await page.locator("#settings-search-results button").first().click();
+    } else {
+      if (entry === "return-from-all-settings") {
+        await page.getByRole("button", { name: "All settings", exact: true }).click();
+        await expect(page.locator('[data-component="Settings.SearchAndMari"]')).toBeVisible();
         await page.getByRole("button", { name: "Topics", exact: true }).click();
-        await page.locator("#settings-topic-omnibar").click();
       }
-      const dialog = page.locator('[data-component="GlobalOmnibar"]');
-      const sheet = page.locator('[data-component="GlobalOmnibar.Settings"]');
-      await expect(sheet).toBeVisible();
-      await expect(sheet.getByRole("button", { name: "Back", exact: true })).toBeFocused();
-      if (dismiss === "Back") await sheet.getByRole("button", { name: "Back", exact: true }).click();
-      else await page.keyboard.press("Escape");
-      await expect(sheet).toBeHidden();
-      await expect(dialog).toBeVisible();
-      await expect.poll(() => dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
-      await page.keyboard.press("Escape");
-      await expect(dialog).toBeHidden();
-      await expect(page.locator(".mari-settings-panel-chrome")).toBeVisible();
-      if (entry === "topic") await expect(page.locator("#settings-topic-omnibar")).toBeFocused();
+      await page.locator("#settings-topic-omnibar").focus();
+      await page.keyboard.press("Enter");
+    }
+    await expect(page.locator('[data-component="Settings.SearchAndMari"]')).toBeVisible();
+    await expect(page.locator('[data-component="GlobalOmnibar"]')).toHaveCount(0);
+    const back = page.getByRole("button", {
+      name: entry === "search" ? "Back to search results" : "Back to topics",
+      exact: true,
     });
-  }
+    await back.click();
+    if (entry === "search") await expect(page.locator("#settings-search-results")).toBeVisible();
+    else await expect(page.locator("#settings-topic-omnibar")).toBeFocused();
+  });
 }
 
 test("Search opened normally keeps its settings-button focus and Escape behavior", async ({ page }) => {
@@ -187,7 +179,7 @@ test("Appearance lists its topics and retains every control in focused and Show 
   );
   await expect(modes).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("appearance-topics.png") });
-  await pane.getByRole("button", { name: "Show all", exact: true }).click();
+  await pane.getByRole("button", { name: "All settings", exact: true }).click();
   await page.waitForLoadState("networkidle");
   const inventory = async (id: string) =>
     pane.locator(`#settings-section-${id}`).evaluate((section) =>

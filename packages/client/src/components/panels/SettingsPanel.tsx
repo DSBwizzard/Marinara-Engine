@@ -37,7 +37,6 @@ import {
   SETTINGS_SEARCHABLE_CONTROLS,
   SETTINGS_SECTION_BY_ID,
   SETTINGS_SECTIONS,
-  isOmnibarSettingsTarget,
   searchSettings,
   settingsControlDescription,
   settingsLocationPath,
@@ -172,6 +171,10 @@ import {
   type ExpungeScope,
 } from "../../hooks/use-chats";
 import { useConnections } from "../../hooks/use-connections";
+import { useSidecarStore } from "../../stores/sidecar.store";
+import { OmnibarSettingsSheet } from "../layout/omnibar/OmnibarSettingsMenu";
+import { readOmnibarLanguageConnections } from "../../lib/omnibar-entity-rows";
+import { marisConnectionFor } from "../../lib/omnibar-aside-text";
 import { useChatStore } from "../../stores/chat.store";
 import { parseChatMetadata } from "../../lib/chat-display";
 import { useOpenGameAssetsFolder, useRescanGameAssets } from "../../hooks/use-game-assets";
@@ -1532,10 +1535,6 @@ export function SettingsPanel() {
     (result: SettingsSearchResult) => {
       const section = result.section;
       setSearchOpen(false);
-      if (isOmnibarSettingsTarget({ sectionId: section.id })) {
-        useUIStore.getState().openOmnibarSettings(result.type === "control" ? result.control.id : null);
-        return;
-      }
       if (result.type === "control" && result.control.home) {
         executeStateNavigation({
           kind: "settings",
@@ -1818,25 +1817,24 @@ export function SettingsPanel() {
               aria-labelledby={`settings-tab-${settingsTab}`}
               className="min-h-0 flex-1 overflow-y-auto p-3"
             >
-              <nav aria-label={t("settings.navigation.topicNavigation")} className="divide-y divide-[var(--border)]/60">
+              <nav
+                aria-label={t("settings.navigation.topicNavigation")}
+                className="mari-edit divide-y divide-[var(--mari-divider)]"
+              >
                 {activeSections.map((section) => (
                   <button
                     key={section.id}
                     id={`settings-topic-${section.id}`}
                     type="button"
                     onClick={() => jumpToSearchResult({ type: "section", section })}
-                    className="flex w-full items-center gap-3 rounded-md px-2 py-3 text-left hover:bg-[var(--accent)]/60 focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+                    className="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-[var(--mari-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--primary)]"
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold text-[var(--foreground)]">
                         {localize(section.label)}
                       </span>
                     </span>
-                    {section.id === "omnibar" ? (
-                      <ExternalLink size="0.875rem" className="shrink-0 text-[var(--muted-foreground)]" />
-                    ) : (
-                      <ChevronRight size="0.875rem" className="shrink-0 text-[var(--muted-foreground)]" />
-                    )}
+                    <ChevronRight size="0.875rem" className="shrink-0 text-[var(--muted-foreground)]" />
                   </button>
                 ))}
               </nav>
@@ -2309,6 +2307,35 @@ function DocsLanguageSetting() {
   );
 }
 
+function SearchAndMariSettingsTopic() {
+  const localize = useLocalizedUiText();
+  const focused = useContext(SettingsFocusContext);
+  const omnibarOpen = useUIStore((state) => state.omnibarOpen);
+  const mariConnectionId = useUIStore((state) => state.mariConnectionId);
+  const { data: connections = [] } = useConnections();
+  const languageConnections = readOmnibarLanguageConnections(connections);
+  return (
+    <SettingsTopic sectionId="omnibar">
+      {!focused && (
+        <h2 className="mb-2 text-xs font-semibold">{localize(SETTINGS_SECTION_BY_ID.get("omnibar")!.label)}</h2>
+      )}
+      {/* Reconnect server-backed settings when returning from the floating window. */}
+      <Activity mode={!omnibarOpen && (!focused || focused === "omnibar") ? "visible" : "hidden"}>
+        <OmnibarSettingsSheet
+          embedded
+          connections={languageConnections}
+          marisConnectionName={marisConnectionFor(languageConnections, mariConnectionId)?.name}
+          onSetUpLocalModel={
+            import.meta.env.VITE_MARINARA_LITE === "true"
+              ? undefined
+              : () => useSidecarStore.getState().setShowDownloadModal(true)
+          }
+        />
+      </Activity>
+    </SettingsTopic>
+  );
+}
+
 function GeneralSettings() {
   const { t: localizeUi } = useUiTranslation();
   const { t } = useTranslation();
@@ -2419,6 +2446,7 @@ function GeneralSettings() {
         />
       </SettingsSection>
 
+      <SearchAndMariSettingsTopic />
       <SettingsSection
         title={localizeUi("settings.sections.notifications.title")}
 

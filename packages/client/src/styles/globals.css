@@ -8765,3 +8765,25 @@ html[data-marinara-reduced-effects="true"] .mari-window {
 .mari-settings-search-header input[type="search"]::-webkit-search-cancel-button {
   appearance: none;
 }
+
+/* Settings use the same grouped surfaces and row dividers as Mari's preferences. */
+.mari-settings-section__content > .flex-col {
+  row-gap: 0;
+}
+
+.mari-settings-section__content > .flex-col > * + * {
+  margin-top: 0.625rem;
+  border-top: 1px solid var(--mari-divider);
+  padding-top: 0.625rem;
+}
+
+.mari-settings-section__content > .flex-col > p {
+  margin-top: 0.25rem;
+  border-top: 0;
+  padding-top: 0;
+}
+
+.mari-settings-section--danger > .mari-edit {
+  border-color: color-mix(in srgb, var(--destructive) 30%, transparent);
+  background: color-mix(in srgb, var(--destructive) 5%, var(--mari-group-bg));
+}

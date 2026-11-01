@@ -335,7 +335,7 @@ test("UX sweep: Appearance topics, groups, width and hidden-panel state", async 
   await page.getByRole("searchbox", { name: "Search all settings", exact: true }).fill("Backgrounds");
   await page.getByRole("button", { name: /Appearance \/ Backgrounds Backgrounds/ }).click();
   await expect(panel.locator("#settings-section-chat-backgrounds")).toBeInViewport();
-  await page.getByRole("button", { name: "Show all", exact: true }).click();
+  await page.getByRole("button", { name: "All settings", exact: true }).click();
   for (const mode of ["Conversation", "Game"]) {
     await expect(panel.locator("#settings-section-roleplay-tracker")).toBeVisible();
     await expect(panel.getByRole("heading", { name: mode, exact: true })).toBeVisible();

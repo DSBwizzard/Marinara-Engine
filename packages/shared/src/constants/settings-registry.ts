@@ -114,12 +114,11 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionMeta[] = [
     aliases: ["language", "delete", "confirm", "music", "achievements", "app"],
   },
   {
-    // Lives in Search's settings view. General's dedicated topic and every settings search
-    // result for this section or its controls open that view.
+    // Shared by General and the settings view opened directly from Search or Mari.
     id: "omnibar",
     tab: "general",
     label: "Search and Professor Mari",
-    description: "Search, quick answers, Professor Mari and her appearance. Opens in Search.",
+    description: "Search, quick answers, Professor Mari and her appearance.",
     aliases: ["omnibar", "search", "command palette", "ctrl k", "quick answers", "professor mari", "mari", "mini mari"],
   },
   {

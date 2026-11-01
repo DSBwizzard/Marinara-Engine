@@ -190,7 +190,7 @@ test("gallery auto-save setting defaults on and persists off across reload", asy
         useUIStore.getState().setSettingsTab("generations");
         useUIStore.getState().openRightPanel("settings");
       });
-      await page.getByRole("button", { name: "Show all", exact: true }).click();
+      await page.getByRole("button", { name: "All settings", exact: true }).click();
     };
     await openSettings();
     const toggle = page.getByRole("checkbox", {

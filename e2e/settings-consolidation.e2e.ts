@@ -57,7 +57,7 @@ test("Focused sections keep one title and restore section headings in Show all",
   await pane.locator("#settings-topic-application").click();
   await expect(pane.getByText("App Behavior", { exact: true })).toHaveCount(1);
   await expect(pane.locator("#settings-section-application button").first()).toBeVisible();
-  await pane.getByRole("button", { name: "Show all", exact: true }).click();
+  await pane.getByRole("button", { name: "All settings", exact: true }).click();
   await expect(pane.locator("#settings-section-application").getByText("App Behavior", { exact: true })).toBeVisible();
   await pane.getByRole("tab", { name: "Data", exact: true }).click();
   await pane.locator("#settings-topic-backup-export").click();
@@ -83,7 +83,7 @@ test("Empty Personal Extensions shows its guidance once and retains External Ext
   await expect(pane.getByText(extensionAdvice, { exact: true })).toHaveCount(1);
   await expect(pane.locator("#settings-section-external-extensions")).toBeVisible();
   await expect(pane.locator("#settings-section-external-extensions button").first()).toBeVisible();
-  await pane.getByRole("button", { name: "Show all", exact: true }).click();
+  await pane.getByRole("button", { name: "All settings", exact: true }).click();
   await expect(pane.getByText(extensionAdvice, { exact: true })).toHaveCount(1);
 });
 

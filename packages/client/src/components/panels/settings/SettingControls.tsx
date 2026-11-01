@@ -113,11 +113,7 @@ export function SettingsSection({
       id={anchorId}
       hidden={hidden}
       aria-label={repeatedTitle ? localize(title) : undefined}
-      className={cn(
-        "overflow-hidden rounded-lg border bg-[var(--background)]/35 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--foreground)_8%,transparent)]",
-        tone === "danger" ? "border-[var(--destructive)]/30 bg-[var(--destructive)]/5" : "border-[var(--border)]/70",
-        className,
-      )}
+      className={cn("mari-settings-section", tone === "danger" && "mari-settings-section--danger", className)}
     >
       {showHeader && (
         <div className="flex items-start gap-2 px-3 py-2.5">
@@ -137,7 +133,7 @@ export function SettingsSection({
             {(!repeatedTitle || help) && (
               <div
                 className={cn(
-                  "inline-flex items-center gap-1 text-xs font-semibold",
+                  "inline-flex items-center gap-1 text-[0.6875rem] font-semibold uppercase tracking-wide",
                   tone === "danger" ? "text-[var(--destructive)]" : "text-[var(--marinara-chat-chrome-panel-title)]",
                 )}
               >
@@ -159,9 +155,7 @@ export function SettingsSection({
           {headerAction && <div className="shrink-0">{headerAction}</div>}
         </div>
       )}
-      <div className={cn("px-3 pb-3 pt-2.5", showHeader && "border-t border-[var(--border)]/60", contentClassName)}>
-        {children}
-      </div>
+      <div className={cn("mari-edit mari-settings-section__content px-3 py-2.5", contentClassName)}>{children}</div>
     </section>
   );
 }

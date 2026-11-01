@@ -84,7 +84,7 @@ test("Images and video remain configurable without Illustrator and prompt lists 
   await page.goto("/");
   const pane = page.locator(".mari-settings-panel-chrome");
   await pane.getByRole("tab", { name: "Images & Video", exact: true }).click();
-  await pane.getByRole("button", { name: "Show all", exact: true }).click();
+  await pane.getByRole("button", { name: "All settings", exact: true }).click();
   for (const id of ["overall-generations", "image-generation", "video-generation", "prompt-overrides"])
     await expect(pane.locator(`#settings-section-${id}`)).toBeVisible();
   await expect(pane.locator("#settings-control-image-background-size input").first()).toBeEnabled();
@@ -168,7 +168,7 @@ test("Data keeps backup settings and storage cleanup confirmation", async ({ pag
   await expect(pane.getByLabel("Number of automatic backups kept")).toHaveValue("3");
   await pane.getByRole("button", { name: "Weekly", exact: true }).click();
   await expect.poll(() => backup.frequency).toBe("weekly");
-  await pane.getByRole("button", { name: "Show all", exact: true }).click();
+  await pane.getByRole("button", { name: "All settings", exact: true }).click();
   const storage = pane.locator("#settings-section-storage-optimization");
   await storage.getByRole("button", { name: "Check Avatar Storage", exact: true }).click();
   await storage.getByRole("button", { name: "Delete Abandoned Avatars", exact: true }).click();

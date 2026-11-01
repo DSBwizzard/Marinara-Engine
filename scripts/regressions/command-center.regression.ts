@@ -1,3 +1,4 @@
+import { readOmnibarLanguageConnections } from "../../packages/client/src/lib/omnibar-entity-rows.js";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import {
@@ -4605,3 +4606,21 @@ console.info("Command Center regression checks passed.");
   assert.equal(row?.control, undefined, "a lorebook row exposes no global toggle");
   assert.equal(row?.preview().status, undefined, "a lorebook row shows no Enabled/Disabled chip");
 }
+
+assert.deepEqual(
+  readOmnibarLanguageConnections([
+    null,
+    [],
+    {},
+    { id: "image", name: "Images", provider: "image_generation" },
+    {
+      id: "chat",
+      name: "Language",
+      provider: "openai",
+      model: "fixture",
+      isDefault: "false",
+      defaultForAgents: "true",
+    },
+  ]),
+  [{ id: "chat", name: "Language", model: "fixture", isDefault: false, defaultForAgents: true }],
+);

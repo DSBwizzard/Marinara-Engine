@@ -46,14 +46,13 @@ import { useProfessorMariWorkspaceStatus } from "../../hooks/use-professor-mari-
 import { useOmnibarAside } from "../../hooks/use-omnibar-aside";
 import { expandChoiceRows, readChoiceOptionId } from "../../lib/omnibar-choice-rows";
 import {
-  clearOmnibarFrecencyHistory,
   readOmnibarFrecencyEntries,
   recordOmnibarFrecencyUse,
   type OmnibarFrecencyEntry,
 } from "../../lib/omnibar-frecency";
 import { isOmnibarCommandPick } from "../../lib/omnibar-empty-state";
 import { completeInline } from "../../lib/inline-completion";
-import { isLanguageGenerationConnection } from "../../lib/connection-filters";
+import { readOmnibarLanguageConnections } from "../../lib/omnibar-entity-rows";
 import {
   COMMAND_CENTER_CATEGORY_FILTERS,
   presentCommandCenterResults,
@@ -130,7 +129,6 @@ import { OmnibarSettingsButton, OmnibarSettingsSheet } from "./omnibar/OmnibarSe
 import {
   getOmnibarResourceId,
   isRichResult,
-  readNamedRow,
   type OmnibarPane,
   type RankedOmnibarResult,
 } from "./omnibar/omnibar-result-view";
@@ -323,31 +321,7 @@ export function GlobalOmnibarDialog({ onClose }: { onClose: () => void }) {
   const presets = usePresets();
   const connections = useConnections();
   const startNewChatMode = useStartNewChatMode();
-  const languageConnections = useMemo(
-    () =>
-      (connections.data ?? []).flatMap((value) => {
-        if (!value || typeof value !== "object" || Array.isArray(value)) return [];
-        const record = value as Record<string, unknown>;
-        const row = readNamedRow(record);
-        if (
-          !row ||
-          !isLanguageGenerationConnection({ provider: typeof record.provider === "string" ? record.provider : null })
-        ) {
-          return [];
-        }
-        return [
-          {
-            id: row.id,
-            name: row.name,
-            model: typeof record.model === "string" ? record.model : "",
-            // `/connections` sends these as "true"/"false" strings.
-            isDefault: String(record.isDefault) === "true",
-            defaultForAgents: String(record.defaultForAgents) === "true",
-          },
-        ];
-      }),
-    [connections.data],
-  );
+  const languageConnections = useMemo(() => readOmnibarLanguageConnections(connections.data ?? []), [connections.data]);
   const agents = useAgentConfigs();
   const setDefaultPreset = useSetDefaultPreset();
   // `useMutation` hands back a new result object on every render, so using
@@ -2263,14 +2237,8 @@ export function GlobalOmnibarDialog({ onClose }: { onClose: () => void }) {
             connections={languageConnections}
             marisConnectionName={asideConnectionOffer?.name ?? null}
             onClearSearchHistory={() => {
-              clearOmnibarFrecencyHistory();
               setFrecencyEntries([]);
-              // F7 (O5): the older ranking store (recency/frequency boost + the
-              // "Recent" group) is separate from the frecency store above - both
-              // record the same uses, so "forgets it all" must clear both.
-              const clearedRanking = { ...ranking, recent: [] };
-              setRanking(clearedRanking);
-              writeCommandRankingState(clearedRanking);
+              setRanking((current) => ({ ...current, recent: [] }));
             }}
             onSetUpLocalModel={
               import.meta.env.VITE_MARINARA_LITE === "true"
