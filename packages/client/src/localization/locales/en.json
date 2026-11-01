@@ -5223,7 +5223,7 @@
   "settings.modes.conversations": "Conversations",
   "settings.modes.game": "Game",
   "settings.modes.roleplay": "Roleplay",
-  "settings.navigation.allInView": "All settings in this view",
+  "settings.navigation.allInView": "All settings",
   "settings.navigation.backToResults": "Back to search results",
   "settings.navigation.backToTopics": "Back to topics",
   "settings.navigation.results_one": "{{count}} result across all settings",
