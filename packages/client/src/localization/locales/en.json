@@ -5640,6 +5640,8 @@
   "tts.filters.brackets": "Skip text inside square brackets",
   "tts.filters.code": "Skip fenced code blocks",
   "tts.filters.tags": "Skip text inside HTML and custom tags",
+  "tts.language.modelSupport": "The selected model must support this language.",
+  "tts.models.nanoGptHint": "NanoGPT model ID:",
   "tts.requestTimeout": "Request timeout (seconds)",
   "tts.requestTimeoutHelp": "Applies to each spoken line.",
   "ui.achievements.unlocked": "Achievement unlocked",
@@ -15350,7 +15352,5 @@
   "window.controls.pinHint": "Keep this window open when you click elsewhere.",
   "window.controls.resize": "Resize window with the arrow keys",
   "window.controls.unlockHint": "Let this window move and resize, and its button move again.",
-  "window.controls.unpinHint": "Let this window close when you click elsewhere.",
-  "tts.models.nanoGptHint": "NanoGPT model ID:",
-  "tts.language.modelSupport": "The selected model must support this language."
+  "window.controls.unpinHint": "Let this window close when you click elsewhere."
 }
