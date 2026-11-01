@@ -766,7 +766,7 @@ function ImageDimensionRow({
   controlId,
 }: {
   label: string;
-  help: string;
+  help?: string;
   width: number;
   height: number;
   onCommit: (width: number, height: number) => void;
@@ -781,7 +781,7 @@ function ImageDimensionRow({
       <div className="min-w-0">
         <div className="inline-flex items-center gap-1 text-xs font-medium text-[var(--foreground)]">
           {label}
-          <HelpTooltip text={help} />
+          {help && <HelpTooltip text={help} />}
         </div>
         <div className="mt-1 text-[0.625rem] text-[var(--muted-foreground)]">
           {localizeUi("ui.panels.imagedimensionrow.pixelsClampedFrom64To4096")}
