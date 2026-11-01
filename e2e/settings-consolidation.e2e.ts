@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { ttsConfigSchema, type TTSSource } from "../packages/shared/src/types/tts.js";
 import { seedUIState } from "./ui-state-fixture.js";
 
+test.use({ serviceWorkers: "block" });
+
 const version = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const extensionAdvice = JSON.parse(
   readFileSync(new URL("../packages/client/src/localization/locales/en.json", import.meta.url), "utf8"),
@@ -72,6 +74,9 @@ test("Empty Personal Extensions shows its guidance once and retains External Ext
     settingsTab: "addons",
   });
   await page.route("**/api/personal-extensions", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/personal-extensions/policy", (route) =>
+    route.fulfill({ json: { externalExtensionsEnabled: true, externalExtensionsEnvEnabled: true } }),
+  );
   await page.goto("/");
   const pane = page.locator(".mari-settings-panel-chrome");
   await pane.locator("#settings-topic-personal-extensions").click();
@@ -149,15 +154,26 @@ test("One voice refresh serves both assignment modes and narrator voices for eve
       if (mode === "per-character")
         await expect(card.getByTitle("Remove character voice", { exact: true })).toBeVisible();
       events.length = 0;
+      const reloaded = page.waitForResponse(
+        (response) => response.url().endsWith("/api/tts/config") && response.request().method() === "GET",
+      );
       await refresh.click();
+      await reloaded;
       await expect.poll(() => events.includes("voices")).toBe(true);
       expect(events[0]).toBe("save");
       if (source === "elevenlabs") await expect.poll(() => events.includes("models")).toBe(true);
       else expect(events).not.toContain("models");
       await expect(refresh).toBeEnabled();
-      await card.getByLabel("Use separate narrator voice", { exact: true }).uncheck();
-      await expect(refresh).toHaveCount(1);
-      await card.getByLabel("Use separate narrator voice", { exact: true }).check();
+      for (const checked of [false, true]) {
+        const persisted = page.waitForResponse(
+          (response) => response.url().endsWith("/api/tts/config") && response.request().method() === "GET",
+        );
+        await card.getByLabel("Use separate narrator voice", { exact: true }).setChecked(checked);
+        await persisted;
+        await expect.poll(() => saved.narratorVoiceEnabled).toBe(checked);
+        await expect(card.getByLabel("Use separate narrator voice", { exact: true })).toBeChecked({ checked });
+        await expect(refresh).toHaveCount(1);
+      }
     }
   }
   rejectSave = true;
@@ -216,8 +232,14 @@ test("Chat Image and Video shortcuts open their specific generation topics", asy
         const agents = drawer.locator('[role="button"][aria-expanded]').filter({ hasText: /^Agents/ });
         if ((await agents.getAttribute("aria-expanded")) !== "true") await agents.click();
         const card = drawer.locator(`#chat-settings-agent-menu-${id}-illustrator`);
-        const expand = card.getByRole("button", { name: "Expand Illustrator", exact: true });
-        if (await expand.count()) await expand.click();
+        const toggle = card.locator("button[aria-expanded]").first();
+        await expect(toggle).toBeVisible();
+        if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+        await expect(
+          card
+            .getByRole("button")
+            .filter({ hasText: topic === "image" ? "Image generation settings" : "Video generation settings" }),
+        ).toBeVisible();
         await card
           .getByRole("button")
           .filter({ hasText: topic === "image" ? "Image generation settings" : "Video generation settings" })
@@ -231,6 +253,7 @@ test("Chat Image and Video shortcuts open their specific generation topics", asy
       }
     }
   } finally {
-    for (const id of created) expect((await request.delete(`/api/chats/${id}`)).ok()).toBeTruthy();
+    for (const id of created)
+      expect((await request.delete(`/api/chats/${id}?force=true`, { timeout: 10000 })).ok()).toBeTruthy();
   }
 });
