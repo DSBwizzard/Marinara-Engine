@@ -97,6 +97,7 @@ test("Images and video remain configurable without Illustrator and prompt lists 
   await expect(lists.nth(1).locator("option")).toHaveText(entries.slice(1));
   await lists.nth(1).selectOption("future.customPrompt");
   const draft = overrides.locator("textarea").nth(1);
+  await expect(draft).toHaveValue("A scene");
   await draft.fill("Keep this draft");
   await pane.getByRole("button", { name: "Topics", exact: true }).click();
   await pane.locator("#settings-topic-prompt-overrides").click();
@@ -133,7 +134,8 @@ test("Prerequisite hints appear only while relevant and global defaults remain e
   await expect(hint).toHaveCount(3);
   await expect(pane.locator("#settings-control-roleplay-vn-portrait-scale input")).toBeEnabled();
   await expect(pane.locator("#settings-control-roleplay-avatar-scale input")).toBeDisabled();
-  await pane.locator("#settings-control-roleplay-vn-display input").check();
+  await pane.locator("#settings-control-roleplay-vn-display input").focus();
+  await page.keyboard.press("Space");
   await expect(hint).toHaveCount(0);
 });
 

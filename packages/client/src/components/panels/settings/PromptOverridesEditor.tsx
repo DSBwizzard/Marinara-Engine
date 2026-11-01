@@ -198,6 +198,7 @@ function PromptOverridesEditorBody({
   const saveOverride = useSavePromptOverride();
   const resetOverride = useResetPromptOverride();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const appliedSource = useRef<{ key: string; template: string; enabled: boolean } | null>(null);
   const [draft, setDraft] = useState("");
   const [enabled, setEnabled] = useState(true);
   const [lastError, setLastError] = useState<string | null>(null);
@@ -235,6 +236,14 @@ function PromptOverridesEditorBody({
 
   useEffect(() => {
     if (!selectedKey || !defaultQuery.data || detailQuery.isLoading) return;
+    // Activity reconnects effects when returning from Topics; unchanged source must not replace a draft.
+    if (
+      appliedSource.current?.key === selectedKey &&
+      appliedSource.current.template === sourceTemplate &&
+      appliedSource.current.enabled === sourceEnabled
+    )
+      return;
+    appliedSource.current = { key: selectedKey, template: sourceTemplate, enabled: sourceEnabled };
     setDraft(sourceTemplate);
     setEnabled(sourceEnabled);
     setLastError(null);
