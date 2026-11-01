@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { seedUIState } from "./ui-state-fixture.js";
+import { mockLoopbackAccess, seedUIState } from "./ui-state-fixture.js";
 import { SETTINGS_SEARCHABLE_CONTROLS } from "../packages/client/src/lib/settings-registry.js";
 
 const version = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
@@ -17,7 +17,7 @@ async function openSheet(page: Page, shortcut = "Control+k") {
 async function closeSheet(page: Page) {
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-component="GlobalOmnibar.Settings"]')).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  await page.locator('[data-component="GlobalOmnibar"]').getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.locator('[data-component="GlobalOmnibar"]')).toHaveCount(0);
 }
 
@@ -42,6 +42,7 @@ async function inventory(root: Locator) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await mockLoopbackAccess(page);
   await seedUIState(page, {
     hasCompletedOnboarding: true,
     sidebarOpen: false,

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { ttsConfigSchema, type TTSSource } from "../packages/shared/src/types/tts.js";
-import { seedUIState } from "./ui-state-fixture.js";
+import { mockLoopbackAccess, seedUIState } from "./ui-state-fixture.js";
 
 test.use({ serviceWorkers: "block" });
 
@@ -40,6 +40,7 @@ const installedIllustrator = {
 };
 
 test.beforeEach(async ({ page }) => {
+  await mockLoopbackAccess(page);
   await page.route("**/api/app-settings/ui", (route) => route.fulfill({ json: { value: "" } }));
   await page.addInitScript((value) => localStorage.setItem("marinara:whats-new:seen-version", value), version);
 });
@@ -188,7 +189,12 @@ test("One voice refresh serves both assignment modes and narrator voices for eve
 
 test("Chat Image and Video shortcuts open their specific generation topics", async ({ page, request }) => {
   test.setTimeout(120_000);
-  await seedUIState(page, { hasCompletedOnboarding: true, sidebarOpen: false, rightPanelOpen: false });
+  await seedUIState(page, {
+    hasCompletedOnboarding: true,
+    sidebarOpen: false,
+    rightPanelOpen: false,
+    chatHelpSeenModes: ["conversation", "roleplay", "game"],
+  });
   await page.route("**/api/capability-packages/agents", (route) => route.fulfill({ json: [illustrator] }));
   await page.route("**/api/capability-packages/installed", (route) => route.fulfill({ json: [installedIllustrator] }));
   await page.route("**/api/agents", (route) => route.fulfill({ json: [] }));

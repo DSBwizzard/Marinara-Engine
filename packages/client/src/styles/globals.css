@@ -8771,7 +8771,8 @@ html[data-marinara-reduced-effects="true"] .mari-window {
   row-gap: 0;
 }
 
-.mari-settings-section__content > .flex-col > * + * {
+.mari-settings-section__content > :where(div, label, fieldset) + :where(div, label, fieldset),
+.mari-settings-section__content > .flex-col > :where(div, label, fieldset) ~ :where(div, label, fieldset) {
   margin-top: 0.625rem;
   border-top: 1px solid var(--mari-divider);
   padding-top: 0.625rem;

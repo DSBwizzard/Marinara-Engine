@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { SETTINGS_SECTIONS, SETTINGS_TABS } from "../packages/shared/src/constants/settings-registry.js";
-import { seedUIState } from "./ui-state-fixture.js";
+import { mockLoopbackAccess, seedUIState } from "./ui-state-fixture.js";
 
 const version = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
 test.beforeEach(async ({ page }) => {
+  await mockLoopbackAccess(page);
   await seedUIState(page, {
     hasCompletedOnboarding: true,
     sidebarOpen: false,
