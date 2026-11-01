@@ -2734,29 +2734,40 @@ assert.ok(!("mariDetailId" in mariSession));
   for (const id of Object.keys(OMNIBAR_SETTINGS_TOGGLE_BINDINGS)) settingsToggleValues[id] = id === boundId;
   const controlResults = buildOmnibarControlResults({
     localize: (text) => text,
-    musicPlayerEnabled: false,
-    notificationSoundsOnlyWhenUnfocused: false,
-    reduceAmbientEffects: false,
     settingsToggleValues,
     setters: {
       setTheme: () => {},
       setUserStatusManual: () => {},
-      setReduceAmbientEffects: () => {},
-      setMusicPlayerEnabled: () => {},
-      setSpeechToTextEnabled: () => {},
-      setNotificationSoundsOnlyWhenUnfocused: () => {},
-      setShowTimestamps: () => {},
-      setShowModelName: () => {},
-      setShowTokenUsage: () => {},
     },
-    showModelName: false,
-    showTimestamps: false,
-    showTokenUsage: false,
-    speechToTextEnabled: false,
     t,
     theme: "dark",
     userStatus: "active",
   });
+  for (const id of [
+    "reduce-ambient-effects",
+    "music-player",
+    "speech-to-text",
+    "notification-unfocused-only",
+    "show-message-timestamps",
+    "show-model-name",
+    "show-token-usage",
+  ]) {
+    const rows = controlResults.filter((row) => row.target?.kind === "settings" && row.target.controlId === id);
+    assert.equal(rows.length, 1, id + " has one result for both navigation and inline toggling");
+    assert.equal(rows[0]?.control?.type, "toggle");
+    assert.equal(rows[0]?.control?.value, false);
+  }
+  assert.ok(!controlResults.some((row) => row.id.startsWith("control:") && row.control?.type === "toggle"));
+
+  const voiceResults = searchOmnibar("text to speech", {
+    commands: systemCommands,
+    chats: [],
+    resources: [],
+    connections: [],
+    controls: controlResults,
+  });
+  assert.equal(voiceResults.filter((row) => row.id === "settings-control:text-to-speech").length, 1);
+  assert.ok(!voiceResults.some((row) => row.id === "tts-settings"));
   const boundRow = controlResults.find((row) => row.id === "settings-control:achievements");
   assert.ok(boundRow, "achievements settings-control row should exist");
   assert.equal(boundRow?.control?.type, "toggle", "a bound registry id gets a toggle control, not navigation only");

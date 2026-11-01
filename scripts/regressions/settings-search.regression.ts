@@ -48,3 +48,11 @@ for (const section of SETTINGS_SECTIONS) {
 console.info(
   `Settings search passed: ${SETTINGS_SEARCHABLE_CONTROLS.length} controls and ${SETTINGS_SECTIONS.length} sections remain discoverable.`,
 );
+
+for (const [query, id] of [
+  ["Google Fonts", "google-fonts"],
+  ["Background Blur", "background-blur"],
+  ["Conversation background image opacity", "conversation-background-image-opacity"],
+] as const) {
+  assert.deepEqual(controlIds(search(query)).slice(0, 1), [id], query + " opens its precise control");
+}

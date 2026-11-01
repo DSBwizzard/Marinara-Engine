@@ -52,12 +52,7 @@ test("Settings back navigation restores focus and preserves a control value", as
   await search.fill("Chat Font Size");
   await search.press("Enter");
   const font = page.locator('#settings-control-chat-font-size input[type="range"]');
-  await expect
-    .poll(() =>
-      page.locator("#settings-control-chat-font-size").evaluate((element) => element.contains(document.activeElement)),
-    )
-    .toBe(true);
-  await font.focus();
+  await expect(font).toBeFocused();
   const original = await font.inputValue();
   await font.press("ArrowRight");
   const changed = await font.inputValue();

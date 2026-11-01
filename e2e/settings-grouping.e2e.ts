@@ -131,7 +131,7 @@ test("Prerequisite hints appear only while relevant and global defaults remain e
   await pane.getByRole("tab", { name: "Appearance", exact: true }).click();
   await pane.locator("#settings-topic-roleplay-messages").click();
   const hint = pane.getByText("Requires Visual Novel display.", { exact: true });
-  await expect(hint).toHaveCount(3);
+  await expect(hint).toHaveCount(1);
   await expect(pane.locator("#settings-control-roleplay-vn-portrait-scale input")).toBeEnabled();
   await expect(pane.locator("#settings-control-roleplay-avatar-scale input")).toBeDisabled();
   await pane.locator("#settings-control-roleplay-vn-display input").focus();
@@ -183,7 +183,16 @@ test("A theme draft stays in its topic and survives a topic change", async ({ pa
   const pane = page.locator(".mari-settings-panel-chrome");
   await pane.getByRole("tab", { name: "Appearance", exact: true }).click();
   await pane.locator("#settings-topic-theme-library").click();
+  await expect(pane.getByText("Imported themes stay inactive until you select one.", { exact: true })).toBeVisible();
+  await expect(pane.getByText(/CSS themes can override/)).toHaveCount(0);
   await pane.getByRole("button", { name: "Create Theme", exact: true }).click();
+  const reference = pane
+    .locator("details")
+    .filter({ has: pane.locator("summary").getByText("CSS Variable Reference", { exact: true }) });
+  await expect(reference).not.toHaveAttribute("open");
+  await reference.locator("summary").click();
+  await expect(reference).toContainText("--marinara-chat-chrome-surface-bg");
+  await expect(reference).toContainText('{ "name": "...", "css": "..." }');
   const css = pane.getByPlaceholder("/* Enter your CSS here... */");
   await css.fill("/* unsaved theme */");
   await pane.getByRole("button", { name: "Back to topics", exact: true }).click();
@@ -192,4 +201,66 @@ test("A theme draft stays in its topic and survives a topic change", async ({ pa
   await pane.getByRole("button", { name: "Back to topics", exact: true }).click();
   await pane.locator("#settings-topic-theme-library").click();
   await expect(css).toHaveValue("/* unsaved theme */");
+});
+
+test("Settings search focuses each field, including an anchor on the field itself", async ({ page }) => {
+  await page.goto("/");
+  const pane = page.locator(".mari-settings-panel-chrome");
+  const search = pane.getByRole("searchbox", { name: "Search all settings", exact: true });
+  for (const [query, id, field] of [
+    ["Chat Font Size", "chat-font-size", "input"],
+    ["Display Size", "display-size", "select"],
+    ["Chat list backgrounds", "chat-list-backgrounds", ""],
+    ["Google Fonts", "google-fonts", "input"],
+    ["Background Blur", "background-blur", "input"],
+    ["Conversation background image opacity", "conversation-background-image-opacity", "input"],
+    ["Speech-to-text microphone", "speech-to-text", "input"],
+  ] as const) {
+    await search.fill(query);
+    await search.press("Enter");
+    const target = pane.locator("#settings-control-" + id);
+    const control = field ? target.locator(field).first() : target;
+    await expect(control).toBeFocused();
+    if (!field) await expect(control).not.toHaveAttribute("tabindex", "-1");
+  }
+});
+
+test("Global Search has one voice result and keeps inline toggles and Settings navigation", async ({ page }) => {
+  await page.route("**/api/tts/config", (route) => route.fulfill({ json: ttsConfigSchema.parse({}) }));
+  await page.goto("/");
+  await page.keyboard.press("Control+k");
+  const dialog = page.locator('[data-component="GlobalOmnibar"]');
+  const search = dialog.getByRole("searchbox", { name: "Search Marinara", exact: true });
+  await search.fill("text to speech");
+  await expect(dialog.locator('[data-result-id="settings-control:text-to-speech"]')).toBeVisible();
+  await expect(dialog.locator('[data-result-id="tts-settings"]')).toHaveCount(0);
+  await search.press("Enter");
+  await expect(page.locator("#settings-control-text-to-speech [data-settings-focus]")).toBeFocused();
+  for (const [query, id, oldId] of [
+    ["Speech-to-text microphone", "speech-to-text", "speechToTextEnabled"],
+    ["Music player", "music-player", "musicPlayerEnabled"],
+    ["Sounds only when unfocused", "notification-unfocused-only", "notificationSoundsOnlyWhenUnfocused"],
+    ["Show message timestamps", "show-message-timestamps", "showTimestamps"],
+    ["Show model name", "show-model-name", "showModelName"],
+    ["Show token usage", "show-token-usage", "showTokenUsage"],
+    ["Reduced effects", "reduce-ambient-effects", "reduceAmbientEffects"],
+  ] as const) {
+    await page.keyboard.press("Control+k");
+    await search.fill(query);
+    const row = dialog.locator('[data-result-id="settings-control:' + id + '"]');
+    await expect(row).toHaveCount(1);
+    await expect(dialog.locator('[data-result-id="control:' + oldId + '"]')).toHaveCount(0);
+    const toggle = row.getByRole("switch");
+    const before = await toggle.isChecked();
+    await toggle.focus();
+    await page.keyboard.press("Space");
+    await expect(toggle).toBeChecked({ checked: !before });
+    await toggle.focus();
+    await page.keyboard.press("Space");
+    await expect(toggle).toBeChecked({ checked: before });
+    await search.focus();
+    await search.press("Shift+Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator("#settings-control-" + id)).toBeVisible();
+  }
 });

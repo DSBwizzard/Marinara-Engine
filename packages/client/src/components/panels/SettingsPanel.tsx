@@ -1565,14 +1565,20 @@ export function SettingsPanel() {
           const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
           const top = target.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop;
           panel.scrollTo({ top: Math.max(0, top - 12), behavior: reducedMotion ? "instant" : "smooth" });
+          const fieldSelector =
+            'input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled)';
+          const focusableSelector =
+            fieldSelector + ', button:not(:disabled):not(.cursor-help), a[href], [tabindex]:not([tabindex="-1"])';
           const focusTarget =
             result.type === "control"
-              ? target.querySelector<HTMLElement>(
-                  'button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-                )
+              ? ((target.matches(focusableSelector) ? target : null) ??
+                target.querySelector<HTMLElement>("[data-settings-focus]") ??
+                target.querySelector<HTMLElement>(fieldSelector) ??
+                target.querySelector<HTMLElement>(focusableSelector) ??
+                target)
               : target;
-          if (focusTarget === target) target.tabIndex = -1;
-          focusTarget?.focus({ preventScroll: true });
+          if (focusTarget === target && !target.matches(focusableSelector)) target.tabIndex = -1;
+          focusTarget.focus({ preventScroll: true });
         }),
       );
     },
@@ -4147,7 +4153,7 @@ function AppearanceSettings() {
               </button>
             </label>
 
-            <div className="flex flex-col gap-1.5">
+            <div id={getSettingsControlAnchorId("google-fonts")} className="flex scroll-mt-3 flex-col gap-1.5">
               <span className="text-xs font-medium inline-flex items-center gap-1">
                 {localizeUi("ui.panels.appearancesettings.googleFonts")}{" "}
                 <HelpTooltip
@@ -4157,6 +4163,7 @@ function AppearanceSettings() {
               <div className="flex gap-1.5">
                 <input
                   type="text"
+                  aria-label={localizeUi("ui.panels.appearancesettings.googleFonts")}
                   value={googleFontName}
                   onChange={(e) => setGoogleFontName(e.target.value)}
                   onKeyDown={(e) => {
@@ -4433,7 +4440,10 @@ function AppearanceSettings() {
                   text={localizeUi("ui.panels.appearancesettings.importOneOrMoreCustomImagesOrChooseFrom")}
                 />
               </span>
-              <label className="flex flex-col gap-1 rounded-lg bg-[var(--secondary)]/45 p-3 ring-1 ring-[var(--border)]/70">
+              <label
+                id={getSettingsControlAnchorId("background-blur")}
+                className="flex flex-col gap-1 rounded-lg bg-[var(--secondary)]/45 p-3 ring-1 ring-[var(--border)]/70"
+              >
                 <span className="inline-flex items-center gap-1 text-[0.6875rem] font-medium">
                   {localizeUi("ui.panels.appearancesettings.backgroundBlur")}
                   <HelpTooltip
@@ -4459,7 +4469,10 @@ function AppearanceSettings() {
                   </span>
                 </div>
               </label>
-              <label className="flex flex-col gap-1 rounded-lg bg-[var(--secondary)]/45 p-3 ring-1 ring-[var(--border)]/70">
+              <label
+                id={getSettingsControlAnchorId("conversation-background-image-opacity")}
+                className="flex flex-col gap-1 rounded-lg bg-[var(--secondary)]/45 p-3 ring-1 ring-[var(--border)]/70"
+              >
                 <span className="inline-flex items-center gap-1 text-[0.6875rem] font-medium">
                   {localizeUi("settings.controls.conversationBackgroundImageOpacity.label")}
                   <HelpTooltip text={localizeUi("settings.controls.conversationBackgroundImageOpacity.help")} />
@@ -4818,13 +4831,15 @@ function AppearanceSettings() {
               }}
             />
             <p className="text-xs text-[var(--muted-foreground)]">{localizeUi("settings.roleplayVn.scope")}</p>
+            {activeRoleplayStyle !== "visual-novel" && (
+              <p className="text-[0.625rem] text-[var(--muted-foreground)]">
+                {localizeUi("settings.inert.needsVisualNovel")}
+              </p>
+            )}
             <ToggleSetting
               anchorId={getSettingsControlAnchorId("roleplay-vn-autoplay")}
               label={localizeUi("settings.roleplayVn.autoPlay")}
               help={localizeUi("settings.roleplayVn.autoPlayHelp")}
-              description={
-                activeRoleplayStyle === "visual-novel" ? undefined : localizeUi("settings.inert.needsVisualNovel")
-              }
               checked={roleplayVnAutoPlay}
               onChange={setRoleplayVnAutoPlay}
             />
@@ -4853,11 +4868,6 @@ function AppearanceSettings() {
                 className="flex scroll-mt-3 min-w-0 flex-col gap-2 text-xs"
               >
                 <span>{localizeUi("ui.panels.appearancesettings.dialoguePortraitScale")}</span>
-                {activeRoleplayStyle !== "visual-novel" && (
-                  <span className="text-[0.625rem] text-[var(--muted-foreground)]">
-                    {localizeUi("settings.inert.needsVisualNovel")}
-                  </span>
-                )}
                 <div className="flex min-h-11 items-center gap-2">
                   <input
                     type="range"
@@ -4876,11 +4886,6 @@ function AppearanceSettings() {
                 className="flex scroll-mt-3 min-w-0 flex-col gap-2 text-xs"
               >
                 <span>{localizeUi("ui.panels.appearancesettings.fullBodySpriteScale")}</span>
-                {activeRoleplayStyle !== "visual-novel" && (
-                  <span className="text-[0.625rem] text-[var(--muted-foreground)]">
-                    {localizeUi("settings.inert.needsVisualNovel")}
-                  </span>
-                )}
                 <div className="flex min-h-11 items-center gap-2">
                   <input
                     type="range"
@@ -5639,6 +5644,19 @@ function ThemesSettings({ showIntro = true }: { showIntro?: boolean } = {}) {
             {localizeUi("ui.panels.themessettings.cssVariableReference")}
           </summary>
           <div className="border-t border-[var(--border)] px-3 py-2 font-mono text-[0.625rem] leading-relaxed text-[var(--muted-foreground)]">
+            <p className="mb-2">
+              {localizeUi("ui.panels.themessettings.cssThemesCanOverrideAnyCssVariableEG")}{" "}
+              <code className="rounded bg-[var(--secondary)] px-1">{"--background"}</code>,{" "}
+              <code className="rounded bg-[var(--secondary)] px-1">{"--primary"}</code>,{" "}
+              <code className="rounded bg-[var(--secondary)] px-1">{"--marinara-app-accent-solid"}</code>,{" "}
+              <code className="rounded bg-[var(--secondary)] px-1">{"--marinara-theme-accent-pulse"}</code>,{" "}
+              <code className="rounded bg-[var(--secondary)] px-1">{"--marinara-chat-chrome-accent"}</code>,{" "}
+              <code className="rounded bg-[var(--secondary)] px-1">{"--marinara-chat-chrome-accent-gradient"}</code>,{" "}
+              <code className="rounded bg-[var(--secondary)] px-1">{"--marinara-chat-chrome-surface-bg"}</code>
+              {localizeUi("ui.panels.themessettings.orAddCustomStylesJsonThemesShouldHave")}{" "}
+              <code className="rounded bg-[var(--secondary)] px-1">{'{ "name": "...", "css": "..." }'}</code>{" "}
+              {localizeUi("settings.themes.jsonFormat")}
+            </p>
             <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
               <span>{localizeUi("ui.panels.themessettings.background")}</span>
               <span className="text-white/40">{localizeUi("ui.panels.themessettings.pageBackground")}</span>
@@ -5849,21 +5867,9 @@ function ThemesSettings({ showIntro = true }: { showIntro?: boolean } = {}) {
             )}
           </div>
 
-          {/* Info box */}
-          <div className="rounded-lg bg-[var(--secondary)]/50 p-2.5 text-[0.625rem] text-[var(--muted-foreground)] ring-1 ring-[var(--border)]">
-            <strong>{localizeUi("ui.panels.themessettings.tip")}</strong>{" "}
-            {localizeUi("ui.panels.themessettings.cssThemesCanOverrideAnyCssVariableEG")}{" "}
-            <code className="rounded bg-[var(--secondary)] px-1">{"--background"}</code>,{" "}
-            <code className="rounded bg-[var(--secondary)] px-1">{"--primary"}</code>,{" "}
-            <code className="rounded bg-[var(--secondary)] px-1">{"--marinara-app-accent-solid"}</code>,{" "}
-            <code className="rounded bg-[var(--secondary)] px-1">{"--marinara-theme-accent-pulse"}</code>,{" "}
-            <code className="rounded bg-[var(--secondary)] px-1">{"--marinara-chat-chrome-accent"}</code>,{" "}
-            <code className="rounded bg-[var(--secondary)] px-1">{"--marinara-chat-chrome-accent-gradient"}</code>,{" "}
-            <code className="rounded bg-[var(--secondary)] px-1">{"--marinara-chat-chrome-surface-bg"}</code>
-            {localizeUi("ui.panels.themessettings.orAddCustomStylesJsonThemesShouldHave")}{" "}
-            <code className="rounded bg-[var(--secondary)] px-1">{'{ "name": "...", "css": "..." }'}</code>{" "}
-            {localizeUi("ui.panels.themessettings.formatImportedThemeFilesSyncToThisMarinaraServer")}
-          </div>
+          <p className="text-[0.625rem] text-[var(--muted-foreground)]">
+            {localizeUi("settings.themes.importedInactive")}
+          </p>
         </div>
       </SettingsSection>
     </div>

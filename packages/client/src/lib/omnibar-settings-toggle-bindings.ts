@@ -11,12 +11,6 @@
  * (`android-status-bar`), a non-boolean control mislabeled `Toggle` in the
  * registry (`default-dialogue-color`, actually a color picker), and a
  * two-value enum rather than a real boolean (`tracker-temperature-unit`).
- * `music-player`, `speech-to-text`, `notification-unfocused-only`,
- * `show-message-timestamps`, `show-model-name` and `show-token-usage` are
- * also skipped here: they already flip via the hand-built rows in
- * `omnibar-results.ts` (`toggleRows`), and binding them again would show the
- * same setting as two rows. `omnibar-suggestions` and `ask-mari` are bound
- * here instead, and `toggleRows` must not hand-build rows for them.
  *
  * Also excluded on purpose, per the K5 rule against anything that deletes,
  * spends money, or changes security: `confirm-before-delete`, `debug-mode`,
@@ -39,6 +33,34 @@ export type OmnibarSettingsToggleBinding = {
 };
 
 export const OMNIBAR_SETTINGS_TOGGLE_BINDINGS: Readonly<Record<string, OmnibarSettingsToggleBinding>> = {
+  "reduce-ambient-effects": {
+    get: (state) => state.reduceAmbientEffects,
+    set: (value) => useUIStore.getState().setReduceAmbientEffects(value),
+  },
+  "music-player": {
+    get: (state) => state.musicPlayerEnabled,
+    set: (value) => useUIStore.getState().setMusicPlayerEnabled(value),
+  },
+  "speech-to-text": {
+    get: (state) => state.speechToTextEnabled,
+    set: (value) => useUIStore.getState().setSpeechToTextEnabled(value),
+  },
+  "notification-unfocused-only": {
+    get: (state) => state.notificationSoundsOnlyWhenUnfocused,
+    set: (value) => useUIStore.getState().setNotificationSoundsOnlyWhenUnfocused(value),
+  },
+  "show-message-timestamps": {
+    get: (state) => state.showTimestamps,
+    set: (value) => useUIStore.getState().setShowTimestamps(value),
+  },
+  "show-model-name": {
+    get: (state) => state.showModelName,
+    set: (value) => useUIStore.getState().setShowModelName(value),
+  },
+  "show-token-usage": {
+    get: (state) => state.showTokenUsage,
+    set: (value) => useUIStore.getState().setShowTokenUsage(value),
+  },
   "omnibar-suggestions": {
     get: (state) => state.omnibarSuggestionsEnabled,
     set: (value) => useUIStore.getState().setOmnibarSuggestionsEnabled(value),
