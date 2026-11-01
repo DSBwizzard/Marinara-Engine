@@ -107,10 +107,7 @@ async function openAppearance(page: Page) {
   await clickTopbarPanel(page, "settings");
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
   await page.getByRole("button", { name: "Show all", exact: true }).click();
-  await page
-    .getByRole("group", { name: "Appearance by chat mode", exact: true })
-    .getByRole("button", { name: "App", exact: true })
-    .click();
+
   const controls = page.locator("[data-chat-widget-style-controls]");
   await controls.scrollIntoViewIfNeeded();
   await expect(controls).toBeVisible();

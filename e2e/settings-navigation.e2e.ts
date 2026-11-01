@@ -110,20 +110,11 @@ test("Settings topics retain every registered destination", async ({ page }) => 
   const seen = new Set<string>();
   for (const tab of SETTINGS_TABS) {
     await page.getByRole("tab", { name: tab.label, exact: true }).click();
-    const groups = tab.id === "appearance" ? ["App", "Conversation", "Roleplay", "Game"] : [null];
-    for (const group of groups) {
-      if (group) {
-        await page
-          .getByRole("group", { name: "Appearance by chat mode", exact: true })
-          .getByRole("button", { name: group, exact: true })
-          .click();
-      }
-      const topics = page.getByRole("navigation", { name: "Settings topics", exact: true }).getByRole("button");
-      for (const id of await topics.evaluateAll((buttons) => buttons.map((button) => button.id))) {
-        expect(seen.has(id)).toBe(false);
-        seen.add(id);
-        await expect(page.locator(`#${id}`)).toBeVisible();
-      }
+    const topics = page.getByRole("navigation", { name: "Settings topics", exact: true }).getByRole("button");
+    for (const id of await topics.evaluateAll((buttons) => buttons.map((button) => button.id))) {
+      expect(seen.has(id)).toBe(false);
+      seen.add(id);
+      await expect(page.locator(`#${id}`)).toBeVisible();
     }
   }
   expect([...seen].sort()).toEqual(SETTINGS_SECTIONS.map((section) => `settings-topic-${section.id}`).sort());
@@ -185,4 +176,80 @@ test("Search opened normally keeps its settings-button focus and Escape behavior
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(opener).toBeFocused();
+});
+
+test("Appearance lists all nine topics and retains every control in focused and Show all views", async ({
+  page,
+}, testInfo) => {
+  const pane = page.locator(".mari-settings-panel-chrome");
+  const sections = SETTINGS_SECTIONS.filter((section) => section.tab === "appearance");
+  const modes = pane.getByRole("group", { name: "Appearance by chat mode", exact: true });
+  await pane.getByRole("tab", { name: "Appearance", exact: true }).click();
+  const topics = pane.getByRole("navigation", { name: "Settings topics", exact: true }).getByRole("button");
+  await expect(topics).toHaveCount(9);
+  expect(await topics.evaluateAll((buttons) => buttons.map((button) => button.id))).toEqual(
+    sections.map((section) => `settings-topic-${section.id}`),
+  );
+  await expect(modes).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("appearance-topics.png") });
+  await pane.getByRole("button", { name: "Show all", exact: true }).click();
+  await page.waitForLoadState("networkidle");
+  const inventory = async (id: string) =>
+    pane.locator(`#settings-section-${id}`).evaluate((section) =>
+      Array.from(section.querySelectorAll("input,select,textarea,button,[role='switch'],[role='slider']")).map(
+        (control) => ({
+          tag: control.tagName,
+          type: control.getAttribute("type"),
+          id: control.id,
+          label: control.getAttribute("aria-label"),
+          text: control.tagName === "BUTTON" ? control.textContent?.replace(/\s+/g, " ").trim() : null,
+          options:
+            control instanceof HTMLSelectElement
+              ? Array.from(control.options).map((option) => ({ value: option.value, text: option.textContent }))
+              : null,
+        }),
+      ),
+    );
+  const baseline = new Map<string, Awaited<ReturnType<typeof inventory>>>();
+  for (const section of sections) {
+    await expect(pane.locator(`#settings-section-${section.id}`)).toBeVisible();
+    baseline.set(section.id, await inventory(section.id));
+  }
+  await expect(modes).toHaveCount(0);
+  await pane.getByRole("button", { name: "Topics", exact: true }).click();
+  for (const section of sections) {
+    await pane.locator(`#settings-topic-${section.id}`).focus();
+    await page.keyboard.press("Enter");
+    const anchor = pane.locator(`#settings-section-${section.id}`);
+    await expect(anchor).toBeFocused();
+    expect(await inventory(section.id)).toEqual(baseline.get(section.id));
+    for (const other of sections)
+      if (other.id !== section.id) await expect(pane.locator(`#settings-section-${other.id}`)).toBeHidden();
+    await expect(pane.locator("[data-appearance-group]:visible")).toHaveCount(0);
+    await pane.getByRole("button", { name: "Back to topics", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(pane.locator(`#settings-topic-${section.id}`)).toBeFocused();
+    await expect(topics).toHaveCount(9);
+  }
+});
+
+test("Appearance search opens Roleplay and Game topics without choosing a mode", async ({ page }) => {
+  const pane = page.locator(".mari-settings-panel-chrome");
+  for (const [query, id] of [
+    ["Tracker Panel", "roleplay-tracker"],
+    ["Game Presentation", "game-presentation"],
+  ]) {
+    const search = pane.getByRole("searchbox", { name: "Search all settings", exact: true });
+    await search.fill(query);
+    await pane
+      .locator("#settings-search-results")
+      .getByRole("button")
+      .filter({ has: page.getByText(query, { exact: true }) })
+      .first()
+      .click();
+    await expect(pane.locator(`#settings-section-${id}`)).toBeFocused();
+    await pane.getByRole("button", { name: "Back to search results", exact: true }).click();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue(query);
+  }
 });

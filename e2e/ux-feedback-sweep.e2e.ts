@@ -325,44 +325,24 @@ test("UX sweep: Appearance topics, groups, width and hidden-panel state", async 
   await page.goto("/");
   await clickTopbarPanel(page, "settings");
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
-  const modes = page.getByRole("group", { name: "Appearance by chat mode" });
-  await expect(modes.locator("button")).toHaveCount(4);
-  expect(
-    await modes
-      .locator("button")
-      .evaluateAll((buttons) =>
-        buttons.every(
-          (button) => button.scrollWidth <= button.clientWidth && button.scrollHeight <= button.clientHeight,
-        ),
-      ),
-  ).toBe(true);
-  await expect(modes.getByRole("button", { name: "App", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("navigation", { name: "Settings topics" }).getByRole("button")).toHaveCount(4);
-  await modes.getByRole("button", { name: "Roleplay", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Appearance by chat mode" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Settings topics" }).getByRole("button")).toHaveCount(9);
   await page.locator("#settings-topic-roleplay-tracker").click();
   const panel = page.getByRole("tabpanel", { name: "Appearance", exact: true });
   await expect(panel.locator("#settings-section-roleplay-tracker")).toBeVisible();
-  await expect(panel.locator("#settings-section-chat-display")).toHaveCount(0);
+  await expect(panel.locator("#settings-section-chat-display")).toBeHidden();
   await expect(panel.locator("#settings-section-roleplay-tracker fieldset")).toBeVisible();
   await page.getByRole("searchbox", { name: "Search all settings", exact: true }).fill("Backgrounds");
   await page.getByRole("button", { name: /Appearance \/ Backgrounds Backgrounds/ }).click();
   await expect(panel.locator("#settings-section-chat-backgrounds")).toBeInViewport();
-  await expect(modes).toBeHidden();
   await page.getByRole("button", { name: "Show all", exact: true }).click();
   for (const mode of ["Conversation", "Game"]) {
-    await modes.getByRole("button", { name: mode, exact: true }).click();
-    await expect(panel.locator("#settings-section-roleplay-tracker")).toHaveCount(0);
+    await expect(panel.locator("#settings-section-roleplay-tracker")).toBeVisible();
     await expect(panel.getByRole("heading", { name: mode, exact: true })).toBeVisible();
   }
-  await modes.getByRole("button", { name: "App", exact: true }).click();
   const slider = panel.getByLabel("Desktop sidebar width", { exact: true });
   await slider.fill("280");
-  await modes.scrollIntoViewIfNeeded();
-  expect(
-    await modes
-      .locator("button")
-      .evaluateAll((buttons) => buttons.every((button) => button.scrollWidth <= button.clientWidth)),
-  ).toBe(true);
+  expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("appearance-narrow.png") });
   await slider.fill("480");
   await expect(slider).toHaveValue("480");

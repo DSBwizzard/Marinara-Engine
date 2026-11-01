@@ -1492,15 +1492,6 @@ function TrackerPanelAppearanceDrawer() {
   );
 }
 
-type AppearanceGroup = "app" | "conversation" | "roleplay" | "game";
-
-function appearanceGroupForSection(id: SettingsSectionId): AppearanceGroup {
-  if (id === "chat-display" || id === "conversation-theme") return "conversation";
-  if (id === "roleplay-tracker" || id === "roleplay-messages") return "roleplay";
-  if (id === "game-presentation") return "game";
-  return "app";
-}
-
 export function SettingsPanel() {
   const [mountedSettingsTabs] = useState(() => new Set<string>());
   const { t } = useTranslation();
@@ -1516,18 +1507,13 @@ export function SettingsPanel() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [focusedSectionId, setFocusedSectionId] = useState<SettingsSectionId | null>(null);
   const [showAll, setShowAll] = useState(false);
-  const [appearanceGroup, setAppearanceGroup] = useState<AppearanceGroup>("app");
   const activePanelRef = useRef<HTMLDivElement | null>(null);
   const searchResultsRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const activeSection = focusedSectionId ? SETTINGS_SECTION_BY_ID.get(focusedSectionId) : undefined;
   const focusedSection = activeSection?.tab === settingsTab ? activeSection : undefined;
   const activeTab = TABS.find((tab) => tab.id === settingsTab)!;
-  const activeSections = SETTINGS_SECTIONS.filter(
-    (section) =>
-      section.tab === settingsTab &&
-      (settingsTab !== "appearance" || appearanceGroupForSection(section.id) === appearanceGroup),
-  );
+  const activeSections = SETTINGS_SECTIONS.filter((section) => section.tab === settingsTab);
   const searchResults = searchSettings(settingsSearch, localize, t);
   const searching = searchOpen && !!settingsSearch.trim();
   const browsing = !focusedSection && !showAll;
@@ -1555,7 +1541,6 @@ export function SettingsPanel() {
       setSettingsTab(section.tab);
       setFocusedSectionId(section.id);
       setShowAll(false);
-      if (section.tab === "appearance") setAppearanceGroup(appearanceGroupForSection(section.id));
       mountedSettingsTabs.add(section.tab);
       window.requestAnimationFrame(() =>
         window.requestAnimationFrame(() => {
@@ -1601,29 +1586,6 @@ export function SettingsPanel() {
     if (section) jumpToSearchResult({ type: "section", section });
     setSettingsTargetSectionId(null);
   }, [jumpToSearchResult, setSettingsTargetSectionId, settingsTargetSectionId]);
-
-  const modeNavigation = settingsTab === "appearance" && (
-    <div role="group" aria-label={t("settings.appearance.modeNavigation")} className="grid grid-cols-4 gap-1">
-      {(["app", "conversation", "roleplay", "game"] as const).map((mode) => (
-        <button
-          key={mode}
-          type="button"
-          aria-pressed={appearanceGroup === mode}
-          onClick={() => {
-            setAppearanceGroup(mode);
-            setFocusedSectionId(null);
-          }}
-          className={cn(
-            SETTINGS_BUTTON_CLASS,
-            "min-h-10 min-w-0 whitespace-normal px-1 text-[0.625rem] [overflow-wrap:anywhere]",
-            appearanceGroup === mode && "bg-[var(--primary)]/15 text-[var(--primary)]",
-          )}
-        >
-          {t(`settings.appearance.modes.${mode}`)}
-        </button>
-      ))}
-    </div>
-  );
 
   return (
     <div className="mari-settings-panel-chrome flex h-full flex-col overflow-hidden">
@@ -1840,7 +1802,6 @@ export function SettingsPanel() {
               aria-labelledby={`settings-tab-${settingsTab}`}
               className="min-h-0 flex-1 overflow-y-auto p-3"
             >
-              {modeNavigation}
               <nav aria-label={t("settings.navigation.topicNavigation")} className="divide-y divide-[var(--border)]/60">
                 {activeSections.map((section) => (
                   <button
@@ -1884,14 +1845,7 @@ export function SettingsPanel() {
                 className="absolute inset-0 overflow-y-auto p-3"
               >
                 <SettingsFocusContext value={showAll ? null : (focusedSection?.id ?? null)}>
-                  {tab.id === "appearance" ? (
-                    <>
-                      {showAll && <div className="mb-3">{modeNavigation}</div>}
-                      <AppearanceSettings group={appearanceGroup} />
-                    </>
-                  ) : (
-                    <Comp />
-                  )}
+                  <Comp />
                 </SettingsFocusContext>
               </div>
             </Activity>
@@ -3473,8 +3427,9 @@ function ChatWidgetStylePreview({
   );
 }
 
-function AppearanceSettings({ group = "app" }: { group?: AppearanceGroup }) {
+function AppearanceSettings() {
   const { t: localizeUi } = useUiTranslation();
+  const focused = useContext(SettingsFocusContext);
   const seasonalThemesDisabled = useUIStore((s) => s.seasonalThemesDisabled);
   const setSeasonalThemesDisabled = useUIStore((s) => s.setSeasonalThemesDisabled);
   const theme = useUIStore((s) => s.theme);
@@ -3842,1531 +3797,1514 @@ function AppearanceSettings({ group = "app" }: { group?: AppearanceGroup }) {
         {localizeUi("ui.panels.appearancesettings.visualPreferencesGroupedByGlobalChromeTextConversationRoleplay")}
       </SettingsIntro>
 
-      {group === "app" && (
-        <>
-          <h2 className="text-sm font-semibold" data-appearance-group="general">
-            {localizeUi("settings.appearance.groups.general")}
-          </h2>
-          <SettingsSection
-            title={localizeUi("settings.sections.appStyle.title")}
-            description={localizeUi("settings.sections.appStyle.componentDescription")}
-            icon={<Paintbrush size="0.875rem" />}
-            {...getSettingsSectionAnchorProps("app-style")}
-          >
-            <div className="flex flex-col gap-3">
-              <div className="flex justify-start">
+      <>
+        <h2 hidden={!!focused} className="text-sm font-semibold" data-appearance-group="general">
+          {localizeUi("settings.appearance.groups.general")}
+        </h2>
+        <SettingsSection
+          title={localizeUi("settings.sections.appStyle.title")}
+          description={localizeUi("settings.sections.appStyle.componentDescription")}
+          icon={<Paintbrush size="0.875rem" />}
+          {...getSettingsSectionAnchorProps("app-style")}
+        >
+          <div className="flex flex-col gap-3">
+            <div className="flex justify-start">
+              <button
+                type="button"
+                onClick={handleResetAppearance}
+                disabled={setActiveSyncedTheme.isPending}
+                className={SETTINGS_BUTTON_CLASS}
+                title={localizeUi("settings.actions.resetAppearance")}
+              >
+                {setActiveSyncedTheme.isPending ? (
+                  <Loader2 size="0.75rem" className="animate-spin" />
+                ) : (
+                  <RotateCcw size="0.75rem" />
+                )}
+                {localizeUi("ui.panels.appearancesettings.resetAppearance")}
+              </button>
+            </div>
+            {/* ── Visual Style ── */}
+            <div className="flex min-w-0 flex-col gap-2" id={getSettingsControlAnchorId("desktop-sidebar-width")}>
+              <label htmlFor="desktop-sidebar-width" className="text-xs font-medium">
+                {localizeUi("settings.appearance.sidebarWidth")}
+              </label>
+              <span className="text-[0.625rem] text-[var(--muted-foreground)]">
+                {localizeUi("settings.appearance.sidebarWidthHelp")}
+              </span>
+              <span className="flex min-w-0 items-center gap-2">
+                <input
+                  id="desktop-sidebar-width"
+                  type="range"
+                  min={Math.max(SIDEBAR_WIDTH_MIN, RIGHT_PANEL_WIDTH_MIN)}
+                  max={Math.min(SIDEBAR_WIDTH_MAX, RIGHT_PANEL_WIDTH_MAX)}
+                  step={8}
+                  value={rightPanelWidth || sidebarWidth}
+                  onChange={(event) => {
+                    const width = Number(event.target.value);
+                    setSidebarWidth(width);
+                    setRightPanelWidth(width);
+                  }}
+                  className="min-w-0 flex-1 accent-[var(--primary)]"
+                />
+                <output className="shrink-0 text-xs tabular-nums">
+                  {localizeUi("ui.panels.appearancesettings.value1Px", { value1: rightPanelWidth || sidebarWidth })}
+                </output>
                 <button
                   type="button"
-                  onClick={handleResetAppearance}
-                  disabled={setActiveSyncedTheme.isPending}
                   className={SETTINGS_BUTTON_CLASS}
-                  title={localizeUi("settings.actions.resetAppearance")}
+                  onClick={() => {
+                    setSidebarWidth(320);
+                    setRightPanelWidth(320);
+                  }}
                 >
-                  {setActiveSyncedTheme.isPending ? (
-                    <Loader2 size="0.75rem" className="animate-spin" />
-                  ) : (
-                    <RotateCcw size="0.75rem" />
-                  )}
-                  {localizeUi("ui.panels.appearancesettings.resetAppearance")}
+                  {localizeUi("settings.appearance.resetSidebarWidth")}
                 </button>
+              </span>
+            </div>
+            <div id={getSettingsControlAnchorId("visual-theme")} className="flex scroll-mt-3 flex-col gap-2">
+              <div className="flex items-center gap-1.5">
+                <Paintbrush size="0.75rem" className="text-[var(--marinara-chat-chrome-button-text-active)]" />
+                <span className="text-xs font-medium">{localizeUi("ui.panels.appearancesettings.visualStyle")}</span>
+                <HelpTooltip
+                  text={localizeUi("ui.panels.appearancesettings.chooseHowTheEntireAppLooksMarinaraUsesA")}
+                />
               </div>
-              {/* ── Visual Style ── */}
-              <div className="flex min-w-0 flex-col gap-2" id={getSettingsControlAnchorId("desktop-sidebar-width")}>
-                <label htmlFor="desktop-sidebar-width" className="text-xs font-medium">
-                  {localizeUi("settings.appearance.sidebarWidth")}
-                </label>
-                <span className="text-[0.625rem] text-[var(--muted-foreground)]">
-                  {localizeUi("settings.appearance.sidebarWidthHelp")}
-                </span>
-                <span className="flex min-w-0 items-center gap-2">
-                  <input
-                    id="desktop-sidebar-width"
-                    type="range"
-                    min={Math.max(SIDEBAR_WIDTH_MIN, RIGHT_PANEL_WIDTH_MIN)}
-                    max={Math.min(SIDEBAR_WIDTH_MAX, RIGHT_PANEL_WIDTH_MAX)}
-                    step={8}
-                    value={rightPanelWidth || sidebarWidth}
-                    onChange={(event) => {
-                      const width = Number(event.target.value);
-                      setSidebarWidth(width);
-                      setRightPanelWidth(width);
-                    }}
-                    className="min-w-0 flex-1 accent-[var(--primary)]"
-                  />
-                  <output className="shrink-0 text-xs tabular-nums">
-                    {localizeUi("ui.panels.appearancesettings.value1Px", { value1: rightPanelWidth || sidebarWidth })}
-                  </output>
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    {
+                      id: "default" as VisualTheme,
+                      label: "Default (Marinara)",
+                      desc: "Y2K / retro aesthetic with glow effects",
+                    },
+                    {
+                      id: "sillytavern" as VisualTheme,
+                      label: "SillyTavern",
+                      desc: "Classic SillyTavern look — clean & minimal",
+                    },
+                  ] as const
+                ).map((opt) => (
                   <button
+                    key={opt.id}
                     type="button"
-                    className={SETTINGS_BUTTON_CLASS}
-                    onClick={() => {
-                      setSidebarWidth(320);
-                      setRightPanelWidth(320);
-                    }}
+                    aria-pressed={visualTheme === opt.id}
+                    onClick={() => setVisualTheme(opt.id)}
+                    className={SETTINGS_CHOICE_CARD_CLASS}
                   >
-                    {localizeUi("settings.appearance.resetSidebarWidth")}
+                    <span className="font-semibold">{opt.label}</span>
+                    <span className="text-[0.625rem] text-[var(--muted-foreground)] leading-tight">{opt.desc}</span>
                   </button>
-                </span>
+                ))}
               </div>
-              <div id={getSettingsControlAnchorId("visual-theme")} className="flex scroll-mt-3 flex-col gap-2">
-                <div className="flex items-center gap-1.5">
-                  <Paintbrush size="0.75rem" className="text-[var(--marinara-chat-chrome-button-text-active)]" />
-                  <span className="text-xs font-medium">{localizeUi("ui.panels.appearancesettings.visualStyle")}</span>
-                  <HelpTooltip
-                    text={localizeUi("ui.panels.appearancesettings.chooseHowTheEntireAppLooksMarinaraUsesA")}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      {
-                        id: "default" as VisualTheme,
-                        label: "Default (Marinara)",
-                        desc: "Y2K / retro aesthetic with glow effects",
-                      },
-                      {
-                        id: "sillytavern" as VisualTheme,
-                        label: "SillyTavern",
-                        desc: "Classic SillyTavern look — clean & minimal",
-                      },
-                    ] as const
-                  ).map((opt) => (
+            </div>
+
+            <label id={getSettingsControlAnchorId("theme-mode")} className="flex scroll-mt-3 flex-col gap-1">
+              <span className="text-xs font-medium inline-flex items-center gap-1">
+                {localizeUi("ui.panels.appearancesettings.colorScheme")}{" "}
+                <HelpTooltip
+                  text={localizeUi("ui.panels.appearancesettings.switchBetweenDarkAndLightModeDarkModeIs")}
+                />
+              </span>
+              <select
+                value={theme}
+                onChange={(e) => setTheme(e.target.value as "dark" | "light")}
+                className="rounded-lg bg-[var(--secondary)] px-3 py-2 text-xs outline-none ring-1 ring-transparent transition-shadow focus:ring-[var(--primary)]"
+              >
+                <option value="dark">{localizeUi("ui.panels.appearancesettings.dark")}</option>
+                <option value="light">{localizeUi("ui.panels.appearancesettings.light")}</option>
+              </select>
+            </label>
+
+            <ToggleSetting
+              anchorId={getSettingsControlAnchorId("disable-seasonal-themes")}
+              label={localizeUi("settings.controls.disableSeasonalThemes.label")}
+              checked={seasonalThemesDisabled}
+              onChange={setSeasonalThemesDisabled}
+              help={localizeUi("settings.controls.disableSeasonalThemes.help")}
+            />
+            <ToggleSetting
+              anchorId={getSettingsControlAnchorId("custom-cursor")}
+              label={localizeUi("settings.controls.customPointer.label")}
+              checked={customCursorEnabled}
+              onChange={setCustomCursorEnabled}
+              help={localizeUi("settings.controls.customPointer.help")}
+            />
+
+            <ToggleSetting
+              anchorId={getSettingsControlAnchorId("reduce-ambient-effects")}
+              label={localizeUi("settings.controls.reduceAmbientEffects.label")}
+              checked={reduceAmbientEffects}
+              onChange={setReduceAmbientEffects}
+              help={localizeUi("settings.controls.reduceAmbientEffects.help")}
+            />
+
+            <SearchableSettingTarget controlId="app-background-color">
+              <ColorPicker
+                value={displayedAppBackgroundColor}
+                onChange={handleAppBackgroundColorChange}
+                gradient
+                compact
+                label={localizeUi("settings.controls.backgroundColor.label")}
+                helpText={localizeUi("settings.help.backgroundColor")}
+                emptyText={localizeUi("ui.panels.trackerpanelappearancedrawer.defaultValue1", {
+                  value1: defaultAppBackgroundColor,
+                })}
+                emptyPreviewValue={defaultAppBackgroundColor}
+                clearLabel="Reset to default"
+              />
+            </SearchableSettingTarget>
+
+            <SearchableSettingTarget controlId="app-accent-color">
+              <ColorPicker
+                value={displayedAppAccentColor}
+                onChange={handleAppAccentColorChange}
+                gradient
+                compact
+                label={localizeUi("settings.controls.accentColor.label")}
+                helpText={localizeUi("settings.controls.accentColor.help")}
+                emptyText={localizeUi("ui.panels.trackerpanelappearancedrawer.defaultValue1", {
+                  value1: localizeUi("ui.ui.colorpicker.marinaraGradient"),
+                })}
+                emptyPreviewValue={defaultAppAccentColor}
+                clearLabel="Reset to default"
+              />
+            </SearchableSettingTarget>
+
+            <ToggleSetting
+              anchorId={getSettingsControlAnchorId("accent-pulse")}
+              label={localizeUi("settings.controls.accentPulse.label")}
+              checked={appAccentPulseMode}
+              onChange={handleAppAccentPulseModeChange}
+              help={localizeUi("settings.controls.accentPulse.help")}
+            />
+
+            <ToggleSetting
+              anchorId={getSettingsControlAnchorId("rgb-mode")}
+              label={
+                <span className={cn(appAccentRgbMode && "mari-logo-gradient-text mari-logo-gradient-text--active")}>
+                  {localizeUi("ui.panels.appearancesettings.rgbMode")}
+                </span>
+              }
+              checked={appAccentRgbMode}
+              onChange={handleAppAccentRgbModeChange}
+              switchClassName={appAccentRgbMode ? "mari-rgb-toggle-track" : undefined}
+              help={localizeUi("settings.controls.rainbowAccent.help")}
+            />
+
+            <fieldset
+              id={getSettingsControlAnchorId("chat-widget-style")}
+              data-chat-widget-style-controls
+              className="@container min-w-0 scroll-mt-3 pt-4"
+            >
+              <legend className="px-0 text-xs font-medium">
+                {localizeUi("settings.controls.chatWidgetStyle.label")}
+              </legend>
+              <p className="mb-3 text-xs leading-relaxed text-[var(--muted-foreground)]">
+                {localizeUi("settings.controls.chatWidgetStyle.help")}
+              </p>
+              <div className="grid grid-cols-1 gap-2 @min-[34rem]:grid-cols-3">
+                {(
+                  [
+                    {
+                      id: "default",
+                      labelKey: "settings.controls.chatWidgetStyle.default",
+                      descriptionKey: "settings.controls.chatWidgetStyle.defaultDescription",
+                    },
+                    {
+                      id: "dottore",
+                      labelKey: "settings.controls.chatWidgetStyle.dottore",
+                      descriptionKey: "settings.controls.chatWidgetStyle.dottoreDescription",
+                    },
+                    {
+                      id: "mari",
+                      labelKey: "settings.controls.chatWidgetStyle.mari",
+                      descriptionKey: "settings.controls.chatWidgetStyle.mariDescription",
+                    },
+                  ] as const
+                ).map((preset) => {
+                  const selected = chatWidgetPreset === preset.id;
+                  const descriptionId = `chat-widget-preset-${preset.id}-description`;
+                  return (
                     <button
-                      key={opt.id}
+                      key={preset.id}
                       type="button"
-                      aria-pressed={visualTheme === opt.id}
-                      onClick={() => setVisualTheme(opt.id)}
+                      data-chat-widget-preset-option={preset.id}
+                      aria-label={localizeUi(preset.labelKey)}
+                      aria-describedby={descriptionId}
+                      aria-pressed={selected}
+                      onClick={() => setChatWidgetPreset(preset.id)}
                       className={SETTINGS_CHOICE_CARD_CLASS}
                     >
-                      <span className="font-semibold">{opt.label}</span>
-                      <span className="text-[0.625rem] text-[var(--muted-foreground)] leading-tight">{opt.desc}</span>
+                      <span className="font-semibold">{localizeUi(preset.labelKey)}</span>
+                      <ChatWidgetStylePreview
+                        preset={preset.id}
+                        font={selected ? chatWidgetFont : ""}
+                        shape={selected ? chatWidgetShape : "preset"}
+                        colors={
+                          selected
+                            ? {
+                                border: chatWidgetBorderColor,
+                                background: chatWidgetBackgroundColor,
+                                text: chatWidgetTextColor,
+                              }
+                            : undefined
+                        }
+                      />
+                      <span
+                        id={descriptionId}
+                        className="text-[0.6875rem] leading-relaxed text-[var(--muted-foreground)]"
+                      >
+                        {localizeUi(preset.descriptionKey)}
+                      </span>
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
 
-              <label id={getSettingsControlAnchorId("theme-mode")} className="flex scroll-mt-3 flex-col gap-1">
-                <span className="text-xs font-medium inline-flex items-center gap-1">
-                  {localizeUi("ui.panels.appearancesettings.colorScheme")}{" "}
-                  <HelpTooltip
-                    text={localizeUi("ui.panels.appearancesettings.switchBetweenDarkAndLightModeDarkModeIs")}
-                  />
-                </span>
-                <select
-                  value={theme}
-                  onChange={(e) => setTheme(e.target.value as "dark" | "light")}
-                  className="rounded-lg bg-[var(--secondary)] px-3 py-2 text-xs outline-none ring-1 ring-transparent transition-shadow focus:ring-[var(--primary)]"
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label
+                  id={getSettingsControlAnchorId("chat-widget-font")}
+                  className="flex min-w-0 scroll-mt-3 flex-col gap-1"
                 >
-                  <option value="dark">{localizeUi("ui.panels.appearancesettings.dark")}</option>
-                  <option value="light">{localizeUi("ui.panels.appearancesettings.light")}</option>
-                </select>
-              </label>
-
-              <ToggleSetting
-                anchorId={getSettingsControlAnchorId("disable-seasonal-themes")}
-                label={localizeUi("settings.controls.disableSeasonalThemes.label")}
-                checked={seasonalThemesDisabled}
-                onChange={setSeasonalThemesDisabled}
-                help={localizeUi("settings.controls.disableSeasonalThemes.help")}
-              />
-              <ToggleSetting
-                anchorId={getSettingsControlAnchorId("custom-cursor")}
-                label={localizeUi("settings.controls.customPointer.label")}
-                checked={customCursorEnabled}
-                onChange={setCustomCursorEnabled}
-                help={localizeUi("settings.controls.customPointer.help")}
-              />
-
-              <ToggleSetting
-                anchorId={getSettingsControlAnchorId("reduce-ambient-effects")}
-                label={localizeUi("settings.controls.reduceAmbientEffects.label")}
-                checked={reduceAmbientEffects}
-                onChange={setReduceAmbientEffects}
-                help={localizeUi("settings.controls.reduceAmbientEffects.help")}
-              />
-
-              <SearchableSettingTarget controlId="app-background-color">
-                <ColorPicker
-                  value={displayedAppBackgroundColor}
-                  onChange={handleAppBackgroundColorChange}
-                  gradient
-                  compact
-                  label={localizeUi("settings.controls.backgroundColor.label")}
-                  helpText={localizeUi("settings.help.backgroundColor")}
-                  emptyText={localizeUi("ui.panels.trackerpanelappearancedrawer.defaultValue1", {
-                    value1: defaultAppBackgroundColor,
-                  })}
-                  emptyPreviewValue={defaultAppBackgroundColor}
-                  clearLabel="Reset to default"
-                />
-              </SearchableSettingTarget>
-
-              <SearchableSettingTarget controlId="app-accent-color">
-                <ColorPicker
-                  value={displayedAppAccentColor}
-                  onChange={handleAppAccentColorChange}
-                  gradient
-                  compact
-                  label={localizeUi("settings.controls.accentColor.label")}
-                  helpText={localizeUi("settings.controls.accentColor.help")}
-                  emptyText={localizeUi("ui.panels.trackerpanelappearancedrawer.defaultValue1", {
-                    value1: localizeUi("ui.ui.colorpicker.marinaraGradient"),
-                  })}
-                  emptyPreviewValue={defaultAppAccentColor}
-                  clearLabel="Reset to default"
-                />
-              </SearchableSettingTarget>
-
-              <ToggleSetting
-                anchorId={getSettingsControlAnchorId("accent-pulse")}
-                label={localizeUi("settings.controls.accentPulse.label")}
-                checked={appAccentPulseMode}
-                onChange={handleAppAccentPulseModeChange}
-                help={localizeUi("settings.controls.accentPulse.help")}
-              />
-
-              <ToggleSetting
-                anchorId={getSettingsControlAnchorId("rgb-mode")}
-                label={
-                  <span className={cn(appAccentRgbMode && "mari-logo-gradient-text mari-logo-gradient-text--active")}>
-                    {localizeUi("ui.panels.appearancesettings.rgbMode")}
-                  </span>
-                }
-                checked={appAccentRgbMode}
-                onChange={handleAppAccentRgbModeChange}
-                switchClassName={appAccentRgbMode ? "mari-rgb-toggle-track" : undefined}
-                help={localizeUi("settings.controls.rainbowAccent.help")}
-              />
-
-              <fieldset
-                id={getSettingsControlAnchorId("chat-widget-style")}
-                data-chat-widget-style-controls
-                className="@container min-w-0 scroll-mt-3 pt-4"
-              >
-                <legend className="px-0 text-xs font-medium">
-                  {localizeUi("settings.controls.chatWidgetStyle.label")}
-                </legend>
-                <p className="mb-3 text-xs leading-relaxed text-[var(--muted-foreground)]">
-                  {localizeUi("settings.controls.chatWidgetStyle.help")}
-                </p>
-                <div className="grid grid-cols-1 gap-2 @min-[34rem]:grid-cols-3">
-                  {(
-                    [
-                      {
-                        id: "default",
-                        labelKey: "settings.controls.chatWidgetStyle.default",
-                        descriptionKey: "settings.controls.chatWidgetStyle.defaultDescription",
-                      },
-                      {
-                        id: "dottore",
-                        labelKey: "settings.controls.chatWidgetStyle.dottore",
-                        descriptionKey: "settings.controls.chatWidgetStyle.dottoreDescription",
-                      },
-                      {
-                        id: "mari",
-                        labelKey: "settings.controls.chatWidgetStyle.mari",
-                        descriptionKey: "settings.controls.chatWidgetStyle.mariDescription",
-                      },
-                    ] as const
-                  ).map((preset) => {
-                    const selected = chatWidgetPreset === preset.id;
-                    const descriptionId = `chat-widget-preset-${preset.id}-description`;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        data-chat-widget-preset-option={preset.id}
-                        aria-label={localizeUi(preset.labelKey)}
-                        aria-describedby={descriptionId}
-                        aria-pressed={selected}
-                        onClick={() => setChatWidgetPreset(preset.id)}
-                        className={SETTINGS_CHOICE_CARD_CLASS}
-                      >
-                        <span className="font-semibold">{localizeUi(preset.labelKey)}</span>
-                        <ChatWidgetStylePreview
-                          preset={preset.id}
-                          font={selected ? chatWidgetFont : ""}
-                          shape={selected ? chatWidgetShape : "preset"}
-                          colors={
-                            selected
-                              ? {
-                                  border: chatWidgetBorderColor,
-                                  background: chatWidgetBackgroundColor,
-                                  text: chatWidgetTextColor,
-                                }
-                              : undefined
-                          }
-                        />
-                        <span
-                          id={descriptionId}
-                          className="text-[0.6875rem] leading-relaxed text-[var(--muted-foreground)]"
-                        >
-                          {localizeUi(preset.descriptionKey)}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <label
-                    id={getSettingsControlAnchorId("chat-widget-font")}
-                    className="flex min-w-0 scroll-mt-3 flex-col gap-1"
+                  <span className="text-xs font-medium">{localizeUi("settings.controls.chatWidgetFont.label")}</span>
+                  <select
+                    id="chat-widget-font"
+                    value={chatWidgetFont}
+                    onChange={(event) => setChatWidgetFont(event.target.value)}
+                    className="min-w-0 rounded-lg bg-[var(--secondary)] px-3 py-2 text-xs outline-none ring-1 ring-transparent transition-shadow focus:ring-[var(--primary)]"
                   >
-                    <span className="text-xs font-medium">{localizeUi("settings.controls.chatWidgetFont.label")}</span>
-                    <select
-                      id="chat-widget-font"
-                      value={chatWidgetFont}
-                      onChange={(event) => setChatWidgetFont(event.target.value)}
-                      className="min-w-0 rounded-lg bg-[var(--secondary)] px-3 py-2 text-xs outline-none ring-1 ring-transparent transition-shadow focus:ring-[var(--primary)]"
-                    >
-                      <option value="">{localizeUi("settings.controls.chatWidgetFont.preset")}</option>
-                      <option value="@app">{localizeUi("settings.controls.chatWidgetFont.app")}</option>
-                      <option value="@sans">{localizeUi("settings.controls.chatWidgetFont.sans")}</option>
-                      <option value="@serif">{localizeUi("settings.controls.chatWidgetFont.serif")}</option>
-                      <option value="@mono">{localizeUi("settings.controls.chatWidgetFont.mono")}</option>
-                      {customFontOptions.map((font) => (
-                        <option key={font.family} value={`custom:${font.family}`}>
-                          {font.family}
-                        </option>
-                      ))}
-                      {unavailableWidgetFont && (
-                        <option value={chatWidgetFont}>
-                          {localizeUi("settings.controls.chatWidgetFont.unavailable", { font: unavailableWidgetFont })}
-                        </option>
-                      )}
-                    </select>
-                  </label>
-                  <label
-                    id={getSettingsControlAnchorId("chat-widget-shape")}
-                    className="flex min-w-0 scroll-mt-3 flex-col gap-1"
-                  >
-                    <span className="text-xs font-medium">{localizeUi("settings.controls.chatWidgetShape.label")}</span>
-                    <select
-                      id="chat-widget-shape"
-                      value={chatWidgetShape}
-                      onChange={(event) => setChatWidgetShape(event.target.value as ChatWidgetShape)}
-                      className="min-w-0 rounded-lg bg-[var(--secondary)] px-3 py-2 text-xs outline-none ring-1 ring-transparent transition-shadow focus:ring-[var(--primary)]"
-                    >
-                      <option value="preset">{localizeUi("settings.controls.chatWidgetShape.preset")}</option>
-                      <option value="rounded">{localizeUi("settings.controls.chatWidgetShape.rounded")}</option>
-                      <option value="square">{localizeUi("settings.controls.chatWidgetShape.square")}</option>
-                      <option value="cut-corner">{localizeUi("settings.controls.chatWidgetShape.cutCorner")}</option>
-                      <option value="arched">{localizeUi("settings.controls.chatWidgetShape.arched")}</option>
-                    </select>
-                  </label>
-                </div>
-                <div id={getSettingsControlAnchorId("chat-widget-button-size")} className="mt-4 scroll-mt-3">
-                  <label
-                    htmlFor="chat-widget-button-size"
-                    className="inline-flex items-center gap-1 text-xs font-medium"
-                  >
-                    {localizeUi("settings.controls.chatWidgetButtonSize.label")}
-                    <HelpTooltip text={localizeUi("settings.controls.chatWidgetButtonSize.help")} />
-                  </label>
-                  <div className="mt-1 flex items-center gap-2">
-                    <DraftNumberInput
-                      id="chat-widget-button-size"
-                      allowEmpty
-                      value={chatWidgetButtonSize}
-                      min={32}
-                      max={96}
-                      onCommit={setChatWidgetButtonSize}
-                      placeholder={localizeUi("settings.controls.chatWidgetButtonSize.default")}
-                      className="min-w-0 flex-1 rounded-lg bg-[var(--secondary)] px-3 py-2 text-xs outline-none ring-1 ring-transparent focus:ring-[var(--primary)]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setChatWidgetButtonSize(null)}
-                      aria-label={localizeUi("settings.controls.chatWidgetButtonSize.reset")}
-                      title={localizeUi("settings.controls.chatWidgetButtonSize.reset")}
-                      className={SETTINGS_ICON_BUTTON_CLASS}
-                    >
-                      <RotateCcw size="0.75rem" />
-                    </button>
-                  </div>
-                </div>
-                <div className="mt-4 flex flex-col gap-4">
-                  <p className="text-[0.6875rem] leading-relaxed text-[var(--muted-foreground)]">
-                    {localizeUi("settings.controls.chatWidgetColors.help")}
-                  </p>
-                  <SearchableSettingTarget controlId="chat-widget-border-color">
-                    <div data-chat-widget-color="border">
-                      <ColorPicker
-                        value={chatWidgetBorderColor}
-                        onChange={setChatWidgetBorderColor}
-                        gradient
-                        compact
-                        label={localizeUi("settings.controls.chatWidgetBorderColor.label")}
-                        helpText={localizeUi("settings.controls.chatWidgetBorderColor.help")}
-                        emptyText={localizeUi("settings.controls.chatWidgetColors.preset")}
-                        emptyPreviewValue="var(--mari-widget-accent, var(--marinara-chat-chrome-button-text))"
-                        clearLabel={localizeUi("settings.controls.chatWidgetColors.reset")}
-                      />
-                    </div>
-                  </SearchableSettingTarget>
-                  <SearchableSettingTarget controlId="chat-widget-background-color">
-                    <div data-chat-widget-color="background">
-                      <ColorPicker
-                        value={chatWidgetBackgroundColor}
-                        onChange={setChatWidgetBackgroundColor}
-                        gradient
-                        compact
-                        label={localizeUi("settings.controls.chatWidgetBackgroundColor.label")}
-                        helpText={localizeUi("settings.controls.chatWidgetBackgroundColor.help")}
-                        emptyText={localizeUi("settings.controls.chatWidgetColors.preset")}
-                        emptyPreviewValue="var(--mari-widget-bg, var(--marinara-chat-chrome-panel-bg))"
-                        clearLabel={localizeUi("settings.controls.chatWidgetColors.reset")}
-                      />
-                    </div>
-                  </SearchableSettingTarget>
-                  <SearchableSettingTarget controlId="chat-widget-text-color">
-                    <div data-chat-widget-color="text">
-                      <ColorPicker
-                        value={chatWidgetTextColor}
-                        onChange={setChatWidgetTextColor}
-                        gradient
-                        compact
-                        label={localizeUi("settings.controls.chatWidgetTextColor.label")}
-                        helpText={localizeUi("settings.controls.chatWidgetTextColor.help")}
-                        emptyText={localizeUi("settings.controls.chatWidgetColors.preset")}
-                        emptyPreviewValue="var(--mari-widget-text, var(--marinara-chat-chrome-panel-text))"
-                        clearLabel={localizeUi("settings.controls.chatWidgetColors.reset")}
-                      />
-                    </div>
-                  </SearchableSettingTarget>
-                  <ToggleSetting
-                    anchorId={getSettingsControlAnchorId("chat-widget-apply-font")}
-                    label={localizeUi("settings.controls.chatWidgetApplyFont.label")}
-                    checked={chatWidgetApplyFont}
-                    onChange={setChatWidgetApplyFont}
-                    help={localizeUi("settings.controls.chatWidgetApplyFont.help")}
-                  />
-                  <ToggleSetting
-                    anchorId={getSettingsControlAnchorId("chat-widget-apply-shape")}
-                    label={localizeUi("settings.controls.chatWidgetApplyShape.label")}
-                    checked={chatWidgetApplyShape}
-                    onChange={setChatWidgetApplyShape}
-                    help={localizeUi("settings.controls.chatWidgetApplyShape.help")}
-                  />
-                  <ToggleSetting
-                    anchorId={getSettingsControlAnchorId("chat-widget-apply-colors")}
-                    label={localizeUi("settings.controls.chatWidgetApplyColors.label")}
-                    checked={chatWidgetApplyColors}
-                    onChange={setChatWidgetApplyColors}
-                    help={localizeUi("settings.controls.chatWidgetApplyColors.help")}
-                  />
-                </div>
-              </fieldset>
-            </div>
-          </SettingsSection>
-
-          <SettingsSection
-            title={localizeUi("settings.sections.textScale.title")}
-            description={localizeUi("settings.sections.textScale.description")}
-            icon={<FileText size="0.875rem" />}
-            {...getSettingsSectionAnchorProps("text-scale")}
-          >
-            <div className="flex flex-col gap-3">
-              <label id={getSettingsControlAnchorId("font-family")} className="flex scroll-mt-3 flex-col gap-1">
-                <span className="text-xs font-medium inline-flex items-center gap-1">
-                  {localizeUi("ui.panels.appearancesettings.font")}{" "}
-                  <HelpTooltip
-                    text={localizeUi("ui.panels.appearancesettings.chooseTheFontUsedAcrossTheAppDefaultInter")}
-                  />
-                </span>
-                <select
-                  value={fontFamily}
-                  onChange={(e) => setFontFamily(e.target.value)}
-                  className="rounded-lg bg-[var(--secondary)] px-3 py-2 text-xs outline-none ring-1 ring-transparent transition-shadow focus:ring-[var(--primary)]"
+                    <option value="">{localizeUi("settings.controls.chatWidgetFont.preset")}</option>
+                    <option value="@app">{localizeUi("settings.controls.chatWidgetFont.app")}</option>
+                    <option value="@sans">{localizeUi("settings.controls.chatWidgetFont.sans")}</option>
+                    <option value="@serif">{localizeUi("settings.controls.chatWidgetFont.serif")}</option>
+                    <option value="@mono">{localizeUi("settings.controls.chatWidgetFont.mono")}</option>
+                    {customFontOptions.map((font) => (
+                      <option key={font.family} value={`custom:${font.family}`}>
+                        {font.family}
+                      </option>
+                    ))}
+                    {unavailableWidgetFont && (
+                      <option value={chatWidgetFont}>
+                        {localizeUi("settings.controls.chatWidgetFont.unavailable", { font: unavailableWidgetFont })}
+                      </option>
+                    )}
+                  </select>
+                </label>
+                <label
+                  id={getSettingsControlAnchorId("chat-widget-shape")}
+                  className="flex min-w-0 scroll-mt-3 flex-col gap-1"
                 >
-                  <option value="">{localizeUi("ui.panels.appearancesettings.defaultInter")}</option>
-                  {customFontOptions.map((f) => (
-                    <option key={f.family} value={f.family}>
-                      {f.family}
-                    </option>
-                  ))}
-                </select>
-                {(!customFonts || customFonts.length === 0) && (
-                  <p className="text-[0.625rem] text-[var(--muted-foreground)]">
-                    {localizeUi("ui.panels.appearancesettings.dropFontFilesTtfOtfWoffWoff2IntoThe")}{" "}
-                    <span className="font-medium">{localizeUi("ui.panels.appearancesettings.dataFonts")}</span>{" "}
-                    {localizeUi("ui.panels.appearancesettings.folderToAddCustomFonts")}
-                  </p>
-                )}
-                <button
-                  type="button"
-                  onClick={handleOpenFontsFolder}
-                  className={cn(SETTINGS_BUTTON_CLASS, "mt-1 self-start")}
-                >
-                  <FolderOpen size="0.75rem" />
-                  {localizeUi("ui.panels.appearancesettings.openFontsFolder")}
-                </button>
-              </label>
-
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium inline-flex items-center gap-1">
-                  {localizeUi("ui.panels.appearancesettings.googleFonts")}{" "}
-                  <HelpTooltip
-                    text={localizeUi("ui.panels.appearancesettings.downloadAFontDirectlyFromGoogleFontsByName")}
-                  />
-                </span>
-                <div className="flex gap-1.5">
-                  <input
-                    type="text"
-                    value={googleFontName}
-                    onChange={(e) => setGoogleFontName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && googleFontName.trim() && !googleFontMutation.isPending) {
-                        googleFontMutation.mutate(googleFontName.trim());
-                      }
-                    }}
-                    placeholder={localizeUi("settings.placeholders.fontFamily")}
-                    className="flex-1 rounded-lg bg-[var(--secondary)] px-3 py-1.5 text-xs outline-none ring-1 ring-transparent transition-shadow placeholder:text-[var(--muted-foreground)]/50 focus:ring-[var(--primary)]"
+                  <span className="text-xs font-medium">{localizeUi("settings.controls.chatWidgetShape.label")}</span>
+                  <select
+                    id="chat-widget-shape"
+                    value={chatWidgetShape}
+                    onChange={(event) => setChatWidgetShape(event.target.value as ChatWidgetShape)}
+                    className="min-w-0 rounded-lg bg-[var(--secondary)] px-3 py-2 text-xs outline-none ring-1 ring-transparent transition-shadow focus:ring-[var(--primary)]"
+                  >
+                    <option value="preset">{localizeUi("settings.controls.chatWidgetShape.preset")}</option>
+                    <option value="rounded">{localizeUi("settings.controls.chatWidgetShape.rounded")}</option>
+                    <option value="square">{localizeUi("settings.controls.chatWidgetShape.square")}</option>
+                    <option value="cut-corner">{localizeUi("settings.controls.chatWidgetShape.cutCorner")}</option>
+                    <option value="arched">{localizeUi("settings.controls.chatWidgetShape.arched")}</option>
+                  </select>
+                </label>
+              </div>
+              <div id={getSettingsControlAnchorId("chat-widget-button-size")} className="mt-4 scroll-mt-3">
+                <label htmlFor="chat-widget-button-size" className="inline-flex items-center gap-1 text-xs font-medium">
+                  {localizeUi("settings.controls.chatWidgetButtonSize.label")}
+                  <HelpTooltip text={localizeUi("settings.controls.chatWidgetButtonSize.help")} />
+                </label>
+                <div className="mt-1 flex items-center gap-2">
+                  <DraftNumberInput
+                    id="chat-widget-button-size"
+                    allowEmpty
+                    value={chatWidgetButtonSize}
+                    min={32}
+                    max={96}
+                    onCommit={setChatWidgetButtonSize}
+                    placeholder={localizeUi("settings.controls.chatWidgetButtonSize.default")}
+                    className="min-w-0 flex-1 rounded-lg bg-[var(--secondary)] px-3 py-2 text-xs outline-none ring-1 ring-transparent focus:ring-[var(--primary)]"
                   />
                   <button
                     type="button"
-                    onClick={() => googleFontMutation.mutate(googleFontName.trim())}
-                    disabled={!googleFontName.trim() || googleFontMutation.isPending}
-                    className={SETTINGS_BUTTON_CLASS}
+                    onClick={() => setChatWidgetButtonSize(null)}
+                    aria-label={localizeUi("settings.controls.chatWidgetButtonSize.reset")}
+                    title={localizeUi("settings.controls.chatWidgetButtonSize.reset")}
+                    className={SETTINGS_ICON_BUTTON_CLASS}
                   >
-                    {googleFontMutation.isPending ? (
-                      <Loader2 size="0.75rem" className="animate-spin" />
-                    ) : (
-                      <Download size="0.75rem" />
-                    )}
-                    {googleFontMutation.isPending
-                      ? localizeUi("ui.panels.appearancesettings.downloading")
-                      : localizeUi("ui.panels.appearancesettings.add")}
+                    <RotateCcw size="0.75rem" />
                   </button>
                 </div>
-                <a
-                  href="https://fonts.google.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[0.625rem] text-[var(--muted-foreground)] hover:text-[var(--primary)] transition-colors inline-flex items-center gap-1"
-                >
-                  {localizeUi("ui.panels.appearancesettings.browseFontsAtFontsGoogleCom")}
-                </a>
               </div>
+              <div className="mt-4 flex flex-col gap-4">
+                <p className="text-[0.6875rem] leading-relaxed text-[var(--muted-foreground)]">
+                  {localizeUi("settings.controls.chatWidgetColors.help")}
+                </p>
+                <SearchableSettingTarget controlId="chat-widget-border-color">
+                  <div data-chat-widget-color="border">
+                    <ColorPicker
+                      value={chatWidgetBorderColor}
+                      onChange={setChatWidgetBorderColor}
+                      gradient
+                      compact
+                      label={localizeUi("settings.controls.chatWidgetBorderColor.label")}
+                      helpText={localizeUi("settings.controls.chatWidgetBorderColor.help")}
+                      emptyText={localizeUi("settings.controls.chatWidgetColors.preset")}
+                      emptyPreviewValue="var(--mari-widget-accent, var(--marinara-chat-chrome-button-text))"
+                      clearLabel={localizeUi("settings.controls.chatWidgetColors.reset")}
+                    />
+                  </div>
+                </SearchableSettingTarget>
+                <SearchableSettingTarget controlId="chat-widget-background-color">
+                  <div data-chat-widget-color="background">
+                    <ColorPicker
+                      value={chatWidgetBackgroundColor}
+                      onChange={setChatWidgetBackgroundColor}
+                      gradient
+                      compact
+                      label={localizeUi("settings.controls.chatWidgetBackgroundColor.label")}
+                      helpText={localizeUi("settings.controls.chatWidgetBackgroundColor.help")}
+                      emptyText={localizeUi("settings.controls.chatWidgetColors.preset")}
+                      emptyPreviewValue="var(--mari-widget-bg, var(--marinara-chat-chrome-panel-bg))"
+                      clearLabel={localizeUi("settings.controls.chatWidgetColors.reset")}
+                    />
+                  </div>
+                </SearchableSettingTarget>
+                <SearchableSettingTarget controlId="chat-widget-text-color">
+                  <div data-chat-widget-color="text">
+                    <ColorPicker
+                      value={chatWidgetTextColor}
+                      onChange={setChatWidgetTextColor}
+                      gradient
+                      compact
+                      label={localizeUi("settings.controls.chatWidgetTextColor.label")}
+                      helpText={localizeUi("settings.controls.chatWidgetTextColor.help")}
+                      emptyText={localizeUi("settings.controls.chatWidgetColors.preset")}
+                      emptyPreviewValue="var(--mari-widget-text, var(--marinara-chat-chrome-panel-text))"
+                      clearLabel={localizeUi("settings.controls.chatWidgetColors.reset")}
+                    />
+                  </div>
+                </SearchableSettingTarget>
+                <ToggleSetting
+                  anchorId={getSettingsControlAnchorId("chat-widget-apply-font")}
+                  label={localizeUi("settings.controls.chatWidgetApplyFont.label")}
+                  checked={chatWidgetApplyFont}
+                  onChange={setChatWidgetApplyFont}
+                  help={localizeUi("settings.controls.chatWidgetApplyFont.help")}
+                />
+                <ToggleSetting
+                  anchorId={getSettingsControlAnchorId("chat-widget-apply-shape")}
+                  label={localizeUi("settings.controls.chatWidgetApplyShape.label")}
+                  checked={chatWidgetApplyShape}
+                  onChange={setChatWidgetApplyShape}
+                  help={localizeUi("settings.controls.chatWidgetApplyShape.help")}
+                />
+                <ToggleSetting
+                  anchorId={getSettingsControlAnchorId("chat-widget-apply-colors")}
+                  label={localizeUi("settings.controls.chatWidgetApplyColors.label")}
+                  checked={chatWidgetApplyColors}
+                  onChange={setChatWidgetApplyColors}
+                  help={localizeUi("settings.controls.chatWidgetApplyColors.help")}
+                />
+              </div>
+            </fieldset>
+          </div>
+        </SettingsSection>
 
-              <label id={getSettingsControlAnchorId("display-size")} className="flex scroll-mt-3 flex-col gap-1">
-                <span className="text-xs font-medium inline-flex items-center gap-1">
-                  {localizeUi("ui.panels.appearancesettings.displaySize")}{" "}
-                  <HelpTooltip
-                    text={localizeUi("ui.panels.appearancesettings.adjustsTheBaseFontSizeAcrossTheWholeApp")}
-                  />
-                </span>
-                <select
-                  value={String(fontSize)}
-                  onChange={(e) => setFontSize(Number(e.target.value) as Parameters<typeof setFontSize>[0])}
-                  className="rounded-lg bg-[var(--secondary)] px-3 py-2 text-xs outline-none ring-1 ring-transparent transition-shadow focus:ring-[var(--primary)]"
+        <SettingsSection
+          title={localizeUi("settings.sections.textScale.title")}
+          description={localizeUi("settings.sections.textScale.description")}
+          icon={<FileText size="0.875rem" />}
+          {...getSettingsSectionAnchorProps("text-scale")}
+        >
+          <div className="flex flex-col gap-3">
+            <label id={getSettingsControlAnchorId("font-family")} className="flex scroll-mt-3 flex-col gap-1">
+              <span className="text-xs font-medium inline-flex items-center gap-1">
+                {localizeUi("ui.panels.appearancesettings.font")}{" "}
+                <HelpTooltip
+                  text={localizeUi("ui.panels.appearancesettings.chooseTheFontUsedAcrossTheAppDefaultInter")}
+                />
+              </span>
+              <select
+                value={fontFamily}
+                onChange={(e) => setFontFamily(e.target.value)}
+                className="rounded-lg bg-[var(--secondary)] px-3 py-2 text-xs outline-none ring-1 ring-transparent transition-shadow focus:ring-[var(--primary)]"
+              >
+                <option value="">{localizeUi("ui.panels.appearancesettings.defaultInter")}</option>
+                {customFontOptions.map((f) => (
+                  <option key={f.family} value={f.family}>
+                    {f.family}
+                  </option>
+                ))}
+              </select>
+              {(!customFonts || customFonts.length === 0) && (
+                <p className="text-[0.625rem] text-[var(--muted-foreground)]">
+                  {localizeUi("ui.panels.appearancesettings.dropFontFilesTtfOtfWoffWoff2IntoThe")}{" "}
+                  <span className="font-medium">{localizeUi("ui.panels.appearancesettings.dataFonts")}</span>{" "}
+                  {localizeUi("ui.panels.appearancesettings.folderToAddCustomFonts")}
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={handleOpenFontsFolder}
+                className={cn(SETTINGS_BUTTON_CLASS, "mt-1 self-start")}
+              >
+                <FolderOpen size="0.75rem" />
+                {localizeUi("ui.panels.appearancesettings.openFontsFolder")}
+              </button>
+            </label>
+
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium inline-flex items-center gap-1">
+                {localizeUi("ui.panels.appearancesettings.googleFonts")}{" "}
+                <HelpTooltip
+                  text={localizeUi("ui.panels.appearancesettings.downloadAFontDirectlyFromGoogleFontsByName")}
+                />
+              </span>
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={googleFontName}
+                  onChange={(e) => setGoogleFontName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && googleFontName.trim() && !googleFontMutation.isPending) {
+                      googleFontMutation.mutate(googleFontName.trim());
+                    }
+                  }}
+                  placeholder={localizeUi("settings.placeholders.fontFamily")}
+                  className="flex-1 rounded-lg bg-[var(--secondary)] px-3 py-1.5 text-xs outline-none ring-1 ring-transparent transition-shadow placeholder:text-[var(--muted-foreground)]/50 focus:ring-[var(--primary)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => googleFontMutation.mutate(googleFontName.trim())}
+                  disabled={!googleFontName.trim() || googleFontMutation.isPending}
+                  className={SETTINGS_BUTTON_CLASS}
                 >
-                  <option value="12">{localizeUi("ui.panels.appearancesettings.tiny")}</option>
-                  <option value="14">{localizeUi("ui.panels.appearancesettings.small")}</option>
-                  <option value="16">{localizeUi("ui.panels.appearancesettings.medium")}</option>
-                  <option value="17">{localizeUi("ui.noodle.noodlehome.default")}</option>
-                  <option value="19">{localizeUi("ui.panels.appearancesettings.large")}</option>
-                  <option value="22">{localizeUi("ui.panels.appearancesettings.huge")}</option>
-                  <option value="26">{localizeUi("settings.appearance.displaySize.extraLarge")}</option>
-                  <option value="30">{localizeUi("settings.appearance.displaySize.extraExtraLarge")}</option>
-                  <option value="34">{localizeUi("settings.appearance.displaySize.maximum")}</option>
-                </select>
-              </label>
+                  {googleFontMutation.isPending ? (
+                    <Loader2 size="0.75rem" className="animate-spin" />
+                  ) : (
+                    <Download size="0.75rem" />
+                  )}
+                  {googleFontMutation.isPending
+                    ? localizeUi("ui.panels.appearancesettings.downloading")
+                    : localizeUi("ui.panels.appearancesettings.add")}
+                </button>
+              </div>
+              <a
+                href="https://fonts.google.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[0.625rem] text-[var(--muted-foreground)] hover:text-[var(--primary)] transition-colors inline-flex items-center gap-1"
+              >
+                {localizeUi("ui.panels.appearancesettings.browseFontsAtFontsGoogleCom")}
+              </a>
+            </div>
 
-              <label id={getSettingsControlAnchorId("chat-font-size")} className="flex scroll-mt-3 flex-col gap-1">
-                <span className="text-xs font-medium inline-flex items-center gap-1">
-                  {localizeUi("ui.panels.appearancesettings.chatFontSize")}{" "}
-                  <HelpTooltip
-                    text={localizeUi("ui.panels.appearancesettings.adjustsTheFontSizeOfChatMessagesOnThis")}
-                  />
+            <label id={getSettingsControlAnchorId("display-size")} className="flex scroll-mt-3 flex-col gap-1">
+              <span className="text-xs font-medium inline-flex items-center gap-1">
+                {localizeUi("ui.panels.appearancesettings.displaySize")}{" "}
+                <HelpTooltip
+                  text={localizeUi("ui.panels.appearancesettings.adjustsTheBaseFontSizeAcrossTheWholeApp")}
+                />
+              </span>
+              <select
+                value={String(fontSize)}
+                onChange={(e) => setFontSize(Number(e.target.value) as Parameters<typeof setFontSize>[0])}
+                className="rounded-lg bg-[var(--secondary)] px-3 py-2 text-xs outline-none ring-1 ring-transparent transition-shadow focus:ring-[var(--primary)]"
+              >
+                <option value="12">{localizeUi("ui.panels.appearancesettings.tiny")}</option>
+                <option value="14">{localizeUi("ui.panels.appearancesettings.small")}</option>
+                <option value="16">{localizeUi("ui.panels.appearancesettings.medium")}</option>
+                <option value="17">{localizeUi("ui.noodle.noodlehome.default")}</option>
+                <option value="19">{localizeUi("ui.panels.appearancesettings.large")}</option>
+                <option value="22">{localizeUi("ui.panels.appearancesettings.huge")}</option>
+                <option value="26">{localizeUi("settings.appearance.displaySize.extraLarge")}</option>
+                <option value="30">{localizeUi("settings.appearance.displaySize.extraExtraLarge")}</option>
+                <option value="34">{localizeUi("settings.appearance.displaySize.maximum")}</option>
+              </select>
+            </label>
+
+            <label id={getSettingsControlAnchorId("chat-font-size")} className="flex scroll-mt-3 flex-col gap-1">
+              <span className="text-xs font-medium inline-flex items-center gap-1">
+                {localizeUi("ui.panels.appearancesettings.chatFontSize")}{" "}
+                <HelpTooltip text={localizeUi("ui.panels.appearancesettings.adjustsTheFontSizeOfChatMessagesOnThis")} />
+              </span>
+              <div className="flex items-center gap-3">
+                <input
+                  type="range"
+                  min={12}
+                  max={72}
+                  step={1}
+                  value={chatFontSize}
+                  onChange={(e) => setChatFontSize(Number(e.target.value))}
+                  className="min-w-0 flex-1 accent-[var(--primary)]"
+                />
+                <span className="text-xs tabular-nums text-[var(--muted-foreground)] w-8 text-right">
+                  {chatFontSize}
+                  {localizeUi("ui.panels.appearancesettings.px")}
                 </span>
-                <div className="flex items-center gap-3">
+              </div>
+            </label>
+
+            <SearchableSettingTarget controlId="chat-text-color">
+              <ColorPicker
+                value={chatFontColor}
+                onChange={setChatFontColor}
+                gradient
+                compact
+                label={localizeUi("settings.colors.chatText")}
+                helpText={localizeUi("settings.help.chatTextColor")}
+                emptyText={localizeUi("ui.panels.appearancesettings.schemeDefaultValue1", {
+                  value1: getDefaultChatTextColor(theme),
+                })}
+                emptyPreviewValue={getDefaultChatTextColor(theme)}
+                clearLabel="Reset to default"
+              />
+            </SearchableSettingTarget>
+
+            <SearchableSettingTarget controlId="default-dialogue-color">
+              <ColorPicker
+                value={defaultDialogueColor}
+                onChange={setDefaultDialogueColor}
+                compact
+                label={localizeUi("settings.colors.defaultDialogue")}
+                helpText={localizeUi("settings.help.defaultDialogueColor")}
+                emptyText={localizeUi("ui.panels.appearancesettings.schemeDefaultValue1", {
+                  value1: getDefaultChatTextColor(theme),
+                })}
+                emptyPreviewValue={getDefaultChatTextColor(theme)}
+                clearLabel="Reset to scheme default"
+              />
+            </SearchableSettingTarget>
+
+            <SearchableSettingTarget controlId="chat-chrome-text-color">
+              <ColorPicker
+                value={chatChromeTextColor}
+                onChange={setChatChromeTextColor}
+                gradient
+                compact
+                label={localizeUi("settings.colors.chatChrome")}
+                helpText={localizeUi("settings.help.chatChromeTextColor")}
+                emptyText={localizeUi("ui.panels.appearancesettings.schemeDefaultValue1", {
+                  value1: getDefaultChatChromeTextColor(theme),
+                })}
+                emptyPreviewValue={getDefaultChatChromeTextColor(theme)}
+                clearLabel="Reset to default"
+              />
+            </SearchableSettingTarget>
+
+            <div id={getSettingsControlAnchorId("text-outline-width")} className="flex scroll-mt-3 flex-col gap-1.5">
+              <span className="text-[0.6875rem] font-medium inline-flex items-center gap-1">
+                {localizeUi("ui.panels.appearancesettings.textOutlineStroke")}
+                <HelpTooltip
+                  text={localizeUi("ui.panels.appearancesettings.addsAnOutlineAroundChatTextForBetterReadability")}
+                />
+              </span>
+              <ColorPicker
+                value={textStrokeColor || "#000000"}
+                onChange={(value) => setTextStrokeColor(value || "#000000")}
+                compact
+                label={localizeUi("settings.colors.textOutline")}
+                helpText={localizeUi("settings.help.textOutlineColor")}
+                clearLabel="Reset to default"
+                clearValue="#000000"
+              />
+              <label className="flex flex-col gap-1">
+                <span className="text-[0.625rem] text-[var(--muted-foreground)]">
+                  {localizeUi("ui.panels.appearancesettings.width")}
+                </span>
+                <div className="flex items-center gap-2">
                   <input
                     type="range"
-                    min={12}
-                    max={72}
-                    step={1}
-                    value={chatFontSize}
-                    onChange={(e) => setChatFontSize(Number(e.target.value))}
-                    className="min-w-0 flex-1 accent-[var(--primary)]"
+                    min={0}
+                    max={5}
+                    step={0.5}
+                    value={textStrokeWidth}
+                    onChange={(e) => setTextStrokeWidth(Number(e.target.value))}
+                    className="flex-1 accent-[var(--primary)]"
                   />
-                  <span className="text-xs tabular-nums text-[var(--muted-foreground)] w-8 text-right">
-                    {chatFontSize}
+                  <span className="w-10 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
+                    {textStrokeWidth}
                     {localizeUi("ui.panels.appearancesettings.px")}
                   </span>
                 </div>
               </label>
-
-              <SearchableSettingTarget controlId="chat-text-color">
-                <ColorPicker
-                  value={chatFontColor}
-                  onChange={setChatFontColor}
-                  gradient
-                  compact
-                  label={localizeUi("settings.colors.chatText")}
-                  helpText={localizeUi("settings.help.chatTextColor")}
-                  emptyText={localizeUi("ui.panels.appearancesettings.schemeDefaultValue1", {
-                    value1: getDefaultChatTextColor(theme),
-                  })}
-                  emptyPreviewValue={getDefaultChatTextColor(theme)}
-                  clearLabel="Reset to default"
-                />
-              </SearchableSettingTarget>
-
-              <SearchableSettingTarget controlId="default-dialogue-color">
-                <ColorPicker
-                  value={defaultDialogueColor}
-                  onChange={setDefaultDialogueColor}
-                  compact
-                  label={localizeUi("settings.colors.defaultDialogue")}
-                  helpText={localizeUi("settings.help.defaultDialogueColor")}
-                  emptyText={localizeUi("ui.panels.appearancesettings.schemeDefaultValue1", {
-                    value1: getDefaultChatTextColor(theme),
-                  })}
-                  emptyPreviewValue={getDefaultChatTextColor(theme)}
-                  clearLabel="Reset to scheme default"
-                />
-              </SearchableSettingTarget>
-
-              <SearchableSettingTarget controlId="chat-chrome-text-color">
-                <ColorPicker
-                  value={chatChromeTextColor}
-                  onChange={setChatChromeTextColor}
-                  gradient
-                  compact
-                  label={localizeUi("settings.colors.chatChrome")}
-                  helpText={localizeUi("settings.help.chatChromeTextColor")}
-                  emptyText={localizeUi("ui.panels.appearancesettings.schemeDefaultValue1", {
-                    value1: getDefaultChatChromeTextColor(theme),
-                  })}
-                  emptyPreviewValue={getDefaultChatChromeTextColor(theme)}
-                  clearLabel="Reset to default"
-                />
-              </SearchableSettingTarget>
-
-              <div id={getSettingsControlAnchorId("text-outline-width")} className="flex scroll-mt-3 flex-col gap-1.5">
-                <span className="text-[0.6875rem] font-medium inline-flex items-center gap-1">
-                  {localizeUi("ui.panels.appearancesettings.textOutlineStroke")}
-                  <HelpTooltip
-                    text={localizeUi("ui.panels.appearancesettings.addsAnOutlineAroundChatTextForBetterReadability")}
-                  />
-                </span>
-                <ColorPicker
-                  value={textStrokeColor || "#000000"}
-                  onChange={(value) => setTextStrokeColor(value || "#000000")}
-                  compact
-                  label={localizeUi("settings.colors.textOutline")}
-                  helpText={localizeUi("settings.help.textOutlineColor")}
-                  clearLabel="Reset to default"
-                  clearValue="#000000"
-                />
-                <label className="flex flex-col gap-1">
-                  <span className="text-[0.625rem] text-[var(--muted-foreground)]">
-                    {localizeUi("ui.panels.appearancesettings.width")}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="range"
-                      min={0}
-                      max={5}
-                      step={0.5}
-                      value={textStrokeWidth}
-                      onChange={(e) => setTextStrokeWidth(Number(e.target.value))}
-                      className="flex-1 accent-[var(--primary)]"
-                    />
-                    <span className="w-10 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
-                      {textStrokeWidth}
-                      {localizeUi("ui.panels.appearancesettings.px")}
-                    </span>
-                  </div>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTextStrokeWidth(0.5);
-                    setTextStrokeColor("#000000");
-                  }}
-                  className={cn(SETTINGS_BUTTON_CLASS, "self-start")}
-                >
-                  {localizeUi("ui.panels.appearancesettings.resetToDefault")}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setTextStrokeWidth(0.5);
+                  setTextStrokeColor("#000000");
+                }}
+                className={cn(SETTINGS_BUTTON_CLASS, "self-start")}
+              >
+                {localizeUi("ui.panels.appearancesettings.resetToDefault")}
+              </button>
             </div>
-          </SettingsSection>
+          </div>
+        </SettingsSection>
 
-          <SettingsSection
-            title={localizeUi("settings.sections.atmosphere.title")}
-            description={localizeUi("settings.sections.atmosphere.description")}
-            icon={<CloudRain size="0.875rem" />}
-            {...getSettingsSectionAnchorProps("motion-backgrounds")}
-          >
+        <SettingsSection
+          title={localizeUi("settings.sections.atmosphere.title")}
+          description={localizeUi("settings.sections.atmosphere.description")}
+          icon={<CloudRain size="0.875rem" />}
+          {...getSettingsSectionAnchorProps("motion-backgrounds")}
+        >
+          <div className="flex flex-col gap-2">
             <div className="flex flex-col gap-2">
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center gap-1.5">
-                  <CloudRain size="0.75rem" className="text-[var(--muted-foreground)]" />
-                  <span className="text-xs font-medium">{localizeUi("ui.panels.appearancesettings.effects")}</span>
+              <div className="flex items-center gap-1.5">
+                <CloudRain size="0.75rem" className="text-[var(--muted-foreground)]" />
+                <span className="text-xs font-medium">{localizeUi("ui.panels.appearancesettings.effects")}</span>
+                <HelpTooltip
+                  text={localizeUi(
+                    "ui.panels.appearancesettings.visualEffectsThatEnhanceTheRoleplayAtmosphereWeatherParticles",
+                  )}
+                />
+              </div>
+              <ToggleSetting
+                anchorId={getSettingsControlAnchorId("weather-effects")}
+                label={localizeUi("settings.controls.weatherEffects.label")}
+                checked={weatherEffects}
+                onChange={setWeatherEffects}
+              />
+              <p className="text-[0.625rem] text-[var(--muted-foreground)] pl-6">
+                {localizeUi("ui.panels.appearancesettings.showsAnimatedWeatherParticlesBasedOnInStoryWeather")}{" "}
+                <span className="font-medium">{localizeUi("ui.panels.appearancesettings.worldState")}</span>{" "}
+                {localizeUi("ui.panels.appearancesettings.agentToBeEnabledSoWeatherDataIsExtracted")}
+              </p>
+            </div>
+          </div>
+        </SettingsSection>
+
+        <SettingsSection
+          title={localizeUi("settings.controls.backgroundGeneration.label")}
+          description={localizeUi("settings.sections.backgrounds.componentDescription")}
+          icon={<Image size="0.875rem" />}
+          {...getSettingsSectionAnchorProps("chat-backgrounds")}
+        >
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-medium inline-flex items-center gap-1">
+                {localizeUi("ui.panels.appearancesettings.chatBackground")}{" "}
+                <HelpTooltip
+                  text={localizeUi("ui.panels.appearancesettings.importOneOrMoreCustomImagesOrChooseFrom")}
+                />
+              </span>
+              <label className="flex flex-col gap-1 rounded-lg bg-[var(--secondary)]/45 p-3 ring-1 ring-[var(--border)]/70">
+                <span className="inline-flex items-center gap-1 text-[0.6875rem] font-medium">
+                  {localizeUi("ui.panels.appearancesettings.backgroundBlur")}
                   <HelpTooltip
                     text={localizeUi(
-                      "ui.panels.appearancesettings.visualEffectsThatEnhanceTheRoleplayAtmosphereWeatherParticles",
+                      "ui.panels.appearancesettings.softensSelectedRoleplayAndGameModeBackgroundImagesBehind",
                     )}
                   />
-                </div>
-                <ToggleSetting
-                  anchorId={getSettingsControlAnchorId("weather-effects")}
-                  label={localizeUi("settings.controls.weatherEffects.label")}
-                  checked={weatherEffects}
-                  onChange={setWeatherEffects}
-                />
-                <p className="text-[0.625rem] text-[var(--muted-foreground)] pl-6">
-                  {localizeUi("ui.panels.appearancesettings.showsAnimatedWeatherParticlesBasedOnInStoryWeather")}{" "}
-                  <span className="font-medium">{localizeUi("ui.panels.appearancesettings.worldState")}</span>{" "}
-                  {localizeUi("ui.panels.appearancesettings.agentToBeEnabledSoWeatherDataIsExtracted")}
-                </p>
-              </div>
-            </div>
-          </SettingsSection>
-
-          <SettingsSection
-            title={localizeUi("settings.controls.backgroundGeneration.label")}
-            description={localizeUi("settings.sections.backgrounds.componentDescription")}
-            icon={<Image size="0.875rem" />}
-            {...getSettingsSectionAnchorProps("chat-backgrounds")}
-          >
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-col gap-2">
-                <span className="text-xs font-medium inline-flex items-center gap-1">
-                  {localizeUi("ui.panels.appearancesettings.chatBackground")}{" "}
-                  <HelpTooltip
-                    text={localizeUi("ui.panels.appearancesettings.importOneOrMoreCustomImagesOrChooseFrom")}
-                  />
-                </span>
-                <label className="flex flex-col gap-1 rounded-lg bg-[var(--secondary)]/45 p-3 ring-1 ring-[var(--border)]/70">
-                  <span className="inline-flex items-center gap-1 text-[0.6875rem] font-medium">
-                    {localizeUi("ui.panels.appearancesettings.backgroundBlur")}
-                    <HelpTooltip
-                      text={localizeUi(
-                        "ui.panels.appearancesettings.softensSelectedRoleplayAndGameModeBackgroundImagesBehind",
-                      )}
-                    />
-                  </span>
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="range"
-                      min={0}
-                      max={24}
-                      step={1}
-                      value={chatBackgroundBlur}
-                      onChange={(e) => setChatBackgroundBlur(Number(e.target.value))}
-                      className="min-w-0 flex-1 accent-[var(--primary)]"
-                    />
-                    <span className="w-12 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
-                      {chatBackgroundBlur === 0
-                        ? localizeUi("ui.panels.appearancesettings.off")
-                        : localizeUi("ui.panels.appearancesettings.value1Px", { value1: chatBackgroundBlur })}
-                    </span>
-                  </div>
-                </label>
-                <label className="flex flex-col gap-1 rounded-lg bg-[var(--secondary)]/45 p-3 ring-1 ring-[var(--border)]/70">
-                  <span className="inline-flex items-center gap-1 text-[0.6875rem] font-medium">
-                    {localizeUi("settings.controls.conversationBackgroundImageOpacity.label")}
-                    <HelpTooltip text={localizeUi("settings.controls.conversationBackgroundImageOpacity.help")} />
-                  </span>
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="range"
-                      aria-label={localizeUi("settings.controls.conversationBackgroundImageOpacity.label")}
-                      min={0}
-                      max={100}
-                      step={5}
-                      value={conversationBackgroundImageOpacity}
-                      onChange={(event) => setConversationBackgroundImageOpacity(Number(event.target.value))}
-                      className="min-w-0 flex-1 accent-[var(--primary)]"
-                    />
-                    <span className="w-12 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
-                      {conversationBackgroundImageOpacity}%
-                    </span>
-                  </div>
-                </label>
-                <label className="flex items-center gap-2">
-                  <span className="inline-flex shrink-0 items-center gap-1 text-[0.6875rem] font-medium">
-                    {localizeUi("ui.panels.appearancesettings.chatListBackgrounds")}
-                    <HelpTooltip
-                      text={localizeUi("ui.panels.appearancesettings.showsEachChatsOwnBackgroundAsAMutedBanner")}
-                    />
-                  </span>
-                  <select
-                    id={getSettingsControlAnchorId("chat-list-backgrounds")}
-                    value={chatListBackgrounds}
-                    onChange={(e) => setChatListBackgrounds(e.target.value as ChatListBackgroundMode)}
-                    className="h-7 min-w-0 flex-1 scroll-mt-3 rounded-md border border-[var(--border)] bg-[var(--secondary)] px-2 text-xs"
-                  >
-                    {CHAT_LIST_BACKGROUND_OPTIONS.map((opt) => (
-                      <option key={opt.id} value={opt.id}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <BackgroundPicker
-                  selected={chatBackground}
-                  onSelect={setChatBackground}
-                  defaultRoleplayBackground={defaultRoleplayBackground}
-                  onDefaultChange={setDefaultRoleplayBackground}
-                />
-              </div>
-            </div>
-          </SettingsSection>
-        </>
-      )}
-
-      {group === "conversation" && (
-        <>
-          <h2 className="text-sm font-semibold" data-appearance-group="conversation">
-            {localizeUi("settings.appearance.groups.conversation")}
-          </h2>
-          <SettingsSection
-            title={localizeUi("settings.sections.conversationDisplay.title")}
-            description={localizeUi("settings.sections.conversationDisplay.componentDescription")}
-            icon={<MessageCircle size="0.875rem" />}
-            {...getSettingsSectionAnchorProps("chat-display")}
-          >
-            <div className="flex flex-col gap-3">
-              <ToggleSetting
-                anchorId={getSettingsControlAnchorId("conversation-always-display-swipe-menu")}
-                label={localizeUi("settings.controls.alwaysDisplaySwipeMenu.label")}
-                checked={alwaysDisplayConversationSwipeMenu}
-                onChange={setAlwaysDisplayConversationSwipeMenu}
-                help={localizeUi("settings.controls.alwaysDisplaySwipeMenu.help")}
-              />
-              <div
-                id={getSettingsControlAnchorId("conversation-layout")}
-                className="flex scroll-mt-3 flex-col gap-2 rounded-lg border border-[var(--border)]/70 bg-[var(--secondary)]/25 p-3"
-              >
-                <div className="flex items-center gap-1.5">
-                  <MessageCircle size="0.75rem" className="text-[var(--muted-foreground)]" />
-                  <span className="text-xs font-medium">{localizeUi("ui.panels.appearancesettings.chatLayout")}</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      { id: "classic" as ConversationMessageStyle, label: "Linear", desc: "Chat-style rows" },
-                      { id: "bubble" as ConversationMessageStyle, label: "Bubbles", desc: "Messenger-style bubbles" },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setConversationMessageStyle(opt.id)}
-                      className={SETTINGS_CHOICE_CARD_CLASS}
-                      aria-pressed={conversationMessageStyle === opt.id}
-                    >
-                      <span className="font-semibold">{opt.label}</span>
-                      <span className="text-[0.625rem] leading-tight text-[var(--muted-foreground)]">{opt.desc}</span>
-                    </button>
-                  ))}
-                </div>
-                <div className="rounded-lg border border-[var(--border)]/60 bg-[var(--background)]/35 p-2.5 text-[0.6875rem]">
-                  {conversationMessageStyle === "bubble" ? (
-                    <div className="space-y-1.5">
-                      <div className="flex justify-end">
-                        <div className="mari-message-bubble texting-bubble texting-bubble-user max-w-[78%] rounded-2xl px-3 py-1.5 text-xs shadow-sm">
-                          {localizeUi("ui.panels.appearancesettings.heyHowSItGoing")}
-                        </div>
-                      </div>
-                      <div className="flex items-end gap-1.5 justify-start">
-                        <div
-                          className={cn(
-                            "h-5 w-5 shrink-0 bg-[var(--accent)]",
-                            conversationAvatarShape === "square" ? "rounded-[0.2rem]" : "rounded-full",
-                          )}
-                        />
-                        <div className="mari-message-bubble texting-bubble texting-bubble-other max-w-[78%] rounded-2xl px-3 py-1.5 text-xs shadow-sm">
-                          {localizeUi("ui.panels.appearancesettings.prettyGoodThanks")}
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex gap-2 text-xs">
-                      <div
-                        className={cn(
-                          "h-6 w-6 shrink-0 bg-[var(--accent)]",
-                          conversationAvatarShape === "square" ? "rounded-[0.2rem]" : "rounded-full",
-                        )}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="mb-0.5 flex items-baseline gap-2">
-                          <span className="font-semibold">{localizeUi("ui.panels.appearancesettings.character")}</span>
-                          <span className="text-[0.625rem] text-[var(--muted-foreground)]">12:45</span>
-                        </div>
-                        <div className="space-y-0.5 text-[var(--foreground)]/90">
-                          <div>{localizeUi("ui.panels.appearancesettings.messagesAppearAsRows")}</div>
-                          <div>{localizeUi("ui.panels.appearancesettings.groupedBySender")}</div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-              <div
-                id={getSettingsControlAnchorId("conversation-avatar-shape")}
-                className="flex scroll-mt-3 flex-col gap-2 rounded-lg border border-[var(--border)]/70 bg-[var(--secondary)]/25 p-3"
-              >
-                <div>
-                  <div className="text-xs font-medium">
-                    {localizeUi("ui.panels.appearancesettings.conversationAvatarShape")}
-                  </div>
-                  <p className="mt-0.5 text-[0.625rem] text-[var(--muted-foreground)]">
-                    {localizeUi("ui.panels.appearancesettings.conversationAvatarShapeDescription")}
-                  </p>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      {
-                        id: "circle" as ConversationAvatarShape,
-                        label: localizeUi("ui.panels.appearancesettings.circularAvatars"),
-                        cornerClass: "rounded-full",
-                      },
-                      {
-                        id: "square" as ConversationAvatarShape,
-                        label: localizeUi("ui.panels.appearancesettings.squareAvatars"),
-                        cornerClass: "rounded-[0.2rem]",
-                      },
-                    ] as const
-                  ).map((option) => (
-                    <button
-                      key={option.id}
-                      type="button"
-                      onClick={() => setConversationAvatarShape(option.id)}
-                      className={SETTINGS_BUTTON_CLASS}
-                      aria-pressed={conversationAvatarShape === option.id}
-                    >
-                      <span
-                        className={cn("h-5 w-5 shrink-0 border border-current bg-[var(--accent)]", option.cornerClass)}
-                        data-avatar-shape-preview={option.id}
-                      />
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </SettingsSection>
-
-          <SettingsSection
-            title={localizeUi("settings.sections.conversationTheme.title")}
-            description={localizeUi("settings.sections.conversationTheme.description")}
-            icon={<Palette size="0.875rem" />}
-            {...getSettingsSectionAnchorProps("conversation-theme")}
-          >
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <Palette size="0.75rem" className="text-[var(--muted-foreground)]" />
-                    <span className="text-xs font-medium">
-                      {localizeUi("settings.sections.conversationTheme.title")}
-                    </span>
-                    <HelpTooltip
-                      text={localizeUi(
-                        "ui.panels.appearancesettings.setABackgroundGradientForAllConversationModeChats",
-                      )}
-                    />
-                  </div>
-                  {/* Scheme tabs */}
-                  <div className="flex gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setActiveGradientScheme("dark")}
-                      aria-pressed={activeGradientScheme === "dark"}
-                      className={SETTINGS_BUTTON_CLASS}
-                    >
-                      {localizeUi("ui.panels.appearancesettings.dark")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveGradientScheme("light")}
-                      aria-pressed={activeGradientScheme === "light"}
-                      className={SETTINGS_BUTTON_CLASS}
-                    >
-                      {localizeUi("ui.panels.appearancesettings.light")}
-                    </button>
-                  </div>
-                </div>
-                {/* Preview */}
-                <div
-                  className="h-16 rounded-lg ring-1 ring-[var(--border)]"
-                  style={{ background: `linear-gradient(135deg, ${currentGradient.from}, ${currentGradient.to})` }}
-                />
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={currentGradient.from}
-                        onInput={(e) => handleGradientColorInput("from", e.currentTarget.value)}
-                        onChange={(e) => handleGradientColorInput("from", e.currentTarget.value)}
-                        onBlur={flushPendingGradientChange}
-                        onPointerUp={flushPendingGradientChange}
-                        onKeyUp={flushPendingGradientChange}
-                        className="h-8 w-8 flex-shrink-0 cursor-pointer rounded-md border border-[var(--border)] bg-transparent p-0.5"
-                      />
-                      <input
-                        type="text"
-                        value={draftFrom}
-                        onChange={(e) => {
-                          setDraftFrom(e.target.value);
-                          if (/^#[0-9a-fA-F]{6}$/.test(e.target.value))
-                            commitConvoGradientField(activeGradientScheme, "from", e.target.value);
-                        }}
-                        onBlur={() => setDraftFrom(currentGradient.from)}
-                        className="w-full rounded-md bg-[var(--secondary)] px-2 py-1.5 text-xs outline-none ring-1 ring-transparent transition-shadow focus:ring-[var(--primary)]/40"
-                      />
-                    </div>
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={currentGradient.to}
-                        onInput={(e) => handleGradientColorInput("to", e.currentTarget.value)}
-                        onChange={(e) => handleGradientColorInput("to", e.currentTarget.value)}
-                        onBlur={flushPendingGradientChange}
-                        onPointerUp={flushPendingGradientChange}
-                        onKeyUp={flushPendingGradientChange}
-                        className="h-8 w-8 flex-shrink-0 cursor-pointer rounded-md border border-[var(--border)] bg-transparent p-0.5"
-                      />
-                      <input
-                        type="text"
-                        value={draftTo}
-                        onChange={(e) => {
-                          setDraftTo(e.target.value);
-                          if (/^#[0-9a-fA-F]{6}$/.test(e.target.value))
-                            commitConvoGradientField(activeGradientScheme, "to", e.target.value);
-                        }}
-                        onBlur={() => setDraftTo(currentGradient.to)}
-                        className="w-full rounded-md bg-[var(--secondary)] px-2 py-1.5 text-xs outline-none ring-1 ring-transparent transition-shadow focus:ring-[var(--primary)]/40"
-                      />
-                    </div>
-                  </label>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const defaults =
-                      activeGradientScheme === "dark"
-                        ? { from: "#0a0a0e", to: "#1c2133" }
-                        : { from: "#f2eff7", to: "#eae6f0" };
-                    commitConvoGradientField(activeGradientScheme, "from", defaults.from);
-                    commitConvoGradientField(activeGradientScheme, "to", defaults.to);
-                    setDraftFrom(defaults.from);
-                    setDraftTo(defaults.to);
-                  }}
-                  className={cn(SETTINGS_BUTTON_CLASS, "self-start")}
-                >
-                  {localizeUi("ui.panels.imagestyleprofileseditor.reset")}{" "}
-                  {activeGradientScheme === "dark"
-                    ? localizeUi("ui.panels.appearancesettings.dark")
-                    : localizeUi("ui.panels.appearancesettings.light")}{" "}
-                  {localizeUi("ui.panels.appearancesettings.toDefault")}
-                </button>
-              </div>
-            </div>
-          </SettingsSection>
-        </>
-      )}
-
-      {group === "roleplay" && (
-        <>
-          <h2 className="text-sm font-semibold" data-appearance-group="roleplay">
-            {localizeUi("settings.appearance.groups.roleplay")}
-          </h2>
-          <SettingsTopic sectionId="roleplay-tracker" className="flex scroll-mt-3 flex-col gap-3">
-            <TrackerPanelAppearanceDrawer />
-          </SettingsTopic>
-
-          <SettingsSection
-            title={localizeUi("settings.sections.roleplayMessages.title")}
-            description={localizeUi("settings.sections.roleplayMessages.description")}
-            icon={<Image size="0.875rem" />}
-            {...getSettingsSectionAnchorProps("roleplay-messages")}
-          >
-            <div className="flex flex-col gap-3">
-              <div id={getSettingsControlAnchorId("roleplay-chat-position")} className="grid scroll-mt-3 gap-1.5">
-                <span className="inline-flex items-center gap-1 text-xs font-medium">
-                  {localizeUi("settings.controls.roleplayChatPosition.label")}
-                  <HelpTooltip text={localizeUi("settings.controls.roleplayChatPosition.help")} />
-                </span>
-                <div
-                  role="group"
-                  aria-label={localizeUi("settings.controls.roleplayChatPosition.label")}
-                  className="grid grid-cols-3 gap-1"
-                >
-                  {ROLEPLAY_CHAT_POSITIONS.map((position) => {
-                    // An unknown synced value shows as Center, which is how the chat treats it.
-                    const selected =
-                      position ===
-                      (ROLEPLAY_CHAT_POSITIONS.includes(roleplayChatPosition) ? roleplayChatPosition : "center");
-                    return (
-                      <button
-                        key={position}
-                        type="button"
-                        onClick={() => setRoleplayChatPosition(position)}
-                        aria-pressed={selected}
-                        className={SETTINGS_BUTTON_CLASS}
-                      >
-                        {localizeUi(`settings.controls.roleplayChatPosition.${position}`)}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <ToggleSetting
-                anchorId={getSettingsControlAnchorId("roleplay-vn-display")}
-                label={localizeUi("settings.roleplayVn.enabled")}
-                help={localizeUi("settings.roleplayVn.help")}
-                checked={activeRoleplayStyle === "visual-novel"}
-                onChange={(enabled) => {
-                  const style = enabled ? "visual-novel" : "classic";
-                  setRoleplayDisplayStyle(style);
-                  if (appearanceChat?.mode === "roleplay")
-                    updateMeta.mutate({ id: appearanceChat.id, roleplayDisplayStyle: style });
-                }}
-              />
-              <p className="text-xs text-[var(--muted-foreground)]">{localizeUi("settings.roleplayVn.scope")}</p>
-              <ToggleSetting
-                anchorId={getSettingsControlAnchorId("roleplay-vn-autoplay")}
-                label={localizeUi("settings.roleplayVn.autoPlay")}
-                help={localizeUi("settings.roleplayVn.autoPlayHelp")}
-                checked={roleplayVnAutoPlay}
-                onChange={setRoleplayVnAutoPlay}
-              />
-              <label
-                id={getSettingsControlAnchorId("roleplay-vn-autoplay-delay")}
-                className="flex scroll-mt-3 flex-col gap-2 text-xs"
-              >
-                <span>
-                  {localizeUi("settings.roleplayVn.autoPlayDelay")}{" "}
-                  {localizeUi("settings.units.secondsShort", { value: roleplayVnAutoPlayDelay / 1000 })}
-                </span>
-                <input
-                  type="range"
-                  min={200}
-                  max={10000}
-                  step={100}
-                  value={roleplayVnAutoPlayDelay}
-                  disabled={!roleplayVnAutoPlay}
-                  onChange={(event) => setRoleplayVnAutoPlayDelay(Number(event.target.value))}
-                  className="w-full accent-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-50"
-                />
-              </label>
-              <div className="grid gap-3 rounded-lg border border-[var(--border)] p-3 sm:grid-cols-2">
-                <label
-                  id={getSettingsControlAnchorId("roleplay-vn-portrait-scale")}
-                  className="flex scroll-mt-3 min-w-0 flex-col gap-2 text-xs"
-                >
-                  <span>{localizeUi("ui.panels.appearancesettings.dialoguePortraitScale")}</span>
-                  <div className="flex min-h-11 items-center gap-2">
-                    <input
-                      type="range"
-                      min={0.75}
-                      max={1.75}
-                      step={0.05}
-                      value={roleplayVnPortraitScale}
-                      onChange={(event) => setRoleplayVnPortraitScale(Number(event.target.value))}
-                      className="min-w-0 flex-1 accent-[var(--primary)]"
-                    />
-                    <span className="w-10 text-right tabular-nums">{Math.round(roleplayVnPortraitScale * 100)}%</span>
-                  </div>
-                </label>
-                <label
-                  id={getSettingsControlAnchorId("roleplay-vn-sprite-scale")}
-                  className="flex scroll-mt-3 min-w-0 flex-col gap-2 text-xs"
-                >
-                  <span>{localizeUi("ui.panels.appearancesettings.fullBodySpriteScale")}</span>
-                  <div className="flex min-h-11 items-center gap-2">
-                    <input
-                      type="range"
-                      min={0.75}
-                      max={2.75}
-                      step={0.05}
-                      value={roleplayVnSpriteScale}
-                      onChange={(event) => setRoleplayVnSpriteScale(Number(event.target.value))}
-                      className="min-w-0 flex-1 accent-[var(--primary)]"
-                    />
-                    <span className="w-10 text-right tabular-nums">{Math.round(roleplayVnSpriteScale * 100)}%</span>
-                  </div>
-                </label>
-              </div>
-              <label
-                id={getSettingsControlAnchorId("roleplay-message-opacity")}
-                className="flex scroll-mt-3 flex-col gap-1"
-              >
-                <span className="text-[0.6875rem] font-medium">
-                  {localizeUi("ui.panels.appearancesettings.roleplayMessagesBackgroundOpacity")}
                 </span>
                 <div className="flex items-center gap-3">
                   <input
                     type="range"
                     min={0}
+                    max={24}
+                    step={1}
+                    value={chatBackgroundBlur}
+                    onChange={(e) => setChatBackgroundBlur(Number(e.target.value))}
+                    className="min-w-0 flex-1 accent-[var(--primary)]"
+                  />
+                  <span className="w-12 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
+                    {chatBackgroundBlur === 0
+                      ? localizeUi("ui.panels.appearancesettings.off")
+                      : localizeUi("ui.panels.appearancesettings.value1Px", { value1: chatBackgroundBlur })}
+                  </span>
+                </div>
+              </label>
+              <label className="flex flex-col gap-1 rounded-lg bg-[var(--secondary)]/45 p-3 ring-1 ring-[var(--border)]/70">
+                <span className="inline-flex items-center gap-1 text-[0.6875rem] font-medium">
+                  {localizeUi("settings.controls.conversationBackgroundImageOpacity.label")}
+                  <HelpTooltip text={localizeUi("settings.controls.conversationBackgroundImageOpacity.help")} />
+                </span>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="range"
+                    aria-label={localizeUi("settings.controls.conversationBackgroundImageOpacity.label")}
+                    min={0}
                     max={100}
                     step={5}
-                    value={chatFontOpacity}
-                    onChange={(e) => setChatFontOpacity(Number(e.target.value))}
-                    className="flex-1 accent-[var(--primary)]"
+                    value={conversationBackgroundImageOpacity}
+                    onChange={(event) => setConversationBackgroundImageOpacity(Number(event.target.value))}
+                    className="min-w-0 flex-1 accent-[var(--primary)]"
                   />
-                  <span className="text-xs tabular-nums text-[var(--muted-foreground)] w-8 text-right">
-                    {chatFontOpacity}%
+                  <span className="w-12 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
+                    {conversationBackgroundImageOpacity}%
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setChatFontOpacity(90)}
-                  disabled={chatFontOpacity === 90}
-                  className={cn(SETTINGS_BUTTON_CLASS, "self-start")}
-                >
-                  {localizeUi("ui.panels.appearancesettings.resetOpacityToDefault")}
-                </button>
               </label>
-
-              <ToggleSetting
-                anchorId={getSettingsControlAnchorId("roleplay-always-display-swipe-menu")}
-                label={localizeUi("settings.controls.alwaysDisplaySwipeMenu.label")}
-                checked={alwaysDisplayRoleplaySwipeMenu}
-                onChange={setAlwaysDisplayRoleplaySwipeMenu}
-                help={localizeUi("settings.controls.alwaysDisplaySwipeMenu.help")}
-              />
-              <ToggleSetting
-                anchorId={getSettingsControlAnchorId("roleplay-reduced-paint-effects")}
-                label={localizeUi("settings.controls.reducedPaintEffects.label")}
-                checked={roleplayReducedPaintEffects}
-                onChange={setRoleplayReducedPaintEffects}
-                help={localizeUi("settings.controls.reducedPaintEffects.help")}
-              />
-
-              <ToggleSetting
-                anchorId={getSettingsControlAnchorId("show-roleplay-thinking-in-messages")}
-                label={localizeUi("settings.controls.showRoleplayThinkingInMessages.label")}
-                checked={showRoleplayThinkingInMessages}
-                onChange={setShowRoleplayThinkingInMessages}
-                help={localizeUi("settings.controls.showRoleplayThinkingInMessages.help")}
-              />
-              <ToggleSetting
-                anchorId={getSettingsControlAnchorId("keep-roleplay-thinking-expanded")}
-                label={localizeUi("settings.controls.keepRoleplayThinkingExpanded.label")}
-                checked={keepRoleplayThinkingExpanded}
-                onChange={setKeepRoleplayThinkingExpanded}
-                disabled={!showRoleplayThinkingInMessages}
-                help={localizeUi("settings.controls.keepRoleplayThinkingExpanded.help")}
-              />
-
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center gap-1.5">
-                  <Image size="0.75rem" className="text-[var(--muted-foreground)]" />
-                  <span className="text-xs font-medium">
-                    {localizeUi("ui.panels.appearancesettings.roleplayAvatars")}
-                  </span>
+              <label className="flex items-center gap-2">
+                <span className="inline-flex shrink-0 items-center gap-1 text-[0.6875rem] font-medium">
+                  {localizeUi("ui.panels.appearancesettings.chatListBackgrounds")}
                   <HelpTooltip
-                    text={localizeUi("ui.panels.appearancesettings.chooseHowAvatarsSitNextToRoleplayMessagesNone")}
+                    text={localizeUi("ui.panels.appearancesettings.showsEachChatsOwnBackgroundAsAMutedBanner")}
                   />
-                </div>
-                <ToggleSetting
-                  anchorId={getSettingsControlAnchorId("scrollable-avatars")}
-                  label={localizeUi("settings.controls.scrollableAvatars.label")}
-                  checked={roleplayAvatarsScrollable}
-                  onChange={setRoleplayAvatarsScrollable}
-                  help={localizeUi("settings.controls.scrollableAvatars.help")}
-                />
-                <ToggleSetting
-                  anchorId={getSettingsControlAnchorId("narrator-cycling-avatars")}
-                  label={localizeUi("settings.controls.narratorCyclingAvatars.label")}
-                  checked={roleplayNarratorAvatarCycling}
-                  onChange={setRoleplayNarratorAvatarCycling}
-                  help={localizeUi("settings.controls.narratorCyclingAvatars.help")}
-                />
-                <div
-                  id={getSettingsControlAnchorId("roleplay-avatar-style")}
-                  className="grid scroll-mt-3 grid-cols-1 gap-2 sm:grid-cols-2"
+                </span>
+                <select
+                  id={getSettingsControlAnchorId("chat-list-backgrounds")}
+                  value={chatListBackgrounds}
+                  onChange={(e) => setChatListBackgrounds(e.target.value as ChatListBackgroundMode)}
+                  className="h-7 min-w-0 flex-1 scroll-mt-3 rounded-md border border-[var(--border)] bg-[var(--secondary)] px-2 text-xs"
                 >
-                  {ROLEPLAY_AVATAR_STYLE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-pressed={roleplayAvatarStyle === opt.id}
-                      onClick={() => setRoleplayAvatarStyle(opt.id)}
-                      className={SETTINGS_CHOICE_CARD_CLASS}
-                    >
-                      <div className="w-full overflow-hidden rounded-md bg-[var(--secondary)]/80 ring-1 ring-[var(--border)]/70">
-                        {opt.id === "none" ? (
-                          <div className="flex h-14 items-center px-3">
-                            <div className="flex-1 rounded-2xl bg-black/25 px-3 py-2">
-                              <div className="h-1.5 w-16 rounded-full bg-white/20" />
-                              <div className="mt-1.5 h-1.5 w-24 rounded-full bg-white/12" />
-                            </div>
-                          </div>
-                        ) : opt.id === "circles" ? (
-                          <div className="flex h-14 items-center px-3">
-                            <div className="relative flex-1 rounded-2xl rounded-tl-sm bg-black/25 px-3 py-2">
-                              <div className="mari-settings-accent-dot absolute left-2 top-2 h-2.5 w-2.5 rounded-full shadow-[0_0_0_2px_rgba(255,255,255,0.16)]" />
-                              <div className="ml-4 h-1.5 w-14 rounded-full bg-white/20" />
-                              <div className="mt-1.5 ml-4 h-1.5 w-20 rounded-full bg-white/12" />
-                            </div>
-                          </div>
-                        ) : opt.id === "rectangles" ? (
-                          <div className="flex h-14 items-center px-3">
-                            <div className="relative flex-1 rounded-2xl rounded-tl-sm bg-black/25 py-2 pl-8 pr-3">
-                              <div className="mari-settings-portrait-preview absolute left-2 top-2 h-4 w-4 overflow-hidden rounded ring-1 ring-white/20">
-                                <div className="h-full w-full bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.24),transparent_58%)]" />
-                              </div>
-                              <div className="h-1.5 w-14 rounded-full bg-white/20" />
-                              <div className="mt-1.5 h-1.5 w-20 rounded-full bg-white/12" />
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="flex h-14 items-stretch overflow-hidden bg-black/25">
-                            <div className="mari-settings-scene-preview relative flex w-[42%] shrink-0 items-end justify-center overflow-hidden">
-                              <div className="absolute left-1/2 top-2 h-4 w-4 -translate-x-1/2 rounded-full bg-orange-50/45 shadow-[0_0_12px_rgba(255,237,213,0.35)]" />
-                              <div className="h-8 w-8 rounded-t-full bg-zinc-950/35" />
-                              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[32%] backdrop-blur-[4px] [mask-image:linear-gradient(to_bottom,transparent_0%,rgba(0,0,0,0.25)_28%,rgba(0,0,0,0.8)_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,rgba(0,0,0,0.25)_28%,rgba(0,0,0,0.8)_100%)]" />
-                              <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgba(255,255,255,0)_0%,rgba(255,255,255,0)_72%,rgba(113,113,122,0.84)_92%,rgba(113,113,122,1)_100%)]" />
-                            </div>
-                            <div className="flex-1 px-3 py-2">
-                              <div className="h-1.5 w-14 rounded-full bg-white/20" />
-                              <div className="mt-1.5 h-1.5 w-20 rounded-full bg-white/12" />
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                      <span className="font-semibold">{opt.label}</span>
-                      <span className="text-[0.625rem] leading-tight text-[var(--muted-foreground)]">{opt.desc}</span>
-                    </button>
+                  {CHAT_LIST_BACKGROUND_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
                   ))}
-                </div>
-                <div className="rounded-lg border border-[var(--border)] bg-[var(--secondary)]/45 p-3">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                    <div className="flex h-20 w-full shrink-0 items-end justify-center gap-3 overflow-hidden rounded-md bg-black/30 p-2 ring-1 ring-[var(--border)]/70 sm:w-28">
-                      {roleplayAvatarStyle === "none" ? (
-                        <div
-                          className="flex shrink-0 items-center justify-center rounded-md border border-dashed border-white/20 px-2 text-[0.625rem] font-medium text-white/35"
-                          style={{
-                            width: toPreviewRem(roleplayAvatarPreview.width),
-                            height: toPreviewRem(roleplayAvatarPreview.height),
-                          }}
-                        >
-                          {localizeUi("ui.panels.appearancesettings.noAvatars")}
-                        </div>
-                      ) : (
-                        <div
-                          className={cn(
-                            "mari-settings-portrait-preview shrink-0 border border-white/20 shadow-lg transition-all",
-                            roleplayAvatarStyle === "circles"
-                              ? "rounded-full"
-                              : roleplayAvatarStyle === "rectangles"
-                                ? "rounded-xl"
-                                : "rounded-md",
-                          )}
-                          style={{
-                            width: toPreviewRem(roleplayAvatarPreview.width),
-                            height: toPreviewRem(roleplayAvatarPreview.height),
-                          }}
-                        />
-                      )}
-                      <div
-                        className="mari-settings-scene-preview shrink-0 rounded-full border border-white/20 shadow-lg transition-all"
-                        style={{
-                          width: toPreviewRem(roleplaySpritePreview.width),
-                          height: toPreviewRem(roleplaySpritePreview.height),
-                        }}
-                      />
+                </select>
+              </label>
+              <BackgroundPicker
+                selected={chatBackground}
+                onSelect={setChatBackground}
+                defaultRoleplayBackground={defaultRoleplayBackground}
+                onDefaultChange={setDefaultRoleplayBackground}
+              />
+            </div>
+          </div>
+        </SettingsSection>
+      </>
+
+      <>
+        <h2 hidden={!!focused} className="text-sm font-semibold" data-appearance-group="conversation">
+          {localizeUi("settings.appearance.groups.conversation")}
+        </h2>
+        <SettingsSection
+          title={localizeUi("settings.sections.conversationDisplay.title")}
+          description={localizeUi("settings.sections.conversationDisplay.componentDescription")}
+          icon={<MessageCircle size="0.875rem" />}
+          {...getSettingsSectionAnchorProps("chat-display")}
+        >
+          <div className="flex flex-col gap-3">
+            <ToggleSetting
+              anchorId={getSettingsControlAnchorId("conversation-always-display-swipe-menu")}
+              label={localizeUi("settings.controls.alwaysDisplaySwipeMenu.label")}
+              checked={alwaysDisplayConversationSwipeMenu}
+              onChange={setAlwaysDisplayConversationSwipeMenu}
+              help={localizeUi("settings.controls.alwaysDisplaySwipeMenu.help")}
+            />
+            <div
+              id={getSettingsControlAnchorId("conversation-layout")}
+              className="flex scroll-mt-3 flex-col gap-2 rounded-lg border border-[var(--border)]/70 bg-[var(--secondary)]/25 p-3"
+            >
+              <div className="flex items-center gap-1.5">
+                <MessageCircle size="0.75rem" className="text-[var(--muted-foreground)]" />
+                <span className="text-xs font-medium">{localizeUi("ui.panels.appearancesettings.chatLayout")}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    { id: "classic" as ConversationMessageStyle, label: "Linear", desc: "Chat-style rows" },
+                    { id: "bubble" as ConversationMessageStyle, label: "Bubbles", desc: "Messenger-style bubbles" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setConversationMessageStyle(opt.id)}
+                    className={SETTINGS_CHOICE_CARD_CLASS}
+                    aria-pressed={conversationMessageStyle === opt.id}
+                  >
+                    <span className="font-semibold">{opt.label}</span>
+                    <span className="text-[0.625rem] leading-tight text-[var(--muted-foreground)]">{opt.desc}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="rounded-lg border border-[var(--border)]/60 bg-[var(--background)]/35 p-2.5 text-[0.6875rem]">
+                {conversationMessageStyle === "bubble" ? (
+                  <div className="space-y-1.5">
+                    <div className="flex justify-end">
+                      <div className="mari-message-bubble texting-bubble texting-bubble-user max-w-[78%] rounded-2xl px-3 py-1.5 text-xs shadow-sm">
+                        {localizeUi("ui.panels.appearancesettings.heyHowSItGoing")}
+                      </div>
                     </div>
-                    <div className="grid min-w-0 flex-1 gap-3 sm:min-w-[9rem]">
-                      <label
-                        id={getSettingsControlAnchorId("roleplay-avatar-scale")}
-                        className="flex scroll-mt-3 min-w-0 flex-col gap-1"
-                      >
-                        <span className="text-[0.6875rem] font-medium text-[var(--foreground)]">
-                          {localizeUi("ui.panels.appearancesettings.messageAvatarScale")}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="range"
-                            min={0.75}
-                            max={2.5}
-                            step={0.05}
-                            value={roleplayAvatarScale}
-                            onChange={(e) => setRoleplayAvatarScale(Number(e.target.value))}
-                            className="min-w-0 flex-1 accent-[var(--primary)]"
-                          />
-                          <span className="w-12 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
-                            {Math.round(roleplayAvatarScale * 100)}%
-                          </span>
-                        </div>
-                      </label>
-                      <label
-                        id={getSettingsControlAnchorId("roleplay-sprite-scale")}
-                        className="flex scroll-mt-3 min-w-0 flex-col gap-1"
-                      >
-                        <span className="text-[0.6875rem] font-medium text-[var(--foreground)]">
-                          {localizeUi("ui.panels.appearancesettings.defaultSpriteScale")}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="range"
-                            min={0.5}
-                            max={1.75}
-                            step={0.05}
-                            value={roleplaySpriteScale}
-                            onChange={(e) => setRoleplaySpriteScale(Number(e.target.value))}
-                            className="min-w-0 flex-1 accent-[var(--primary)]"
-                          />
-                          <span className="w-12 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
-                            {Math.round(roleplaySpriteScale * 100)}%
-                          </span>
-                        </div>
-                      </label>
+                    <div className="flex items-end gap-1.5 justify-start">
+                      <div
+                        className={cn(
+                          "h-5 w-5 shrink-0 bg-[var(--accent)]",
+                          conversationAvatarShape === "square" ? "rounded-[0.2rem]" : "rounded-full",
+                        )}
+                      />
+                      <div className="mari-message-bubble texting-bubble texting-bubble-other max-w-[78%] rounded-2xl px-3 py-1.5 text-xs shadow-sm">
+                        {localizeUi("ui.panels.appearancesettings.prettyGoodThanks")}
+                      </div>
                     </div>
                   </div>
+                ) : (
+                  <div className="flex gap-2 text-xs">
+                    <div
+                      className={cn(
+                        "h-6 w-6 shrink-0 bg-[var(--accent)]",
+                        conversationAvatarShape === "square" ? "rounded-[0.2rem]" : "rounded-full",
+                      )}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-0.5 flex items-baseline gap-2">
+                        <span className="font-semibold">{localizeUi("ui.panels.appearancesettings.character")}</span>
+                        <span className="text-[0.625rem] text-[var(--muted-foreground)]">12:45</span>
+                      </div>
+                      <div className="space-y-0.5 text-[var(--foreground)]/90">
+                        <div>{localizeUi("ui.panels.appearancesettings.messagesAppearAsRows")}</div>
+                        <div>{localizeUi("ui.panels.appearancesettings.groupedBySender")}</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div
+              id={getSettingsControlAnchorId("conversation-avatar-shape")}
+              className="flex scroll-mt-3 flex-col gap-2 rounded-lg border border-[var(--border)]/70 bg-[var(--secondary)]/25 p-3"
+            >
+              <div>
+                <div className="text-xs font-medium">
+                  {localizeUi("ui.panels.appearancesettings.conversationAvatarShape")}
                 </div>
-                <p className="text-[0.625rem] text-[var(--muted-foreground)]">
-                  {localizeUi("ui.panels.appearancesettings.rectanglesKeepTheCompactSideSlotButGivePortraits")}
+                <p className="mt-0.5 text-[0.625rem] text-[var(--muted-foreground)]">
+                  {localizeUi("ui.panels.appearancesettings.conversationAvatarShapeDescription")}
                 </p>
               </div>
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    {
+                      id: "circle" as ConversationAvatarShape,
+                      label: localizeUi("ui.panels.appearancesettings.circularAvatars"),
+                      cornerClass: "rounded-full",
+                    },
+                    {
+                      id: "square" as ConversationAvatarShape,
+                      label: localizeUi("ui.panels.appearancesettings.squareAvatars"),
+                      cornerClass: "rounded-[0.2rem]",
+                    },
+                  ] as const
+                ).map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => setConversationAvatarShape(option.id)}
+                    className={SETTINGS_BUTTON_CLASS}
+                    aria-pressed={conversationAvatarShape === option.id}
+                  >
+                    <span
+                      className={cn("h-5 w-5 shrink-0 border border-current bg-[var(--accent)]", option.cornerClass)}
+                      data-avatar-shape-preview={option.id}
+                    />
+                    {option.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </SettingsSection>
-        </>
-      )}
+          </div>
+        </SettingsSection>
 
-      {group === "game" && (
-        <>
-          <h2 className="text-sm font-semibold" data-appearance-group="game">
-            {localizeUi("settings.appearance.groups.game")}
-          </h2>
-          <SettingsSection
-            title={localizeUi("settings.sections.gamePresentation.title")}
-            description={localizeUi("settings.sections.gamePresentation.description")}
-            icon={<ScrollText size="0.875rem" />}
-            {...getSettingsSectionAnchorProps("game-presentation")}
-          >
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-col gap-2">
+        <SettingsSection
+          title={localizeUi("settings.sections.conversationTheme.title")}
+          description={localizeUi("settings.sections.conversationTheme.description")}
+          icon={<Palette size="0.875rem" />}
+          {...getSettingsSectionAnchorProps("conversation-theme")}
+        >
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
-                  <Image size="0.75rem" className="text-[var(--muted-foreground)]" />
-                  <span className="text-xs font-medium">{localizeUi("ui.panels.appearancesettings.gameVnArt")}</span>
+                  <Palette size="0.75rem" className="text-[var(--muted-foreground)]" />
+                  <span className="text-xs font-medium">{localizeUi("settings.sections.conversationTheme.title")}</span>
                   <HelpTooltip
-                    text={localizeUi(
-                      "ui.panels.appearancesettings.scalesGameModeDialoguePortraitsSeparatelyFromTheCenter",
-                    )}
+                    text={localizeUi("ui.panels.appearancesettings.setABackgroundGradientForAllConversationModeChats")}
                   />
                 </div>
-                <div className="rounded-lg border border-[var(--border)] bg-[var(--secondary)]/45 p-3">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                    <div className="flex h-20 w-full shrink-0 items-end justify-center gap-3 overflow-hidden rounded-md bg-black/30 p-2 ring-1 ring-[var(--border)]/70 sm:w-28">
+                {/* Scheme tabs */}
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveGradientScheme("dark")}
+                    aria-pressed={activeGradientScheme === "dark"}
+                    className={SETTINGS_BUTTON_CLASS}
+                  >
+                    {localizeUi("ui.panels.appearancesettings.dark")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveGradientScheme("light")}
+                    aria-pressed={activeGradientScheme === "light"}
+                    className={SETTINGS_BUTTON_CLASS}
+                  >
+                    {localizeUi("ui.panels.appearancesettings.light")}
+                  </button>
+                </div>
+              </div>
+              {/* Preview */}
+              <div
+                className="h-16 rounded-lg ring-1 ring-[var(--border)]"
+                style={{ background: `linear-gradient(135deg, ${currentGradient.from}, ${currentGradient.to})` }}
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={currentGradient.from}
+                      onInput={(e) => handleGradientColorInput("from", e.currentTarget.value)}
+                      onChange={(e) => handleGradientColorInput("from", e.currentTarget.value)}
+                      onBlur={flushPendingGradientChange}
+                      onPointerUp={flushPendingGradientChange}
+                      onKeyUp={flushPendingGradientChange}
+                      className="h-8 w-8 flex-shrink-0 cursor-pointer rounded-md border border-[var(--border)] bg-transparent p-0.5"
+                    />
+                    <input
+                      type="text"
+                      value={draftFrom}
+                      onChange={(e) => {
+                        setDraftFrom(e.target.value);
+                        if (/^#[0-9a-fA-F]{6}$/.test(e.target.value))
+                          commitConvoGradientField(activeGradientScheme, "from", e.target.value);
+                      }}
+                      onBlur={() => setDraftFrom(currentGradient.from)}
+                      className="w-full rounded-md bg-[var(--secondary)] px-2 py-1.5 text-xs outline-none ring-1 ring-transparent transition-shadow focus:ring-[var(--primary)]/40"
+                    />
+                  </div>
+                </label>
+                <label className="flex flex-col gap-1">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={currentGradient.to}
+                      onInput={(e) => handleGradientColorInput("to", e.currentTarget.value)}
+                      onChange={(e) => handleGradientColorInput("to", e.currentTarget.value)}
+                      onBlur={flushPendingGradientChange}
+                      onPointerUp={flushPendingGradientChange}
+                      onKeyUp={flushPendingGradientChange}
+                      className="h-8 w-8 flex-shrink-0 cursor-pointer rounded-md border border-[var(--border)] bg-transparent p-0.5"
+                    />
+                    <input
+                      type="text"
+                      value={draftTo}
+                      onChange={(e) => {
+                        setDraftTo(e.target.value);
+                        if (/^#[0-9a-fA-F]{6}$/.test(e.target.value))
+                          commitConvoGradientField(activeGradientScheme, "to", e.target.value);
+                      }}
+                      onBlur={() => setDraftTo(currentGradient.to)}
+                      className="w-full rounded-md bg-[var(--secondary)] px-2 py-1.5 text-xs outline-none ring-1 ring-transparent transition-shadow focus:ring-[var(--primary)]/40"
+                    />
+                  </div>
+                </label>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const defaults =
+                    activeGradientScheme === "dark"
+                      ? { from: "#0a0a0e", to: "#1c2133" }
+                      : { from: "#f2eff7", to: "#eae6f0" };
+                  commitConvoGradientField(activeGradientScheme, "from", defaults.from);
+                  commitConvoGradientField(activeGradientScheme, "to", defaults.to);
+                  setDraftFrom(defaults.from);
+                  setDraftTo(defaults.to);
+                }}
+                className={cn(SETTINGS_BUTTON_CLASS, "self-start")}
+              >
+                {localizeUi("ui.panels.imagestyleprofileseditor.reset")}{" "}
+                {activeGradientScheme === "dark"
+                  ? localizeUi("ui.panels.appearancesettings.dark")
+                  : localizeUi("ui.panels.appearancesettings.light")}{" "}
+                {localizeUi("ui.panels.appearancesettings.toDefault")}
+              </button>
+            </div>
+          </div>
+        </SettingsSection>
+      </>
+
+      <>
+        <h2 hidden={!!focused} className="text-sm font-semibold" data-appearance-group="roleplay">
+          {localizeUi("settings.appearance.groups.roleplay")}
+        </h2>
+        <SettingsTopic sectionId="roleplay-tracker" className="flex scroll-mt-3 flex-col gap-3">
+          <TrackerPanelAppearanceDrawer />
+        </SettingsTopic>
+
+        <SettingsSection
+          title={localizeUi("settings.sections.roleplayMessages.title")}
+          description={localizeUi("settings.sections.roleplayMessages.description")}
+          icon={<Image size="0.875rem" />}
+          {...getSettingsSectionAnchorProps("roleplay-messages")}
+        >
+          <div className="flex flex-col gap-3">
+            <div id={getSettingsControlAnchorId("roleplay-chat-position")} className="grid scroll-mt-3 gap-1.5">
+              <span className="inline-flex items-center gap-1 text-xs font-medium">
+                {localizeUi("settings.controls.roleplayChatPosition.label")}
+                <HelpTooltip text={localizeUi("settings.controls.roleplayChatPosition.help")} />
+              </span>
+              <div
+                role="group"
+                aria-label={localizeUi("settings.controls.roleplayChatPosition.label")}
+                className="grid grid-cols-3 gap-1"
+              >
+                {ROLEPLAY_CHAT_POSITIONS.map((position) => {
+                  // An unknown synced value shows as Center, which is how the chat treats it.
+                  const selected =
+                    position ===
+                    (ROLEPLAY_CHAT_POSITIONS.includes(roleplayChatPosition) ? roleplayChatPosition : "center");
+                  return (
+                    <button
+                      key={position}
+                      type="button"
+                      onClick={() => setRoleplayChatPosition(position)}
+                      aria-pressed={selected}
+                      className={SETTINGS_BUTTON_CLASS}
+                    >
+                      {localizeUi(`settings.controls.roleplayChatPosition.${position}`)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <ToggleSetting
+              anchorId={getSettingsControlAnchorId("roleplay-vn-display")}
+              label={localizeUi("settings.roleplayVn.enabled")}
+              help={localizeUi("settings.roleplayVn.help")}
+              checked={activeRoleplayStyle === "visual-novel"}
+              onChange={(enabled) => {
+                const style = enabled ? "visual-novel" : "classic";
+                setRoleplayDisplayStyle(style);
+                if (appearanceChat?.mode === "roleplay")
+                  updateMeta.mutate({ id: appearanceChat.id, roleplayDisplayStyle: style });
+              }}
+            />
+            <p className="text-xs text-[var(--muted-foreground)]">{localizeUi("settings.roleplayVn.scope")}</p>
+            <ToggleSetting
+              anchorId={getSettingsControlAnchorId("roleplay-vn-autoplay")}
+              label={localizeUi("settings.roleplayVn.autoPlay")}
+              help={localizeUi("settings.roleplayVn.autoPlayHelp")}
+              checked={roleplayVnAutoPlay}
+              onChange={setRoleplayVnAutoPlay}
+            />
+            <label
+              id={getSettingsControlAnchorId("roleplay-vn-autoplay-delay")}
+              className="flex scroll-mt-3 flex-col gap-2 text-xs"
+            >
+              <span>
+                {localizeUi("settings.roleplayVn.autoPlayDelay")}{" "}
+                {localizeUi("settings.units.secondsShort", { value: roleplayVnAutoPlayDelay / 1000 })}
+              </span>
+              <input
+                type="range"
+                min={200}
+                max={10000}
+                step={100}
+                value={roleplayVnAutoPlayDelay}
+                disabled={!roleplayVnAutoPlay}
+                onChange={(event) => setRoleplayVnAutoPlayDelay(Number(event.target.value))}
+                className="w-full accent-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-50"
+              />
+            </label>
+            <div className="grid gap-3 rounded-lg border border-[var(--border)] p-3 sm:grid-cols-2">
+              <label
+                id={getSettingsControlAnchorId("roleplay-vn-portrait-scale")}
+                className="flex scroll-mt-3 min-w-0 flex-col gap-2 text-xs"
+              >
+                <span>{localizeUi("ui.panels.appearancesettings.dialoguePortraitScale")}</span>
+                <div className="flex min-h-11 items-center gap-2">
+                  <input
+                    type="range"
+                    min={0.75}
+                    max={1.75}
+                    step={0.05}
+                    value={roleplayVnPortraitScale}
+                    onChange={(event) => setRoleplayVnPortraitScale(Number(event.target.value))}
+                    className="min-w-0 flex-1 accent-[var(--primary)]"
+                  />
+                  <span className="w-10 text-right tabular-nums">{Math.round(roleplayVnPortraitScale * 100)}%</span>
+                </div>
+              </label>
+              <label
+                id={getSettingsControlAnchorId("roleplay-vn-sprite-scale")}
+                className="flex scroll-mt-3 min-w-0 flex-col gap-2 text-xs"
+              >
+                <span>{localizeUi("ui.panels.appearancesettings.fullBodySpriteScale")}</span>
+                <div className="flex min-h-11 items-center gap-2">
+                  <input
+                    type="range"
+                    min={0.75}
+                    max={2.75}
+                    step={0.05}
+                    value={roleplayVnSpriteScale}
+                    onChange={(event) => setRoleplayVnSpriteScale(Number(event.target.value))}
+                    className="min-w-0 flex-1 accent-[var(--primary)]"
+                  />
+                  <span className="w-10 text-right tabular-nums">{Math.round(roleplayVnSpriteScale * 100)}%</span>
+                </div>
+              </label>
+            </div>
+            <label
+              id={getSettingsControlAnchorId("roleplay-message-opacity")}
+              className="flex scroll-mt-3 flex-col gap-1"
+            >
+              <span className="text-[0.6875rem] font-medium">
+                {localizeUi("ui.panels.appearancesettings.roleplayMessagesBackgroundOpacity")}
+              </span>
+              <div className="flex items-center gap-3">
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={chatFontOpacity}
+                  onChange={(e) => setChatFontOpacity(Number(e.target.value))}
+                  className="flex-1 accent-[var(--primary)]"
+                />
+                <span className="text-xs tabular-nums text-[var(--muted-foreground)] w-8 text-right">
+                  {chatFontOpacity}%
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setChatFontOpacity(90)}
+                disabled={chatFontOpacity === 90}
+                className={cn(SETTINGS_BUTTON_CLASS, "self-start")}
+              >
+                {localizeUi("ui.panels.appearancesettings.resetOpacityToDefault")}
+              </button>
+            </label>
+
+            <ToggleSetting
+              anchorId={getSettingsControlAnchorId("roleplay-always-display-swipe-menu")}
+              label={localizeUi("settings.controls.alwaysDisplaySwipeMenu.label")}
+              checked={alwaysDisplayRoleplaySwipeMenu}
+              onChange={setAlwaysDisplayRoleplaySwipeMenu}
+              help={localizeUi("settings.controls.alwaysDisplaySwipeMenu.help")}
+            />
+            <ToggleSetting
+              anchorId={getSettingsControlAnchorId("roleplay-reduced-paint-effects")}
+              label={localizeUi("settings.controls.reducedPaintEffects.label")}
+              checked={roleplayReducedPaintEffects}
+              onChange={setRoleplayReducedPaintEffects}
+              help={localizeUi("settings.controls.reducedPaintEffects.help")}
+            />
+
+            <ToggleSetting
+              anchorId={getSettingsControlAnchorId("show-roleplay-thinking-in-messages")}
+              label={localizeUi("settings.controls.showRoleplayThinkingInMessages.label")}
+              checked={showRoleplayThinkingInMessages}
+              onChange={setShowRoleplayThinkingInMessages}
+              help={localizeUi("settings.controls.showRoleplayThinkingInMessages.help")}
+            />
+            <ToggleSetting
+              anchorId={getSettingsControlAnchorId("keep-roleplay-thinking-expanded")}
+              label={localizeUi("settings.controls.keepRoleplayThinkingExpanded.label")}
+              checked={keepRoleplayThinkingExpanded}
+              onChange={setKeepRoleplayThinkingExpanded}
+              disabled={!showRoleplayThinkingInMessages}
+              help={localizeUi("settings.controls.keepRoleplayThinkingExpanded.help")}
+            />
+
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-1.5">
+                <Image size="0.75rem" className="text-[var(--muted-foreground)]" />
+                <span className="text-xs font-medium">
+                  {localizeUi("ui.panels.appearancesettings.roleplayAvatars")}
+                </span>
+                <HelpTooltip
+                  text={localizeUi("ui.panels.appearancesettings.chooseHowAvatarsSitNextToRoleplayMessagesNone")}
+                />
+              </div>
+              <ToggleSetting
+                anchorId={getSettingsControlAnchorId("scrollable-avatars")}
+                label={localizeUi("settings.controls.scrollableAvatars.label")}
+                checked={roleplayAvatarsScrollable}
+                onChange={setRoleplayAvatarsScrollable}
+                help={localizeUi("settings.controls.scrollableAvatars.help")}
+              />
+              <ToggleSetting
+                anchorId={getSettingsControlAnchorId("narrator-cycling-avatars")}
+                label={localizeUi("settings.controls.narratorCyclingAvatars.label")}
+                checked={roleplayNarratorAvatarCycling}
+                onChange={setRoleplayNarratorAvatarCycling}
+                help={localizeUi("settings.controls.narratorCyclingAvatars.help")}
+              />
+              <div
+                id={getSettingsControlAnchorId("roleplay-avatar-style")}
+                className="grid scroll-mt-3 grid-cols-1 gap-2 sm:grid-cols-2"
+              >
+                {ROLEPLAY_AVATAR_STYLE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={roleplayAvatarStyle === opt.id}
+                    onClick={() => setRoleplayAvatarStyle(opt.id)}
+                    className={SETTINGS_CHOICE_CARD_CLASS}
+                  >
+                    <div className="w-full overflow-hidden rounded-md bg-[var(--secondary)]/80 ring-1 ring-[var(--border)]/70">
+                      {opt.id === "none" ? (
+                        <div className="flex h-14 items-center px-3">
+                          <div className="flex-1 rounded-2xl bg-black/25 px-3 py-2">
+                            <div className="h-1.5 w-16 rounded-full bg-white/20" />
+                            <div className="mt-1.5 h-1.5 w-24 rounded-full bg-white/12" />
+                          </div>
+                        </div>
+                      ) : opt.id === "circles" ? (
+                        <div className="flex h-14 items-center px-3">
+                          <div className="relative flex-1 rounded-2xl rounded-tl-sm bg-black/25 px-3 py-2">
+                            <div className="mari-settings-accent-dot absolute left-2 top-2 h-2.5 w-2.5 rounded-full shadow-[0_0_0_2px_rgba(255,255,255,0.16)]" />
+                            <div className="ml-4 h-1.5 w-14 rounded-full bg-white/20" />
+                            <div className="mt-1.5 ml-4 h-1.5 w-20 rounded-full bg-white/12" />
+                          </div>
+                        </div>
+                      ) : opt.id === "rectangles" ? (
+                        <div className="flex h-14 items-center px-3">
+                          <div className="relative flex-1 rounded-2xl rounded-tl-sm bg-black/25 py-2 pl-8 pr-3">
+                            <div className="mari-settings-portrait-preview absolute left-2 top-2 h-4 w-4 overflow-hidden rounded ring-1 ring-white/20">
+                              <div className="h-full w-full bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.24),transparent_58%)]" />
+                            </div>
+                            <div className="h-1.5 w-14 rounded-full bg-white/20" />
+                            <div className="mt-1.5 h-1.5 w-20 rounded-full bg-white/12" />
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex h-14 items-stretch overflow-hidden bg-black/25">
+                          <div className="mari-settings-scene-preview relative flex w-[42%] shrink-0 items-end justify-center overflow-hidden">
+                            <div className="absolute left-1/2 top-2 h-4 w-4 -translate-x-1/2 rounded-full bg-orange-50/45 shadow-[0_0_12px_rgba(255,237,213,0.35)]" />
+                            <div className="h-8 w-8 rounded-t-full bg-zinc-950/35" />
+                            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[32%] backdrop-blur-[4px] [mask-image:linear-gradient(to_bottom,transparent_0%,rgba(0,0,0,0.25)_28%,rgba(0,0,0,0.8)_100%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,rgba(0,0,0,0.25)_28%,rgba(0,0,0,0.8)_100%)]" />
+                            <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgba(255,255,255,0)_0%,rgba(255,255,255,0)_72%,rgba(113,113,122,0.84)_92%,rgba(113,113,122,1)_100%)]" />
+                          </div>
+                          <div className="flex-1 px-3 py-2">
+                            <div className="h-1.5 w-14 rounded-full bg-white/20" />
+                            <div className="mt-1.5 h-1.5 w-20 rounded-full bg-white/12" />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    <span className="font-semibold">{opt.label}</span>
+                    <span className="text-[0.625rem] leading-tight text-[var(--muted-foreground)]">{opt.desc}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="rounded-lg border border-[var(--border)] bg-[var(--secondary)]/45 p-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                  <div className="flex h-20 w-full shrink-0 items-end justify-center gap-3 overflow-hidden rounded-md bg-black/30 p-2 ring-1 ring-[var(--border)]/70 sm:w-28">
+                    {roleplayAvatarStyle === "none" ? (
                       <div
-                        className="shrink-0 rounded-lg border border-white/20 bg-gradient-to-b from-sky-300/80 via-cyan-200/65 to-slate-800/90 shadow-lg transition-all"
+                        className="flex shrink-0 items-center justify-center rounded-md border border-dashed border-white/20 px-2 text-[0.625rem] font-medium text-white/35"
                         style={{
-                          width: toPreviewRem(gameAvatarPreview.width),
-                          height: toPreviewRem(gameAvatarPreview.height),
+                          width: toPreviewRem(roleplayAvatarPreview.width),
+                          height: toPreviewRem(roleplayAvatarPreview.height),
+                        }}
+                      >
+                        {localizeUi("ui.panels.appearancesettings.noAvatars")}
+                      </div>
+                    ) : (
+                      <div
+                        className={cn(
+                          "mari-settings-portrait-preview shrink-0 border border-white/20 shadow-lg transition-all",
+                          roleplayAvatarStyle === "circles"
+                            ? "rounded-full"
+                            : roleplayAvatarStyle === "rectangles"
+                              ? "rounded-xl"
+                              : "rounded-md",
+                        )}
+                        style={{
+                          width: toPreviewRem(roleplayAvatarPreview.width),
+                          height: toPreviewRem(roleplayAvatarPreview.height),
                         }}
                       />
-                      <div
-                        className="mari-settings-portrait-preview shrink-0 rounded-full border border-white/20 shadow-lg transition-all"
-                        style={{
-                          width: toPreviewRem(gameFullBodyPreview.width),
-                          height: toPreviewRem(gameFullBodyPreview.height),
-                        }}
-                      />
-                    </div>
-                    <div className="grid min-w-0 flex-1 gap-3 sm:min-w-[9rem]">
-                      <label
-                        id={getSettingsControlAnchorId("game-dialogue-portrait-scale")}
-                        className="flex scroll-mt-3 min-w-0 flex-col gap-1"
-                      >
-                        <span className="text-[0.6875rem] font-medium text-[var(--foreground)]">
-                          {localizeUi("ui.panels.appearancesettings.dialoguePortraitScale")}
+                    )}
+                    <div
+                      className="mari-settings-scene-preview shrink-0 rounded-full border border-white/20 shadow-lg transition-all"
+                      style={{
+                        width: toPreviewRem(roleplaySpritePreview.width),
+                        height: toPreviewRem(roleplaySpritePreview.height),
+                      }}
+                    />
+                  </div>
+                  <div className="grid min-w-0 flex-1 gap-3 sm:min-w-[9rem]">
+                    <label
+                      id={getSettingsControlAnchorId("roleplay-avatar-scale")}
+                      className="flex scroll-mt-3 min-w-0 flex-col gap-1"
+                    >
+                      <span className="text-[0.6875rem] font-medium text-[var(--foreground)]">
+                        {localizeUi("ui.panels.appearancesettings.messageAvatarScale")}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="range"
+                          min={0.75}
+                          max={2.5}
+                          step={0.05}
+                          value={roleplayAvatarScale}
+                          onChange={(e) => setRoleplayAvatarScale(Number(e.target.value))}
+                          className="min-w-0 flex-1 accent-[var(--primary)]"
+                        />
+                        <span className="w-12 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
+                          {Math.round(roleplayAvatarScale * 100)}%
                         </span>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="range"
-                            min={0.75}
-                            max={1.75}
-                            step={0.05}
-                            value={gameAvatarScale}
-                            onChange={(e) => setGameAvatarScale(Number(e.target.value))}
-                            className="min-w-0 flex-1 accent-[var(--primary)]"
-                          />
-                          <span className="w-12 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
-                            {Math.round(gameAvatarScale * 100)}%
-                          </span>
-                        </div>
-                      </label>
-                      <label
-                        id={getSettingsControlAnchorId("game-full-body-sprite-scale")}
-                        className="flex scroll-mt-3 min-w-0 flex-col gap-1"
-                      >
-                        <span className="text-[0.6875rem] font-medium text-[var(--foreground)]">
-                          {localizeUi("ui.panels.appearancesettings.fullBodySpriteScale")}
+                      </div>
+                    </label>
+                    <label
+                      id={getSettingsControlAnchorId("roleplay-sprite-scale")}
+                      className="flex scroll-mt-3 min-w-0 flex-col gap-1"
+                    >
+                      <span className="text-[0.6875rem] font-medium text-[var(--foreground)]">
+                        {localizeUi("ui.panels.appearancesettings.defaultSpriteScale")}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="range"
+                          min={0.5}
+                          max={1.75}
+                          step={0.05}
+                          value={roleplaySpriteScale}
+                          onChange={(e) => setRoleplaySpriteScale(Number(e.target.value))}
+                          className="min-w-0 flex-1 accent-[var(--primary)]"
+                        />
+                        <span className="w-12 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
+                          {Math.round(roleplaySpriteScale * 100)}%
                         </span>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="range"
-                            min={0.75}
-                            max={2.75}
-                            step={0.05}
-                            value={gameFullBodySpriteScale}
-                            onChange={(e) => setGameFullBodySpriteScale(Number(e.target.value))}
-                            className="min-w-0 flex-1 accent-[var(--primary)]"
-                          />
-                          <span className="w-12 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
-                            {Math.round(gameFullBodySpriteScale * 100)}%
-                          </span>
-                        </div>
-                      </label>
-                    </div>
+                      </div>
+                    </label>
                   </div>
                 </div>
               </div>
+              <p className="text-[0.625rem] text-[var(--muted-foreground)]">
+                {localizeUi("ui.panels.appearancesettings.rectanglesKeepTheCompactSideSlotButGivePortraits")}
+              </p>
+            </div>
+          </div>
+        </SettingsSection>
+      </>
 
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center gap-1.5">
-                  <ScrollText size="0.75rem" className="text-[var(--muted-foreground)]" />
-                  <span className="text-xs font-medium">
-                    {localizeUi("ui.panels.appearancesettings.gameDialogueDisplay")}
-                  </span>
-                  <HelpTooltip
-                    text={localizeUi("ui.panels.appearancesettings.chooseWhetherGameModeUsesAClassicDialogueBox")}
-                  />
-                </div>
-                <div
-                  id={getSettingsControlAnchorId("game-dialogue-display")}
-                  className="grid scroll-mt-3 grid-cols-1 gap-2 sm:grid-cols-2"
-                >
-                  {GAME_DIALOGUE_DISPLAY_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-pressed={gameDialogueDisplayMode === opt.id}
-                      onClick={() => setGameDialogueDisplayMode(opt.id)}
-                      className={SETTINGS_CHOICE_CARD_CLASS}
+      <>
+        <h2 hidden={!!focused} className="text-sm font-semibold" data-appearance-group="game">
+          {localizeUi("settings.appearance.groups.game")}
+        </h2>
+        <SettingsSection
+          title={localizeUi("settings.sections.gamePresentation.title")}
+          description={localizeUi("settings.sections.gamePresentation.description")}
+          icon={<ScrollText size="0.875rem" />}
+          {...getSettingsSectionAnchorProps("game-presentation")}
+        >
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-1.5">
+                <Image size="0.75rem" className="text-[var(--muted-foreground)]" />
+                <span className="text-xs font-medium">{localizeUi("ui.panels.appearancesettings.gameVnArt")}</span>
+                <HelpTooltip
+                  text={localizeUi(
+                    "ui.panels.appearancesettings.scalesGameModeDialoguePortraitsSeparatelyFromTheCenter",
+                  )}
+                />
+              </div>
+              <div className="rounded-lg border border-[var(--border)] bg-[var(--secondary)]/45 p-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                  <div className="flex h-20 w-full shrink-0 items-end justify-center gap-3 overflow-hidden rounded-md bg-black/30 p-2 ring-1 ring-[var(--border)]/70 sm:w-28">
+                    <div
+                      className="shrink-0 rounded-lg border border-white/20 bg-gradient-to-b from-sky-300/80 via-cyan-200/65 to-slate-800/90 shadow-lg transition-all"
+                      style={{
+                        width: toPreviewRem(gameAvatarPreview.width),
+                        height: toPreviewRem(gameAvatarPreview.height),
+                      }}
+                    />
+                    <div
+                      className="mari-settings-portrait-preview shrink-0 rounded-full border border-white/20 shadow-lg transition-all"
+                      style={{
+                        width: toPreviewRem(gameFullBodyPreview.width),
+                        height: toPreviewRem(gameFullBodyPreview.height),
+                      }}
+                    />
+                  </div>
+                  <div className="grid min-w-0 flex-1 gap-3 sm:min-w-[9rem]">
+                    <label
+                      id={getSettingsControlAnchorId("game-dialogue-portrait-scale")}
+                      className="flex scroll-mt-3 min-w-0 flex-col gap-1"
                     >
-                      <span className="font-semibold">{opt.label}</span>
-                      <span className="text-[0.625rem] leading-tight text-[var(--muted-foreground)]">{opt.desc}</span>
-                    </button>
-                  ))}
+                      <span className="text-[0.6875rem] font-medium text-[var(--foreground)]">
+                        {localizeUi("ui.panels.appearancesettings.dialoguePortraitScale")}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="range"
+                          min={0.75}
+                          max={1.75}
+                          step={0.05}
+                          value={gameAvatarScale}
+                          onChange={(e) => setGameAvatarScale(Number(e.target.value))}
+                          className="min-w-0 flex-1 accent-[var(--primary)]"
+                        />
+                        <span className="w-12 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
+                          {Math.round(gameAvatarScale * 100)}%
+                        </span>
+                      </div>
+                    </label>
+                    <label
+                      id={getSettingsControlAnchorId("game-full-body-sprite-scale")}
+                      className="flex scroll-mt-3 min-w-0 flex-col gap-1"
+                    >
+                      <span className="text-[0.6875rem] font-medium text-[var(--foreground)]">
+                        {localizeUi("ui.panels.appearancesettings.fullBodySpriteScale")}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="range"
+                          min={0.75}
+                          max={2.75}
+                          step={0.05}
+                          value={gameFullBodySpriteScale}
+                          onChange={(e) => setGameFullBodySpriteScale(Number(e.target.value))}
+                          className="min-w-0 flex-1 accent-[var(--primary)]"
+                        />
+                        <span className="w-12 text-right text-xs tabular-nums text-[var(--muted-foreground)]">
+                          {Math.round(gameFullBodySpriteScale * 100)}%
+                        </span>
+                      </div>
+                    </label>
+                  </div>
                 </div>
               </div>
-
-              <ToggleSetting
-                anchorId={getSettingsControlAnchorId("game-text-effects")}
-                label={localizeUi("settings.controls.gameTextEffects.label")}
-                checked={gameTextEffectsEnabled}
-                onChange={setGameTextEffectsEnabled}
-                help={localizeUi("settings.controls.gameTextEffects.help")}
-              />
             </div>
-          </SettingsSection>
-        </>
-      )}
+
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-1.5">
+                <ScrollText size="0.75rem" className="text-[var(--muted-foreground)]" />
+                <span className="text-xs font-medium">
+                  {localizeUi("ui.panels.appearancesettings.gameDialogueDisplay")}
+                </span>
+                <HelpTooltip
+                  text={localizeUi("ui.panels.appearancesettings.chooseWhetherGameModeUsesAClassicDialogueBox")}
+                />
+              </div>
+              <div
+                id={getSettingsControlAnchorId("game-dialogue-display")}
+                className="grid scroll-mt-3 grid-cols-1 gap-2 sm:grid-cols-2"
+              >
+                {GAME_DIALOGUE_DISPLAY_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={gameDialogueDisplayMode === opt.id}
+                    onClick={() => setGameDialogueDisplayMode(opt.id)}
+                    className={SETTINGS_CHOICE_CARD_CLASS}
+                  >
+                    <span className="font-semibold">{opt.label}</span>
+                    <span className="text-[0.625rem] leading-tight text-[var(--muted-foreground)]">{opt.desc}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <ToggleSetting
+              anchorId={getSettingsControlAnchorId("game-text-effects")}
+              label={localizeUi("settings.controls.gameTextEffects.label")}
+              checked={gameTextEffectsEnabled}
+              onChange={setGameTextEffectsEnabled}
+              help={localizeUi("settings.controls.gameTextEffects.help")}
+            />
+          </div>
+        </SettingsSection>
+      </>
     </div>
   );
 }

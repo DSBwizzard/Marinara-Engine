@@ -646,10 +646,7 @@ test("Appearance distinguishes the square avatar-shape preview from the circular
   await page.getByRole("button", { name: "Show all", exact: true }).click();
 
   const circle = page.locator('[data-avatar-shape-preview="circle"]');
-  await page
-    .getByRole("group", { name: "Appearance by chat mode" })
-    .getByRole("button", { name: "Conversation", exact: true })
-    .click();
+
   const square = page.locator('[data-avatar-shape-preview="square"]');
   await expect(circle).toBeVisible();
   await expect(square).toBeVisible();
@@ -669,10 +666,6 @@ test("Art scale sliders stay interactive at the largest display size", async ({ 
   await page.getByRole("button", { name: "Show all", exact: true }).click();
 
   const exerciseSlider = async (controlId: string) => {
-    await page
-      .getByRole("group", { name: "Appearance by chat mode" })
-      .getByRole("button", { name: controlId.includes("roleplay") ? "Roleplay" : "Game", exact: true })
-      .click();
     const control = page.locator(`#${controlId}`);
     const slider = control.locator('input[type="range"]');
     await control.scrollIntoViewIfNeeded();
@@ -713,10 +706,7 @@ test("Art scale sliders stay interactive at the largest display size", async ({ 
     "settings-control-game-full-body-sprite-scale",
   ];
   for (const controlId of controlIds) await exerciseSlider(controlId);
-  await page
-    .getByRole("group", { name: "Appearance by chat mode" })
-    .getByRole("button", { name: "App", exact: true })
-    .click();
+
   await page.locator("#settings-control-display-size select").selectOption("22");
   for (const controlId of controlIds) await exerciseSlider(controlId);
 });
@@ -6698,10 +6688,6 @@ for (const mode of ["conversation", "roleplay"] as const) {
         await clickTopbarPanel(page, "settings");
         await page.getByRole("tab", { name: "Appearance", exact: true }).click();
         await page.getByRole("button", { name: "Show all", exact: true }).click();
-        await page
-          .getByRole("group", { name: "Appearance by chat mode" })
-          .getByRole("button", { name: mode === "conversation" ? "Conversation" : "Roleplay", exact: true })
-          .click();
       };
       const closeSettings = async () => {
         await page.evaluate(async () => {
@@ -6720,16 +6706,7 @@ for (const mode of ["conversation", "roleplay"] as const) {
       const otherToggle = page
         .locator(`#settings-control-${mode === "conversation" ? "roleplay" : "conversation"}-always-display-swipe-menu`)
         .getByLabel("Always display swipe menu", { exact: true });
-      const expectOtherToggleChecked = async () => {
-        const modes = page.getByRole("group", { name: "Appearance by chat mode" });
-        await modes
-          .getByRole("button", { name: mode === "conversation" ? "Roleplay" : "Conversation", exact: true })
-          .click();
-        await expect(otherToggle).toBeChecked();
-        await modes
-          .getByRole("button", { name: mode === "conversation" ? "Conversation" : "Roleplay", exact: true })
-          .click();
-      };
+      const expectOtherToggleChecked = () => expect(otherToggle).toBeChecked();
       await openAppearance();
       await expect(toggle).toBeChecked();
       await expectOtherToggleChecked();
@@ -7719,10 +7696,7 @@ test("Roleplay can show streaming reasoning inline and control automatic collaps
     await page.getByRole("button", { name: "Show all", exact: true }).click();
 
     const showControl = page.locator("#settings-control-show-roleplay-thinking-in-messages");
-    await page
-      .getByRole("group", { name: "Appearance by chat mode" })
-      .getByRole("button", { name: "Roleplay", exact: true })
-      .click();
+
     const keepControl = page.locator("#settings-control-keep-roleplay-thinking-expanded");
     const showToggle = showControl.getByRole("checkbox", { name: "Show Thinking In Messages" });
     const keepToggle = keepControl.getByRole("checkbox", { name: "Don't Collapse Thinking" });
@@ -21745,10 +21719,7 @@ test("Roleplay reduced paint effects preserve semantic and custom styling", asyn
     await page.getByRole("tab", { name: "Appearance" }).click();
     await page.getByRole("button", { name: "Show all", exact: true }).click();
     const reducedPaintToggle = page.getByLabel("Reduced paint effects");
-    await page
-      .getByRole("group", { name: "Appearance by chat mode" })
-      .getByRole("button", { name: "Roleplay", exact: true })
-      .click();
+
     await reducedPaintToggle.scrollIntoViewIfNeeded();
     await page.getByText("Reduced paint effects", { exact: true }).click();
     await expect(reducedPaintToggle).toBeChecked();

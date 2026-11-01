@@ -415,15 +415,6 @@ for (const theme of ["dark", "light"] as const) {
         "background-color",
         await renderedColor(`color-mix(in oklab, ${border} 30%, transparent)`),
       );
-      const modes = page.getByRole("group", { name: "Appearance by chat mode", exact: true });
-      await expect(modes.getByRole("button", { name: "App", exact: true })).toHaveCSS(
-        "border-top-color",
-        await renderedColor("var(--marinara-chat-chrome-button-border-active)"),
-      );
-      await expect(modes.getByRole("button", { name: "App", exact: true })).toHaveCSS(
-        "border-right-color",
-        await renderedColor("var(--marinara-chat-chrome-button-border-active)"),
-      );
       await expect(page.getByRole("tablist", { name: "Settings categories" })).toHaveCSS(
         "border-bottom-color",
         await renderedColor(`color-mix(in oklab, ${border} 70%, transparent)`),
