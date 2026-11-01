@@ -203,6 +203,7 @@ function ExtensionSettings({ showIntro, mode }: { showIntro: boolean; mode: Exte
     [allExtensions, mode],
   );
   const isExternal = mode === "external";
+  const emptyPersonal = !isExternal && !isLoading && !error && extensions.length === 0;
   const createExtension = useCreatePersonalExtension();
   const updateExtension = useUpdatePersonalExtension();
   const approveExtension = useApprovePersonalExtension();
@@ -872,7 +873,7 @@ function ExtensionSettings({ showIntro, mode }: { showIntro: boolean; mode: Exte
 
   return (
     <div className="flex flex-col gap-3">
-      {showIntro && (
+      {showIntro && !emptyPersonal && (
         <SettingsIntro>
           {isExternal ? t("settings.externalExtensions.intro") : t("settings.personalExtensions.empty.description")}
         </SettingsIntro>
@@ -882,7 +883,11 @@ function ExtensionSettings({ showIntro, mode }: { showIntro: boolean; mode: Exte
           isExternal ? t("settings.externalExtensions.title") : localizeUi("settings.sections.personalExtensions.title")
         }
         description={
-          isExternal ? t("settings.externalExtensions.description") : t("settings.personalExtensions.empty.description")
+          isExternal
+            ? t("settings.externalExtensions.description")
+            : showIntro || emptyPersonal
+              ? undefined
+              : t("settings.personalExtensions.empty.description")
         }
         icon={isExternal ? <ShieldAlert size="0.875rem" /> : <Code2 size="0.875rem" />}
         anchorId={isExternal ? "settings-section-external-extensions" : "settings-section-personal-extensions"}

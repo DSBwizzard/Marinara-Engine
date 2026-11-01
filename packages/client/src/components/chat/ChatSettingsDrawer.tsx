@@ -255,6 +255,7 @@ import { buildRoleplayAgentSettingsOrder, hasStandaloneRoleplayAgentSettings } f
 import { extractCreatorNotesCss } from "../../lib/creator-notes-css";
 import { isLorebookScopeActiveForChat } from "../../lib/lorebook-scope";
 import { addSilentGreetingSwipes } from "../../lib/message-swipes";
+import { executeStateNavigation } from "../../lib/state-navigation";
 import { useUIStore } from "../../stores/ui.store";
 import { abortGenerationForChat, useChatStore } from "../../stores/chat.store";
 import { blurActiveChatFloatingUiControl } from "../../lib/chat-floating-ui-events";
@@ -1037,7 +1038,6 @@ export function ChatSettingsDrawer({
   const imageStyleProfiles = useUIStore((s) => s.imageStyleProfiles);
   const openRightPanel = useUIStore((s) => s.openRightPanel);
   const openAgentCatalog = useUIStore((s) => s.openAgentCatalog);
-  const setSettingsTab = useUIStore((s) => s.setSettingsTab);
   const musicPlayerSource = useUIStore((s) => s.musicPlayerSource);
   const setMusicPlayerSource = useUIStore((s) => s.setMusicPlayerSource);
   const openToolDetail = useUIStore((s) => s.openToolDetail);
@@ -1379,10 +1379,6 @@ export function ChatSettingsDrawer({
       },
     });
   }, [chat.id, conversationCommandToggles, selfieFeatureEnabled, updateMeta]);
-  const openGenerationSettings = useCallback(() => {
-    setSettingsTab("generations");
-    openRightPanel("settings");
-  }, [openRightPanel, setSettingsTab]);
   const openDownloadAgents = useCallback(() => {
     onClose();
     openRightPanel("agents");
@@ -7504,7 +7500,13 @@ export function ChatSettingsDrawer({
                       >
                         {renderAgentLorebookAttachment("illustrator")}
                         <GenerationSettingsLink
-                          onClick={openGenerationSettings}
+                          onClick={() =>
+                            executeStateNavigation({
+                              kind: "settings",
+                              tab: "generations",
+                              sectionId: "image-generation",
+                            })
+                          }
                           title={localizeUi("ui.chat.chatsettingsdrawer.openSettingsGenerations")}
                           label={localizeUi("ui.chat.chatsettingsdrawer.imageGenerationSettings")}
                           description={localizeUi(
@@ -9601,7 +9603,13 @@ export function ChatSettingsDrawer({
                     >
                       {renderAgentLorebookAttachment("illustrator")}
                       <GenerationSettingsLink
-                        onClick={openGenerationSettings}
+                        onClick={() =>
+                          executeStateNavigation({
+                            kind: "settings",
+                            tab: "generations",
+                            sectionId: "image-generation",
+                          })
+                        }
                         title={localizeUi("ui.chat.chatsettingsdrawer.openSettingsGenerations")}
                         label={localizeUi("ui.chat.chatsettingsdrawer.imageGenerationSettings")}
                         description={localizeUi(
@@ -9808,7 +9816,13 @@ export function ChatSettingsDrawer({
                           )}
                         >
                           <GenerationSettingsLink
-                            onClick={openGenerationSettings}
+                            onClick={() =>
+                              executeStateNavigation({
+                                kind: "settings",
+                                tab: "generations",
+                                sectionId: "video-generation",
+                              })
+                            }
                             title={localizeUi("ui.chat.chatsettingsdrawer.openSettingsGenerations")}
                             label={localizeUi("ui.chat.chatsettingsdrawer.videoGenerationSettings")}
                             description={localizeUi(

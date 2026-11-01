@@ -1924,6 +1924,18 @@ export function TTSConfigCard() {
             </>
           )}
 
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => void handleRefreshVoices()}
+              disabled={fetchingVoices || !canRefreshVoices}
+              className="mari-chrome-control mari-chrome-control--small text-xs"
+            >
+              <RefreshCw size="0.75rem" className={cn(fetchingVoices && "animate-spin")} />
+              {localizeUi("ui.panels.ttsconfigcard.refreshVoicesFromProvider")}
+            </button>
+          </div>
+
           {/* Voice assignment mode */}
           <FieldRow
             label={localizeUi("ui.panels.ttsconfigcard.voiceOption")}
@@ -2005,14 +2017,6 @@ export function TTSConfigCard() {
                     }}
                   />
                 )}
-                <button
-                  onClick={() => void handleRefreshVoices()}
-                  disabled={fetchingVoices || !canRefreshVoices}
-                  className="mari-chrome-control mari-chrome-control--small shrink-0 text-xs"
-                  title={localizeUi("ui.panels.ttsconfigcard.refreshVoicesFromProvider")}
-                >
-                  <RefreshCw size="0.75rem" className={cn(fetchingVoices && "animate-spin")} />
-                </button>
               </div>
               {!voicesFromProvider && source === "openai" && voices.length > 0 && (
                 <p className="text-[0.625rem] text-[var(--muted-foreground)]">
@@ -2056,18 +2060,6 @@ export function TTSConfigCard() {
               help={localizeUi("ui.panels.ttsconfigcard.assignVoicesToSpecificCharactersFromYourCharactersTab")}
             >
               <div className="space-y-2 rounded-xl border border-sky-400/15 bg-sky-400/5 p-2">
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => void handleRefreshVoices()}
-                    disabled={fetchingVoices || !canRefreshVoices}
-                    className="mari-chrome-control mari-chrome-control--small shrink-0 text-xs"
-                    title={localizeUi("ui.panels.ttsconfigcard.refreshVoicesFromProvider")}
-                  >
-                    <RefreshCw size="0.75rem" className={cn(fetchingVoices && "animate-spin")} />
-                    <span>{localizeUi("ui.panels.ttsconfigcard.refresh")}</span>
-                  </button>
-                </div>
                 {voiceAssignments.length === 0 && (
                   <p className="rounded-lg border border-dashed border-[var(--border)] px-2.5 py-2 text-[0.6875rem] leading-relaxed text-[var(--muted-foreground)]">
                     {localizeUi("ui.panels.ttsconfigcard.addACharacterVoiceToRouteTtsBySpeaker")}
@@ -2191,15 +2183,6 @@ export function TTSConfigCard() {
                       ariaLabel={localizeUi("ui.panels.ttsconfigcard.narratorVoice")}
                     />
                   )}
-                  <button
-                    type="button"
-                    onClick={() => void handleRefreshVoices()}
-                    disabled={fetchingVoices || !canRefreshVoices}
-                    className="mari-chrome-control mari-chrome-control--small shrink-0 text-xs"
-                    title={localizeUi("ui.panels.ttsconfigcard.refreshVoicesFromProvider")}
-                  >
-                    <RefreshCw size="0.75rem" className={cn(fetchingVoices && "animate-spin")} />
-                  </button>
                 </div>
               )}
               {narratorVoiceEnabled && source === "elevenlabs" && !narratorVoice && (

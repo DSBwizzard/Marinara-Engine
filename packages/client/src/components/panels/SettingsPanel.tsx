@@ -67,7 +67,7 @@ import {
   type ProfileImportWarningCopy,
   type ProfileImportWarning,
 } from "@/lib/profile-import-warnings";
-import React, { Activity, useRef, useState, useCallback, useEffect, useMemo } from "react";
+import React, { Activity, useRef, useState, useCallback, useContext, useEffect, useMemo } from "react";
 import type { TFunction } from "i18next";
 import { Trans, useTranslation, useTranslation as useUiTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -1238,6 +1238,7 @@ function TrackerPanelCardOrderSetting() {
 
 function TrackerPanelAppearanceDrawer() {
   const { t: localizeUi } = useUiTranslation();
+  const focused = useContext(SettingsFocusContext);
   const trackerPanelEnabled = useUIStore((state) => state.trackerPanelEnabled);
   const setTrackerPanelEnabled = useUIStore((state) => state.setTrackerPanelEnabled);
   const trackerPanelHideHudWidgets = useUIStore((state) => state.trackerPanelHideHudWidgets);
@@ -1263,12 +1264,14 @@ function TrackerPanelAppearanceDrawer() {
     <section className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--background)]/34 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--foreground)_8%,transparent)]">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[var(--secondary)]/70 text-[var(--primary)] ring-1 ring-[var(--border)]">
-            <TrackerPanelIcon size="0.9rem" />
-          </span>
+          {focused !== "roleplay-tracker" && (
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[var(--secondary)]/70 text-[var(--primary)] ring-1 ring-[var(--border)]">
+              <TrackerPanelIcon size="0.9rem" />
+            </span>
+          )}
           <span className="min-w-0">
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--foreground)]">
-              {localizeUi("ui.panels.trackerpanelappearancedrawer.trackerPanel")}
+              {focused !== "roleplay-tracker" && localizeUi("ui.panels.trackerpanelappearancedrawer.trackerPanel")}
               <HelpTooltip
                 text={localizeUi("ui.panels.trackerpanelappearancedrawer.controlsTheRoleplayHudSidePanelForTheFixed")}
               />
@@ -5370,6 +5373,7 @@ function AppearanceSettings({ group = "app" }: { group?: AppearanceGroup }) {
 
 function GenerationsSettings() {
   const { t: localizeUi } = useUiTranslation();
+  const focused = useContext(SettingsFocusContext);
   const { data: installedCapabilities = [], isLoading } = useInstalledCapabilityPackages();
   const openRightPanel = useUIStore((state) => state.openRightPanel);
   const openAgentCatalog = useUIStore((state) => state.openAgentCatalog);
@@ -5411,9 +5415,11 @@ function GenerationsSettings() {
           <SettingsTopic sectionId="prompt-overrides" className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)]/70 bg-[var(--background)]/35 px-3 py-2">
               <div className="min-w-0">
-                <div className="text-xs font-semibold text-[var(--foreground)]">
-                  {localizeUi("settings.sections.promptOverrides.title")}
-                </div>
+                {focused !== "prompt-overrides" && (
+                  <div className="text-xs font-semibold text-[var(--foreground)]">
+                    {localizeUi("settings.sections.promptOverrides.title")}
+                  </div>
+                )}
                 <div className="mt-0.5 text-[0.625rem] text-[var(--muted-foreground)]">
                   {localizeUi("settings.sections.promptOverrides.description")}
                 </div>

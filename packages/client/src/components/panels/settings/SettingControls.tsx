@@ -104,49 +104,64 @@ export function SettingsSection({
   const localize = useLocalizedUiText();
   const localizedDescription = localizeStringNode(description, localize);
   const hidden = useSettingsTopicHidden(anchorId);
+  const focused = useContext(SettingsFocusContext);
+  const repeatedTitle = !!focused && anchorId === `settings-section-${focused}`;
+  const showHeader = !repeatedTitle || !!(localizedDescription || help || headerAction);
 
   return (
     <section
       id={anchorId}
       hidden={hidden}
+      aria-label={repeatedTitle ? localize(title) : undefined}
       className={cn(
         "overflow-hidden rounded-lg border bg-[var(--background)]/35 shadow-[inset_0_1px_0_color-mix(in_srgb,var(--foreground)_8%,transparent)]",
         tone === "danger" ? "border-[var(--destructive)]/30 bg-[var(--destructive)]/5" : "border-[var(--border)]/70",
         className,
       )}
     >
-      <div className="flex items-start gap-2 px-3 py-2.5">
-        {icon && (
-          <span
-            className={cn(
-              "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md ring-1",
-              tone === "danger"
-                ? "bg-[var(--destructive)]/10 text-[var(--destructive)] ring-[var(--destructive)]/25"
-                : "bg-[var(--secondary)]/70 text-[var(--marinara-chat-chrome-button-text-active)] ring-[var(--border)]",
-            )}
-          >
-            {icon}
-          </span>
-        )}
-        <div className="min-w-0 flex-1">
-          <div
-            className={cn(
-              "inline-flex items-center gap-1 text-xs font-semibold",
-              tone === "danger" ? "text-[var(--destructive)]" : "text-[var(--marinara-chat-chrome-panel-title)]",
-            )}
-          >
-            {localize(title)}
-            {help && <HelpTooltip text={localize(help)} />}
-          </div>
-          {localizedDescription && (
-            <div className="mt-1 text-[0.625rem] leading-relaxed text-[var(--marinara-chat-chrome-panel-muted)]">
-              {localizedDescription}
-            </div>
+      {showHeader && (
+        <div className="flex items-start gap-2 px-3 py-2.5">
+          {!repeatedTitle && icon && (
+            <span
+              className={cn(
+                "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md ring-1",
+                tone === "danger"
+                  ? "bg-[var(--destructive)]/10 text-[var(--destructive)] ring-[var(--destructive)]/25"
+                  : "bg-[var(--secondary)]/70 text-[var(--marinara-chat-chrome-button-text-active)] ring-[var(--border)]",
+              )}
+            >
+              {icon}
+            </span>
           )}
+          <div className="min-w-0 flex-1">
+            {(!repeatedTitle || help) && (
+              <div
+                className={cn(
+                  "inline-flex items-center gap-1 text-xs font-semibold",
+                  tone === "danger" ? "text-[var(--destructive)]" : "text-[var(--marinara-chat-chrome-panel-title)]",
+                )}
+              >
+                {!repeatedTitle && localize(title)}
+                {help && <HelpTooltip text={localize(help)} />}
+              </div>
+            )}
+            {localizedDescription && (
+              <div
+                className={cn(
+                  "text-[0.625rem] leading-relaxed text-[var(--marinara-chat-chrome-panel-muted)]",
+                  (!repeatedTitle || help) && "mt-1",
+                )}
+              >
+                {localizedDescription}
+              </div>
+            )}
+          </div>
+          {headerAction && <div className="shrink-0">{headerAction}</div>}
         </div>
-        {headerAction && <div className="shrink-0">{headerAction}</div>}
+      )}
+      <div className={cn("px-3 pb-3 pt-2.5", showHeader && "border-t border-[var(--border)]/60", contentClassName)}>
+        {children}
       </div>
-      <div className={cn("border-t border-[var(--border)]/60 px-3 pb-3 pt-2.5", contentClassName)}>{children}</div>
     </section>
   );
 }
