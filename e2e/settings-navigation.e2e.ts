@@ -236,9 +236,9 @@ test("Appearance lists all nine topics and retains every control in focused and 
 test("Appearance search opens Roleplay and Game topics without choosing a mode", async ({ page }) => {
   const pane = page.locator(".mari-settings-panel-chrome");
   for (const [query, id] of [
-    ["Tracker Panel", "roleplay-tracker"],
+    ["Roleplay Presentation", "roleplay-messages"],
     ["Game Presentation", "game-presentation"],
-  ]) {
+  ] as const) {
     const search = pane.getByRole("searchbox", { name: "Search all settings", exact: true });
     await search.fill(query);
     await pane
