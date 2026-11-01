@@ -28,6 +28,7 @@ type PromptOverridesEditorProps = {
   title?: string;
   help?: string;
   keys?: readonly string[];
+  excludeKeys?: readonly string[];
   preferredKey?: string;
   defaultOpen?: boolean;
 };
@@ -114,6 +115,7 @@ export function PromptOverridesEditor({
   title = "Prompt Overrides",
   help = "Global templates for registered prompt builders, including the conversation selfie prompt writer.",
   keys,
+  excludeKeys,
   preferredKey = PREFERRED_PROMPT_KEY,
   defaultOpen = false,
 }: PromptOverridesEditorProps) {
@@ -155,21 +157,29 @@ export function PromptOverridesEditor({
 
       {hasOpened && (
         <div id={contentId} hidden={!isOpen} className="border-t border-[var(--border)]/70 p-3 pt-2.5">
-          <PromptOverridesEditorBody keys={keys} preferredKey={preferredKey} />
+          <PromptOverridesEditorBody keys={keys} excludeKeys={excludeKeys} preferredKey={preferredKey} />
         </div>
       )}
     </section>
   );
 }
 
-function PromptOverridesEditorBody({ keys, preferredKey }: { keys?: readonly string[]; preferredKey: string }) {
+function PromptOverridesEditorBody({
+  keys,
+  excludeKeys,
+  preferredKey,
+}: {
+  keys?: readonly string[];
+  excludeKeys?: readonly string[];
+  preferredKey: string;
+}) {
   const { t: localizeUi } = useUiTranslation();
   const { data: entries = [], isLoading: loadingEntries, isError: listFailed } = usePromptOverrides();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const keySet = useMemo(() => (keys ? new Set(keys) : null), [keys]);
   const filteredEntries = useMemo(
-    () => (keySet ? entries.filter((entry) => keySet.has(entry.key)) : entries),
-    [entries, keySet],
+    () => entries.filter((entry) => (!keySet || keySet.has(entry.key)) && !excludeKeys?.includes(entry.key)),
+    [entries, keySet, excludeKeys],
   );
   const selectedEntry = useMemo(
     () => filteredEntries.find((entry) => entry.key === selectedKey),

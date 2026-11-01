@@ -1675,6 +1675,7 @@ export function TTSConfigCard() {
 
   return (
     <div
+      id="settings-control-text-to-speech"
       data-component="TTSConfigCard"
       className={cn(
         "rounded-xl border border-sky-400/20 bg-gradient-to-br from-sky-400/5 to-blue-500/5 p-3 transition-all",
@@ -1727,6 +1728,9 @@ export function TTSConfigCard() {
           />
 
           <button
+            data-settings-focus
+            type="button"
+            aria-expanded={expanded}
             onClick={() => setExpanded((v) => !v)}
             className="mari-chrome-control mari-chrome-control--small h-8 min-h-0 w-8 p-0"
             title={

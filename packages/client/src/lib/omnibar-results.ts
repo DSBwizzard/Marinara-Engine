@@ -436,8 +436,9 @@ export function buildOmnibarControlResults({
       // A description that only repeats the title ("Theme" under Theme) is left out.
       description: (() => {
         const path =
-          (setting.controlId && setting.sectionId ? settingsLocationPath(setting.sectionId, localize) : null) ??
-          localize(setting.sectionLabel);
+          (setting.controlId && setting.sectionId
+            ? settingsLocationPath(setting.sectionId, localize, setting.controlId)
+            : null) ?? localize(setting.sectionLabel);
         const explanation = localizeOmnibarSettingDescription(setting, localize, t);
         return explanation === title ? path : `${path} · ${explanation}`;
       })(),

@@ -10,32 +10,31 @@ The panel has six tabs. The table below shows what each tab controls.
 
 | Tab | What you set there |
 | --- | --- |
-| **General** | App behavior, notifications, responses, input, text rules, and game playback. |
-| **Appearance** | Theme, colors, fonts, chat layout, motion, and backgrounds. |
-| **Generations** | Image and video defaults, and reusable prompt templates. |
-| **Addons** | Professor Mari's sandboxed Personal Extension drafts, optionally unlocked External Extensions, and custom themes. |
-| **Imports** | Restore full profiles and import from other apps. |
-| **Advanced** | Admin access, optional feature switches, updates, message tools, backups, and destructive resets. |
+| **General** | App behavior, Search and Professor Mari, notifications, responses, and input. |
+| **Appearance** | Theme library, colors, fonts, text rules, chat layout, game playback, motion, and backgrounds. |
+| **Images & Video** | Image and video defaults, and reusable prompt templates. |
+| **Addons** | Professor Mari's sandboxed Personal Extension drafts and optionally unlocked External Extensions. |
+| **Data** | Import, export, backups, storage, and game assets. |
+| **Advanced** | Admin access, optional feature switches, updates, message tools, and destructive resets. |
 
 Here is where to read more about each tab:
 
 - **General**: covered on this page (see the sections below).
-- **Appearance**: see [Appearance Settings](../appearance/appearance-settings.md).
-- **Generations**: see [Style Profiles](../media/style-profiles.md) and [Scene Video](../media/scene-video.md).
-- **Addons**: see [Personal Extensions](../extending/personal-extensions.md) and [Custom CSS Themes](../appearance/custom-css-themes.md).
-- **Imports**: see [Importing from SillyTavern](../data/importing-from-sillytavern.md) and [Backup and Restore](../data/backup-and-restore.md).
+- **Appearance**: see [Appearance Settings](../appearance/appearance-settings.md) and [Custom CSS Themes](../appearance/custom-css-themes.md).
+- **Images & Video**: see [Style Profiles](../media/style-profiles.md) and [Scene Video](../media/scene-video.md).
+- **Addons**: see [Personal Extensions](../extending/personal-extensions.md).
+- **Data**: see [Importing from SillyTavern](../data/importing-from-sillytavern.md) and [Backup and Restore](../data/backup-and-restore.md).
 - **Advanced**: see the **Message Tools** section below, [Feature Switches](../configuration/features.md), plus [Upgrading Marinara Engine](../UPGRADING.md), [Remote Access](../REMOTE_ACCESS.md), and [Clearing Your Data](../data/clearing-data.md).
 
 ## Settings, General tab
 
-The **General** tab holds six sections. This page owns two of them in full: **App Behavior** and **Text Rules**. The others are summarized here and covered in detail in their own guides.
+The **General** tab holds five topics. **App Behavior** is covered below. Text rules are in **Appearance > Text & Scale**, and Game playback is in **Appearance > Game Presentation**.
 
 - **App Behavior**: language, delete safety, and show/hide toggles. Covered below.
 - **Notifications**: notification sounds plus separate browser and Android app controls. Upload a **Custom sound** in MP3, WAV, OGG, M4A/MP4, or WebM format (up to 10 MB) to replace Marinara's built-in tone for every device connected to this server. You can preview, replace, or remove it at any time; an unreadable custom file falls back to the built-in tone, and the file is included in backups and profile exports. **Background Notifications** cover autonomous Conversation messages, while **Generation Completion Notifications** cover replies you start manually in Conversation, Roleplay, and Game modes. Both work while Marinara remains open but unfocused, and message contents stay hidden.
 - **Responses**: how replies stream, save, and paginate. See [Sending and Streaming Messages](../chats/sending-and-streaming.md).
 - **Input & Editing**: message input and fast edit controls. See [Message Actions](../chats/messages.md).
-- **Text Rules**: formatting applied to chat text. Covered below.
-- **Game Playback**: Game mode reading and navigation.
+- **Search and Professor Mari**: opens their existing settings in Search.
 
 ## App Behavior
 
@@ -65,7 +64,7 @@ This section is at **Settings** > **General** > **App Behavior**. It controls da
 
 ## Text Rules
 
-This section is at **Settings** > **General** > **Text Rules**. These rules change how your chat text is handled. **Bold dialogue in quotes** and **Convert LaTeX symbols** are display-only, so they never change your saved messages. **Quote style** is different: it rewrites the actual quotation marks in text you type and save.
+This section is at **Settings** > **Appearance** > **Text & Scale**. These rules change how your chat text is handled. **Bold dialogue in quotes** and **Convert LaTeX symbols** are display-only, so they never change your saved messages. **Quote style** is different: it rewrites the actual quotation marks in text you type and save.
 
 ### Bold dialogue in quotes
 
@@ -138,7 +137,9 @@ The **Message Tools** section is at **Settings** > **Advanced** > **Message Tool
 | **Include private notes in exports** | Adds your private message notes to JSONL and text chat exports. Keep it off when you share a transcript. | [Exporting and Importing Chats](../chats/export-import.md) |
 | **Debug mode** | Logs model payloads in the server console for support. | [Troubleshooting](../TROUBLESHOOTING.md) |
 
-The rest of the **Advanced** tab is covered elsewhere. See [Upgrading Marinara Engine](../UPGRADING.md) for **Updates**, [Remote Access](../REMOTE_ACCESS.md) for **Admin Access**, [Backup and Restore](../data/backup-and-restore.md) for **Backup & Export**, and [Clearing Your Data](../data/clearing-data.md) for **Danger Zone**.
+The rest of the **Advanced** tab is covered elsewhere. See [Upgrading Marinara Engine](../UPGRADING.md) for **Updates**, [Remote Access](../REMOTE_ACCESS.md) for **Admin Access**, and [Clearing Your Data](../data/clearing-data.md) for **Danger Zone**.
+
+**Backup & Export** and **Storage Optimization** are in **Data**. See [Backup and Restore](../data/backup-and-restore.md).
 
 ## How settings sync across devices
 

@@ -178,7 +178,7 @@ test("Search opened normally keeps its settings-button focus and Escape behavior
   await expect(opener).toBeFocused();
 });
 
-test("Appearance lists all nine topics and retains every control in focused and Show all views", async ({
+test("Appearance lists its topics and retains every control in focused and Show all views", async ({
   page,
 }, testInfo) => {
   const pane = page.locator(".mari-settings-panel-chrome");
@@ -186,7 +186,7 @@ test("Appearance lists all nine topics and retains every control in focused and 
   const modes = pane.getByRole("group", { name: "Appearance by chat mode", exact: true });
   await pane.getByRole("tab", { name: "Appearance", exact: true }).click();
   const topics = pane.getByRole("navigation", { name: "Settings topics", exact: true }).getByRole("button");
-  await expect(topics).toHaveCount(9);
+  await expect(topics).toHaveCount(10);
   expect(await topics.evaluateAll((buttons) => buttons.map((button) => button.id))).toEqual(
     sections.map((section) => `settings-topic-${section.id}`),
   );
@@ -229,7 +229,7 @@ test("Appearance lists all nine topics and retains every control in focused and 
     await pane.getByRole("button", { name: "Back to topics", exact: true }).focus();
     await page.keyboard.press("Enter");
     await expect(pane.locator(`#settings-topic-${section.id}`)).toBeFocused();
-    await expect(topics).toHaveCount(9);
+    await expect(topics).toHaveCount(10);
   }
 });
 

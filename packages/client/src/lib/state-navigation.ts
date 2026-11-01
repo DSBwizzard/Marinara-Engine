@@ -4,7 +4,7 @@ import { useChatStore } from "../stores/chat.store";
 import { isMobileShellViewport, useUIStore, type HomeRequest } from "../stores/ui.store";
 import { requestProfessorMariOpen } from "./professor-mari-open";
 import type { ProfessorMariNavigationTarget } from "./professor-mari-navigation";
-import { isOmnibarSettingsTarget } from "./settings-registry";
+import { isOmnibarSettingsTarget, SETTINGS_SEARCHABLE_CONTROLS } from "./settings-registry";
 
 const DISCORD_INVITE_URL = "https://discord.com/invite/KdAkTg94ME";
 const SUPPORT_URL = "https://ko-fi.com/marinara_spaghetti";
@@ -21,6 +21,33 @@ function openHomeWith(request: HomeRequest) {
   ui.closeAllDetails();
   ui.closeRightPanel();
   ui.requestHome(request);
+}
+
+/** Connections and its voice card load separately; focus once the requested control is visible. */
+function focusConnectionSetting(controlId: string) {
+  const observer = new MutationObserver(reveal);
+  const timeout = window.setTimeout(() => observer.disconnect(), 5_000);
+  function stop() {
+    observer.disconnect();
+    window.clearTimeout(timeout);
+  }
+  function reveal() {
+    const ui = useUIStore.getState();
+    if (!ui.rightPanelOpen || ui.rightPanel !== "connections") return stop();
+    const anchor = document.getElementById(`settings-control-${controlId}`);
+    if (!anchor?.getClientRects().length) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    anchor.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+    anchor.querySelector<HTMLElement>("[data-settings-focus]")?.focus({ preventScroll: true });
+    stop();
+  }
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["hidden", "style"],
+  });
+  reveal();
 }
 
 export function executeStateNavigation(target: ProfessorMariNavigationTarget): boolean {
@@ -53,6 +80,13 @@ export function executeStateNavigation(target: ProfessorMariNavigationTarget): b
     // Q2: these live in the omnibar's settings view, which keeps the omnibar open.
     ui.openOmnibarSettings(target.controlId ?? null);
     return true;
+  } else if (
+    target.kind === "settings" &&
+    target.controlId &&
+    SETTINGS_SEARCHABLE_CONTROLS.some((control) => control.id === target.controlId && control.home)
+  ) {
+    ui.openRightPanel("connections");
+    focusConnectionSetting(target.controlId);
   } else if (target.kind === "settings") {
     ui.setSettingsTab(target.tab);
     ui.setSettingsTargetControlId(target.controlId ?? null);

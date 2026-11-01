@@ -43,7 +43,7 @@ Only one custom theme can be active at a time. You can keep as many themes in yo
 ## Where to find the Theme Library
 
 1. Open **Settings**.
-2. Open the **Addons** tab.
+2. Open the **Appearance** tab.
 3. Find the **Theme Library** section.
 
 The section is titled **Theme Library** and reads "Create, import, activate, edit, export, or remove custom CSS themes."

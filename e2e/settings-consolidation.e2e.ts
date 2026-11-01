@@ -59,7 +59,7 @@ test("Focused sections keep one title and restore section headings in Show all",
   await expect(pane.locator("#settings-section-application button").first()).toBeVisible();
   await pane.getByRole("button", { name: "Show all", exact: true }).click();
   await expect(pane.locator("#settings-section-application").getByText("App Behavior", { exact: true })).toBeVisible();
-  await pane.getByRole("tab", { name: "Advanced", exact: true }).click();
+  await pane.getByRole("tab", { name: "Data", exact: true }).click();
   await pane.locator("#settings-topic-backup-export").click();
   await expect(pane.getByText("Backup & Export", { exact: true })).toHaveCount(1);
   await expect(pane.locator("#settings-section-backup-export button").first()).toBeVisible();

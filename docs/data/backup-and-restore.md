@@ -11,7 +11,7 @@ Marinara gives you two save options. They live in different places and do differ
 
 If you just want one safe copy of everything, use **Download Backup**. Use **Export Profile** when you want a smaller file or a version other roleplay tools can read.
 
-Both save options live in **Settings** on the **Advanced** tab, in the **Backup & Export** section.
+Both save options live in **Settings** on the **Data** tab, in the **Backup & Export** section.
 
 ## Access on the same device or another device
 
@@ -24,7 +24,7 @@ From a phone, tablet, or any other device, backup and restore need the **Admin A
 **Download Backup** creates one **.zip** file with your database, your settings, and all your media folders (avatars, sprites, backgrounds, gallery images, fonts, your custom notification sound, and more).
 
 1. Open **Settings**.
-2. Go to the **Advanced** tab.
+2. Go to the **Data** tab.
 3. Find the **Backup & Export** section.
 4. Click **Download Backup**.
 5. The button shows **Creating backup…** while it works.
@@ -85,7 +85,7 @@ Choose **Compatible JSON** only when you want to move characters or lorebooks to
 To put a saved profile or a **Download Backup** archive back, use **Import Profile**. It lives on a different tab from the save tools.
 
 1. Open **Settings**.
-2. Go to the **Imports** tab.
+2. Go to the **Data** tab.
 3. Find the **Profile & Marinara** section.
 4. Click **Import Profile (JSON/ZIP)**.
 5. Pick your file. It can be a `marinara-profile.json`, a `marinara-profile.zip`, or a full **Download Backup** **.zip**.

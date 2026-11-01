@@ -24,7 +24,7 @@ To learn where your data lives and how to save a copy, see [Backing Up and Resto
 Upgrades are safe, but a backup is cheap insurance. Make one before any large jump between versions.
 
 1. Open **Settings**.
-2. Go to the **Advanced** tab.
+2. Go to the **Data** tab.
 3. Find the **Backup & Export** section.
 4. Click **Download Backup**.
 5. Save the `.zip` file somewhere safe.

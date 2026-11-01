@@ -714,7 +714,7 @@ test("Art scale sliders stay interactive at the largest display size", async ({ 
 test("custom theme live preview batches stylesheet updates while typing", async ({ page }) => {
   await page.goto("/");
   await clickTopbarPanel(page, "settings");
-  await page.getByRole("tab", { name: "Addons" }).click();
+  await page.getByRole("tab", { name: "Appearance" }).click();
   await page.getByRole("button", { name: "Show all", exact: true }).click();
   await page.getByRole("button", { name: "Create Theme" }).click();
 
@@ -8593,7 +8593,10 @@ test("legacy browser records are cleaned while extension imports stay locked", a
   await expect(page.getByRole("button", { name: "Import Extension Folder" })).toHaveCount(0);
   await expect(page.getByText("External Extensions", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Supported local formats", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Theme Library", { exact: true })).toBeVisible();
+  await expect(page.getByText("Theme Library", { exact: true })).toBeHidden();
+  await page.getByRole("tab", { name: "Appearance", exact: true }).click();
+  await page.locator("#settings-topic-theme-library").click();
+  await expect(page.locator("#settings-section-theme-library")).toBeVisible();
   await expect(page.getByText("Legacy Extension Cleanup", { exact: true })).toHaveCount(0);
   await expect(page.getByText(/Extensions have been removed/i)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Import CSS Extension/i })).toHaveCount(0);
@@ -19633,7 +19636,7 @@ test("Settings profile import reuses its preview upload and skips one invalid as
   try {
     await page.goto("/");
     await clickTopbarPanel(page, "settings");
-    await page.getByRole("tab", { name: "Imports", exact: true }).click();
+    await page.getByRole("tab", { name: "Data", exact: true }).click();
     await page.getByRole("button", { name: "Show all", exact: true }).click();
     await page.locator('input[type="file"][accept*="application/zip"]').setInputFiles({
       name: `profile-import-${suffix}.json`,

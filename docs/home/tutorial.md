@@ -29,7 +29,7 @@ The tour has 18 steps. Here they are in order, with the exact title of each card
 13. **Home: Your Story Hub** Goes back to the Home screen and highlights its top part, with the buttons that start a new chat. The card explains that Home is where you continue a recent chat, start a new one and arrange your widgets.
 14. **Ask Me Where Things Are** Highlights the search bar at the top of Home. On a phone, the card tells you to pull down from the top bar instead.
 15. **Guides and Home Controls** Highlights the **Documentation**, **Tutorial**, **FAQ** and **Widgets** bookmarks on Home.
-16. **Migrating from SillyTavern?** Highlights the **Settings** button again and opens **Settings** to the **Imports** tab.
+16. **Migrating from SillyTavern?** Highlights the **Settings** button again and opens **Settings** to the **Data** tab.
 17. **You're All Set!** Highlights the **Connections** panel button one more time.
 18. **One Last Thing: Guide Language** Highlights the **Documentation** bookmark. This closing card has a **Documentation** button and a **Documentation Language** list. Pick the language you want the in-app guides in. Guides that are not translated yet show in English.
 

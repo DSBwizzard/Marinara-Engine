@@ -40,11 +40,13 @@ import {
   isOmnibarSettingsTarget,
   searchSettings,
   settingsControlDescription,
+  settingsLocationPath,
   settingsControlLabel,
   type SettingsSearchResult,
   type SettingsSectionId,
   type SettingsTabId,
 } from "../../lib/settings-registry";
+import { executeStateNavigation } from "../../lib/state-navigation";
 import { cn, copyToClipboard } from "../../lib/utils";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -1534,6 +1536,15 @@ export function SettingsPanel() {
         useUIStore.getState().openOmnibarSettings(result.type === "control" ? result.control.id : null);
         return;
       }
+      if (result.type === "control" && result.control.home) {
+        executeStateNavigation({
+          kind: "settings",
+          tab: section.tab,
+          sectionId: section.id,
+          controlId: result.control.id,
+        });
+        return;
+      }
       setSettingsTab(section.tab);
       setFocusedSectionId(section.id);
       setShowAll(false);
@@ -1704,7 +1715,6 @@ export function SettingsPanel() {
           {searchResults.length ? (
             <div className="divide-y divide-[var(--border)]/60">
               {searchResults.map((result) => {
-                const tab = TABS.find((entry) => entry.id === result.section.tab)!;
                 const label =
                   result.type === "control" ? settingsControlLabel(result.control, t) : localize(result.section.label);
                 const description =
@@ -1720,7 +1730,11 @@ export function SettingsPanel() {
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block text-[0.6875rem] text-[var(--muted-foreground)]">
-                        {t(tab.labelKey)} / {localize(result.section.label)}
+                        {settingsLocationPath(
+                          result.section.id,
+                          localize,
+                          result.type === "control" ? result.control.id : undefined,
+                        )}
                       </span>
                       <span className="mt-1 block text-sm font-semibold text-[var(--foreground)]">
                         <SettingsSearchHighlight text={label} query={settingsSearch} />
@@ -2291,7 +2305,7 @@ function DocsLanguageSetting() {
 
 function GeneralSettings() {
   const { t: localizeUi } = useUiTranslation();
-  const { t, i18n: localization } = useTranslation();
+  const { t } = useTranslation();
   const localize = useLocalizedUiText();
   const { data: installedCapabilities = [] } = useInstalledCapabilityPackages();
   const musicDjInstalled = installedCapabilities.some(
@@ -2303,14 +2317,10 @@ function GeneralSettings() {
   const setEnableStreaming = useUIStore((s) => s.setEnableStreaming);
   const streamingSpeed = useUIStore((s) => s.streamingSpeed);
   const setStreamingSpeed = useUIStore((s) => s.setStreamingSpeed);
-  const gameInstantTextReveal = useUIStore((s) => s.gameInstantTextReveal);
-  const setGameInstantTextReveal = useUIStore((s) => s.setGameInstantTextReveal);
+
   const gameMiddleMouseNav = useUIStore((s) => s.gameMiddleMouseNav);
   const setGameMiddleMouseNav = useUIStore((s) => s.setGameMiddleMouseNav);
-  const gameTextSpeed = useUIStore((s) => s.gameTextSpeed);
-  const setGameTextSpeed = useUIStore((s) => s.setGameTextSpeed);
-  const gameAutoPlayDelay = useUIStore((s) => s.gameAutoPlayDelay);
-  const setGameAutoPlayDelay = useUIStore((s) => s.setGameAutoPlayDelay);
+
   const enterToSendRP = useUIStore((s) => s.enterToSendRP);
   const setEnterToSendRP = useUIStore((s) => s.setEnterToSendRP);
   const enterToSendConvo = useUIStore((s) => s.enterToSendConvo);
@@ -2329,14 +2339,7 @@ function GeneralSettings() {
   const setAchievementsEnabled = useUIStore((s) => s.setAchievementsEnabled);
   const messagesPerPage = useUIStore((s) => s.messagesPerPage);
   const setMessagesPerPage = useUIStore((s) => s.setMessagesPerPage);
-  const boldDialogue = useUIStore((s) => s.boldDialogue);
-  const setBoldDialogue = useUIStore((s) => s.setBoldDialogue);
-  const disableInlineNameGradients = useUIStore((s) => s.disableInlineNameGradients);
-  const setDisableInlineNameGradients = useUIStore((s) => s.setDisableInlineNameGradients);
-  const quoteFormat = useUIStore((s) => s.quoteFormat);
-  const setQuoteFormat = useUIStore((s) => s.setQuoteFormat);
-  const convertLatexSymbols = useUIStore((s) => s.convertLatexSymbols);
-  const setConvertLatexSymbols = useUIStore((s) => s.setConvertLatexSymbols);
+
   const loadRemoteMessageImages = useUIStore((s) => s.loadRemoteMessageImages);
   const setLoadRemoteMessageImages = useUIStore((s) => s.setLoadRemoteMessageImages);
   const trimIncompleteModelOutput = useUIStore((s) => s.trimIncompleteModelOutput);
@@ -2400,6 +2403,14 @@ function GeneralSettings() {
             disabled={!musicDjInstalled}
           />
         </div>
+
+        <ToggleSetting
+          anchorId={getSettingsControlAnchorId("load-remote-message-images")}
+          label={localizeUi("settings.controls.loadRemoteMessageImages.label")}
+          checked={loadRemoteMessageImages}
+          onChange={setLoadRemoteMessageImages}
+          help={localizeUi("settings.controls.loadRemoteMessageImages.help")}
+        />
       </SettingsSection>
 
       <SettingsSection
@@ -2598,151 +2609,14 @@ function GeneralSettings() {
             help={localizeUi("settings.controls.doubleClickEdit.help")}
           />
         </div>
-      </SettingsSection>
 
-      <SettingsSection
-        title={localizeUi("settings.sections.textRules.title")}
-
-        icon={<FileText size="0.875rem" />}
-        {...getSettingsSectionAnchorProps("text-rules")}
-      >
-        <div className="flex flex-col gap-2.5">
-          <ToggleSetting
-            anchorId={getSettingsControlAnchorId("bold-dialogue")}
-            label={localizeUi("settings.controls.boldDialogue.label")}
-            checked={boldDialogue ?? true}
-            onChange={setBoldDialogue}
-            help={localizeUi("settings.controls.boldDialogue.help")}
-          />
-          <ToggleSetting
-            anchorId={getSettingsControlAnchorId("convert-latex-symbols")}
-            label={localizeUi("settings.controls.convertLatex.label")}
-            checked={convertLatexSymbols}
-            onChange={setConvertLatexSymbols}
-            help={localizeUi("ui.panels.generalsettings.turnsCommonModelWrittenLatexCommandsLikeRightarrowNeq")}
-          />
-          <ToggleSetting
-            anchorId={getSettingsControlAnchorId("load-remote-message-images")}
-            label={localizeUi("settings.controls.loadRemoteMessageImages.label")}
-            checked={loadRemoteMessageImages}
-            onChange={setLoadRemoteMessageImages}
-            help={localizeUi("settings.controls.loadRemoteMessageImages.help")}
-          />
-          <ToggleSetting
-            anchorId={getSettingsControlAnchorId("disable-inline-name-gradients")}
-            label={localizeUi("settings.controls.disableInlineNameGradients.label")}
-            checked={disableInlineNameGradients ?? false}
-            onChange={setDisableInlineNameGradients}
-            help={localizeUi("settings.controls.disableInlineNameGradients.help")}
-          />
-          <div
-            id={getSettingsControlAnchorId("quote-style")}
-            className="flex scroll-mt-3 flex-col gap-1.5 rounded-lg p-1 transition-colors hover:bg-[var(--accent)]/50"
-          >
-            <div className="flex items-center gap-2">
-              <span className="text-xs">{localize("Quote style")}</span>
-              <HelpTooltip text={localizeUi("settings.help.quoteStyle")} />
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              {QUOTE_FORMAT_OPTIONS.map((option) => {
-                const active = quoteFormat === option.id;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setQuoteFormat(option.id)}
-                    className={SETTINGS_CHOICE_CARD_CLASS}
-                  >
-                    <span className="font-semibold">{localize(option.label)}</span>
-                    <span className="text-[0.625rem] opacity-80">{option.sample}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </SettingsSection>
-
-      <SettingsSection
-        title={localizeUi("settings.sections.gamePlayback.title")}
-
-        icon={<ScrollText size="0.875rem" />}
-        {...getSettingsSectionAnchorProps("game-playback")}
-      >
-        <div className="flex flex-col gap-2.5">
-          <ToggleSetting
-            anchorId={getSettingsControlAnchorId("game-instant-text-reveal")}
-            label={localizeUi("settings.controls.gameInstantText.label")}
-            checked={gameInstantTextReveal}
-            onChange={setGameInstantTextReveal}
-            help={localizeUi("settings.controls.gameInstantText.help")}
-          />
-          <ToggleSetting
-            anchorId={getSettingsControlAnchorId("game-middle-mouse-navigation")}
-            label={localizeUi("settings.controls.gameMouseNavigation.label")}
-            checked={gameMiddleMouseNav}
-            onChange={setGameMiddleMouseNav}
-            help={localizeUi("settings.controls.gameMouseNavigation.help")}
-          />
-
-          {!gameInstantTextReveal && (
-            <label
-              id={getSettingsControlAnchorId("game-narration-speed")}
-              className="flex scroll-mt-3 flex-col gap-1.5 rounded-lg p-1 transition-colors hover:bg-[var(--accent)]/50"
-            >
-              <div className="flex items-center gap-2">
-                <span className="text-xs">{localize("Game narration speed")}</span>
-                <span className="text-xs tabular-nums text-[var(--muted-foreground)]">{gameTextSpeed}</span>
-                <HelpTooltip text={localizeUi("settings.help.gameNarrationSpeed")} />
-              </div>
-              <input
-                type="range"
-                min={1}
-                max={100}
-                step={1}
-                value={gameTextSpeed}
-                onChange={(e) => setGameTextSpeed(Number(e.target.value))}
-                className="w-full accent-[var(--primary)]"
-              />
-              <div className="flex justify-between text-[0.625rem] text-[var(--muted-foreground)]">
-                <span>{localize("Slow")}</span>
-                <span>{localize("Fast")}</span>
-              </div>
-            </label>
-          )}
-
-          <label
-            id={getSettingsControlAnchorId("game-auto-play-delay")}
-            className="flex scroll-mt-3 flex-col gap-1.5 rounded-lg p-1 transition-colors hover:bg-[var(--accent)]/50"
-          >
-            <div className="flex items-center gap-2">
-              <span className="text-xs">{localize("Game auto-play segment delay")}</span>
-              <span className="text-xs tabular-nums text-[var(--muted-foreground)]">
-                {t("settings.units.secondsShort", {
-                  value: new Intl.NumberFormat(localization.resolvedLanguage ?? localization.language, {
-                    minimumFractionDigits: 1,
-                    maximumFractionDigits: 1,
-                  }).format(gameAutoPlayDelay / 1000),
-                })}
-              </span>
-              <HelpTooltip text={localizeUi("settings.help.gameAutoPlaySegmentDelay")} />
-            </div>
-            <input
-              type="range"
-              min={200}
-              max={5000}
-              step={100}
-              value={gameAutoPlayDelay}
-              onChange={(e) => setGameAutoPlayDelay(Number(e.target.value))}
-              className="w-full accent-[var(--primary)]"
-            />
-            <div className="flex justify-between text-[0.625rem] text-[var(--muted-foreground)]">
-              <span>{t("settings.common.short")}</span>
-              <span>{t("settings.common.long")}</span>
-            </div>
-          </label>
-        </div>
+        <ToggleSetting
+          anchorId={getSettingsControlAnchorId("game-middle-mouse-navigation")}
+          label={localizeUi("settings.controls.gameMouseNavigation.label")}
+          checked={gameMiddleMouseNav}
+          onChange={setGameMiddleMouseNav}
+          help={localizeUi("settings.controls.gameMouseNavigation.help")}
+        />
       </SettingsSection>
     </div>
   );
@@ -3009,7 +2883,10 @@ function VideoGenerationSettings() {
             </div>
           </div>
 
-          <div className="rounded-lg bg-[var(--background)]/55 p-3 ring-1 ring-[var(--border)]">
+          <div
+            id={getSettingsControlAnchorId("video-call-clips")}
+            className="rounded-lg bg-[var(--background)]/55 p-3 ring-1 ring-[var(--border)]"
+          >
             <div className="mb-2 flex items-center gap-1 text-xs font-medium text-[var(--foreground)]">
               {localizeUi("ui.panels.videogenerationsettings.conversationCallClips")}
               <HelpTooltip
@@ -3419,6 +3296,37 @@ function ChatWidgetStylePreview({
 }
 
 function AppearanceSettings() {
+  const localize = useLocalizedUiText();
+  const { t, i18n: localization } = useTranslation();
+
+  const setGameAutoPlayDelay = useUIStore((s) => s.setGameAutoPlayDelay);
+
+  const gameAutoPlayDelay = useUIStore((s) => s.gameAutoPlayDelay);
+
+  const setGameTextSpeed = useUIStore((s) => s.setGameTextSpeed);
+
+  const gameTextSpeed = useUIStore((s) => s.gameTextSpeed);
+
+  const setGameInstantTextReveal = useUIStore((s) => s.setGameInstantTextReveal);
+
+  const gameInstantTextReveal = useUIStore((s) => s.gameInstantTextReveal);
+
+  const setConvertLatexSymbols = useUIStore((s) => s.setConvertLatexSymbols);
+
+  const convertLatexSymbols = useUIStore((s) => s.convertLatexSymbols);
+
+  const setQuoteFormat = useUIStore((s) => s.setQuoteFormat);
+
+  const quoteFormat = useUIStore((s) => s.quoteFormat);
+
+  const setDisableInlineNameGradients = useUIStore((s) => s.setDisableInlineNameGradients);
+
+  const disableInlineNameGradients = useUIStore((s) => s.disableInlineNameGradients);
+
+  const setBoldDialogue = useUIStore((s) => s.setBoldDialogue);
+
+  const boldDialogue = useUIStore((s) => s.boldDialogue);
+
   const { t: localizeUi } = useUiTranslation();
   const focused = useContext(SettingsFocusContext);
   const seasonalThemesDisabled = useUIStore((s) => s.seasonalThemesDisabled);
@@ -4195,6 +4103,9 @@ function AppearanceSettings() {
             </fieldset>
           </div>
         </SettingsSection>
+        <div hidden={!!focused && focused !== "theme-library"}>
+          <ThemesSettings showIntro={false} />
+        </div>
 
         <SettingsSection
           title={localizeUi("settings.sections.textScale.title")}
@@ -4423,6 +4334,57 @@ function AppearanceSettings() {
               </button>
             </div>
           </div>
+
+          <div className="flex flex-col gap-2.5">
+            <ToggleSetting
+              anchorId={getSettingsControlAnchorId("bold-dialogue")}
+              label={localizeUi("settings.controls.boldDialogue.label")}
+              checked={boldDialogue ?? true}
+              onChange={setBoldDialogue}
+              help={localizeUi("settings.controls.boldDialogue.help")}
+            />
+            <ToggleSetting
+              anchorId={getSettingsControlAnchorId("convert-latex-symbols")}
+              label={localizeUi("settings.controls.convertLatex.label")}
+              checked={convertLatexSymbols}
+              onChange={setConvertLatexSymbols}
+              help={localizeUi("ui.panels.generalsettings.turnsCommonModelWrittenLatexCommandsLikeRightarrowNeq")}
+            />
+
+            <ToggleSetting
+              anchorId={getSettingsControlAnchorId("disable-inline-name-gradients")}
+              label={localizeUi("settings.controls.disableInlineNameGradients.label")}
+              checked={disableInlineNameGradients ?? false}
+              onChange={setDisableInlineNameGradients}
+              help={localizeUi("settings.controls.disableInlineNameGradients.help")}
+            />
+            <div
+              id={getSettingsControlAnchorId("quote-style")}
+              className="flex scroll-mt-3 flex-col gap-1.5 rounded-lg p-1 transition-colors hover:bg-[var(--accent)]/50"
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-xs">{localize("Quote style")}</span>
+                <HelpTooltip text={localizeUi("settings.help.quoteStyle")} />
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {QUOTE_FORMAT_OPTIONS.map((option) => {
+                  const active = quoteFormat === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setQuoteFormat(option.id)}
+                      className={SETTINGS_CHOICE_CARD_CLASS}
+                    >
+                      <span className="font-semibold">{localize(option.label)}</span>
+                      <span className="text-[0.625rem] opacity-80">{option.sample}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
         </SettingsSection>
 
         <SettingsSection
@@ -4538,12 +4500,14 @@ function AppearanceSettings() {
                   ))}
                 </select>
               </label>
-              <BackgroundPicker
-                selected={chatBackground}
-                onSelect={setChatBackground}
-                defaultRoleplayBackground={defaultRoleplayBackground}
-                onDefaultChange={setDefaultRoleplayBackground}
-              />
+              <SearchableSettingTarget controlId="chat-background-picker">
+                <BackgroundPicker
+                  selected={chatBackground}
+                  onSelect={setChatBackground}
+                  defaultRoleplayBackground={defaultRoleplayBackground}
+                  onDefaultChange={setDefaultRoleplayBackground}
+                />
+              </SearchableSettingTarget>
             </div>
           </div>
         </SettingsSection>
@@ -4858,6 +4822,9 @@ function AppearanceSettings() {
               anchorId={getSettingsControlAnchorId("roleplay-vn-autoplay")}
               label={localizeUi("settings.roleplayVn.autoPlay")}
               help={localizeUi("settings.roleplayVn.autoPlayHelp")}
+              description={
+                activeRoleplayStyle === "visual-novel" ? undefined : localizeUi("settings.inert.needsVisualNovel")
+              }
               checked={roleplayVnAutoPlay}
               onChange={setRoleplayVnAutoPlay}
             />
@@ -4886,6 +4853,11 @@ function AppearanceSettings() {
                 className="flex scroll-mt-3 min-w-0 flex-col gap-2 text-xs"
               >
                 <span>{localizeUi("ui.panels.appearancesettings.dialoguePortraitScale")}</span>
+                {activeRoleplayStyle !== "visual-novel" && (
+                  <span className="text-[0.625rem] text-[var(--muted-foreground)]">
+                    {localizeUi("settings.inert.needsVisualNovel")}
+                  </span>
+                )}
                 <div className="flex min-h-11 items-center gap-2">
                   <input
                     type="range"
@@ -4904,6 +4876,11 @@ function AppearanceSettings() {
                 className="flex scroll-mt-3 min-w-0 flex-col gap-2 text-xs"
               >
                 <span>{localizeUi("ui.panels.appearancesettings.fullBodySpriteScale")}</span>
+                {activeRoleplayStyle !== "visual-novel" && (
+                  <span className="text-[0.625rem] text-[var(--muted-foreground)]">
+                    {localizeUi("settings.inert.needsVisualNovel")}
+                  </span>
+                )}
                 <div className="flex min-h-11 items-center gap-2">
                   <input
                     type="range"
@@ -5104,6 +5081,11 @@ function AppearanceSettings() {
                       <span className="text-[0.6875rem] font-medium text-[var(--foreground)]">
                         {localizeUi("ui.panels.appearancesettings.messageAvatarScale")}
                       </span>
+                      {roleplayAvatarStyle === "none" && (
+                        <p className="text-[0.625rem] text-[var(--muted-foreground)]">
+                          {localizeUi("settings.inert.avatarStyleNone")}
+                        </p>
+                      )}
                       <div className="flex items-center gap-2">
                         <input
                           type="range"
@@ -5111,6 +5093,7 @@ function AppearanceSettings() {
                           max={2.5}
                           step={0.05}
                           value={roleplayAvatarScale}
+                          disabled={roleplayAvatarStyle === "none"}
                           onChange={(e) => setRoleplayAvatarScale(Number(e.target.value))}
                           className="min-w-0 flex-1 accent-[var(--primary)]"
                         />
@@ -5275,6 +5258,73 @@ function AppearanceSettings() {
               help={localizeUi("settings.controls.gameTextEffects.help")}
             />
           </div>
+
+          <div className="flex flex-col gap-2.5">
+            <ToggleSetting
+              anchorId={getSettingsControlAnchorId("game-instant-text-reveal")}
+              label={localizeUi("settings.controls.gameInstantText.label")}
+              checked={gameInstantTextReveal}
+              onChange={setGameInstantTextReveal}
+              help={localizeUi("settings.controls.gameInstantText.help")}
+            />
+
+            {!gameInstantTextReveal && (
+              <label
+                id={getSettingsControlAnchorId("game-narration-speed")}
+                className="flex scroll-mt-3 flex-col gap-1.5 rounded-lg p-1 transition-colors hover:bg-[var(--accent)]/50"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-xs">{localize("Game narration speed")}</span>
+                  <span className="text-xs tabular-nums text-[var(--muted-foreground)]">{gameTextSpeed}</span>
+                  <HelpTooltip text={localizeUi("settings.help.gameNarrationSpeed")} />
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={100}
+                  step={1}
+                  value={gameTextSpeed}
+                  onChange={(e) => setGameTextSpeed(Number(e.target.value))}
+                  className="w-full accent-[var(--primary)]"
+                />
+                <div className="flex justify-between text-[0.625rem] text-[var(--muted-foreground)]">
+                  <span>{localize("Slow")}</span>
+                  <span>{localize("Fast")}</span>
+                </div>
+              </label>
+            )}
+
+            <label
+              id={getSettingsControlAnchorId("game-auto-play-delay")}
+              className="flex scroll-mt-3 flex-col gap-1.5 rounded-lg p-1 transition-colors hover:bg-[var(--accent)]/50"
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-xs">{localize("Game auto-play segment delay")}</span>
+                <span className="text-xs tabular-nums text-[var(--muted-foreground)]">
+                  {t("settings.units.secondsShort", {
+                    value: new Intl.NumberFormat(localization.resolvedLanguage ?? localization.language, {
+                      minimumFractionDigits: 1,
+                      maximumFractionDigits: 1,
+                    }).format(gameAutoPlayDelay / 1000),
+                  })}
+                </span>
+                <HelpTooltip text={localizeUi("settings.help.gameAutoPlaySegmentDelay")} />
+              </div>
+              <input
+                type="range"
+                min={200}
+                max={5000}
+                step={100}
+                value={gameAutoPlayDelay}
+                onChange={(e) => setGameAutoPlayDelay(Number(e.target.value))}
+                className="w-full accent-[var(--primary)]"
+              />
+              <div className="flex justify-between text-[0.625rem] text-[var(--muted-foreground)]">
+                <span>{t("settings.common.short")}</span>
+                <span>{t("settings.common.long")}</span>
+              </div>
+            </label>
+          </div>
         </SettingsSection>
       </>
     </div>
@@ -5284,60 +5334,30 @@ function AppearanceSettings() {
 function GenerationsSettings() {
   const { t: localizeUi } = useUiTranslation();
   const focused = useContext(SettingsFocusContext);
-  const { data: installedCapabilities = [], isLoading } = useInstalledCapabilityPackages();
-  const openRightPanel = useUIStore((state) => state.openRightPanel);
-  const openAgentCatalog = useUIStore((state) => state.openAgentCatalog);
-  const illustratorInstalled = installedCapabilities.some(
-    (capability) => capability.id === "illustrator" && capability.status === "active",
-  );
-  const openDownloadAgents = useCallback(() => {
-    openRightPanel("agents");
-    openAgentCatalog("illustrator");
-  }, [openAgentCatalog, openRightPanel]);
-
   return (
     <div className="flex flex-col gap-3">
-      {isLoading ? (
-        <div className="flex items-center justify-center gap-2 rounded-xl border border-[var(--marinara-chat-chrome-panel-border)] bg-[var(--marinara-chat-chrome-highlight-bg)] px-4 py-8 text-xs text-[var(--marinara-chat-chrome-panel-muted)]">
-          <Loader2 size="1rem" className="animate-spin" />
-          {localizeUi("ui.panels.generationssettings.checkingInstalledAgents")}
-        </div>
-      ) : !illustratorInstalled ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-[var(--marinara-chat-chrome-panel-border)] bg-[var(--marinara-chat-chrome-highlight-bg)] px-5 py-8 text-center">
-          <WandSparkles size="1.5rem" className="text-[var(--marinara-chat-chrome-highlight-text)]" />
-          <p className="max-w-md text-xs leading-relaxed text-[var(--marinara-chat-chrome-panel-text)]">
-            {localizeUi("ui.panels.generationssettings.downloadIllustratorAgentFirstFromAgentsTabToEnable")}
-          </p>
-          <button type="button" onClick={openDownloadAgents} className={SETTINGS_PRIMARY_FULL_BUTTON_CLASS}>
-            <Download size="0.8125rem" />
-            {localizeUi("ui.panels.generationssettings.downloadIllustratorAgent")}
-          </button>
-        </div>
-      ) : (
-        <>
-          <OverallGenerationSettings />
-          <ImageGenerationSettings />
-          <VideoGenerationSettings />
-          <SettingsTopic sectionId="prompt-overrides" className="flex flex-col gap-3">
-            {focused !== "prompt-overrides" && (
-              <div className="rounded-lg border border-[var(--border)]/70 bg-[var(--background)]/35 px-3 py-2 text-xs font-semibold text-[var(--foreground)]">
-                {localizeUi("settings.sections.promptOverrides.title")}
-              </div>
-            )}
-            <PromptOverridesEditor
-              title={localizeUi("settings.prompts.video.title")}
-              help={localizeUi("settings.prompts.video.help")}
-              keys={VIDEO_PROMPT_TEMPLATE_KEYS}
-              preferredKey="game.video"
-            />
-            <PromptOverridesEditor
-              title={localizeUi("settings.prompts.image.title")}
-              help={localizeUi("settings.prompts.image.help")}
-              preferredKey="game.npcPortrait"
-            />
-          </SettingsTopic>
-        </>
-      )}
+      <OverallGenerationSettings />
+      <ImageGenerationSettings />
+      <VideoGenerationSettings />
+      <SettingsTopic sectionId="prompt-overrides" className="flex flex-col gap-3">
+        {focused !== "prompt-overrides" && (
+          <div className="rounded-lg border border-[var(--border)]/70 bg-[var(--background)]/35 px-3 py-2 text-xs font-semibold text-[var(--foreground)]">
+            {localizeUi("settings.sections.promptOverrides.title")}
+          </div>
+        )}
+        <PromptOverridesEditor
+          title={localizeUi("settings.prompts.video.title")}
+          help={localizeUi("settings.prompts.video.help")}
+          keys={VIDEO_PROMPT_TEMPLATE_KEYS}
+          preferredKey="game.video"
+        />
+        <PromptOverridesEditor
+          title={localizeUi("settings.prompts.image.title")}
+          help={localizeUi("settings.prompts.image.help")}
+          excludeKeys={VIDEO_PROMPT_TEMPLATE_KEYS}
+          preferredKey="game.npcPortrait"
+        />
+      </SettingsTopic>
     </div>
   );
 }
@@ -5348,7 +5368,6 @@ function AddonsSettings() {
     <div className="flex flex-col gap-3">
       <PersonalExtensionsSettings showIntro={false} />
       {extensionPolicy?.externalExtensionsEnabled && <ExternalExtensionsSettings />}
-      <ThemesSettings showIntro={false} />
     </div>
   );
 }
@@ -6674,6 +6693,9 @@ function ImportSettings() {
       </SettingsSection>
 
       <GameAssetsSettings />
+
+      <BackupExportSettings />
+      <StorageOptimizationSettings />
     </div>
   );
 }
@@ -6804,6 +6826,414 @@ function ManualUpdateCommand({ command }: { command: string }) {
   );
 }
 
+function BackupExportSettings() {
+  const { t: localizeUi } = useUiTranslation();
+  const [exportingProfile, setExportingProfile] = useState(false);
+  const [exportProfileDialogOpen, setExportProfileDialogOpen] = useState(false);
+  type ProfileExportFormat = "native" | "compatible" | "zip";
+  const profileExportFallbackNames: Record<ProfileExportFormat, string> = {
+    native: "marinara-profile.json",
+    compatible: "marinara-compatible-export.zip",
+    zip: "marinara-profile.zip",
+  };
+  const profileExportSuccessMessages: Record<ProfileExportFormat, string> = {
+    native: "Profile exported!",
+    compatible: "Compatible export created!",
+    zip: "Profile ZIP exported!",
+  };
+  const handleExportProfile = async (format: ProfileExportFormat) => {
+    setExportingProfile(true);
+    setExportProfileDialogOpen(false);
+    try {
+      const res = await api.raw(`/backup/export-profile?format=${format}`);
+      if (!res.ok) {
+        const failure = await readProfileExportFailure(res, "Export failed");
+        if (
+          format === "native" &&
+          failure.code === "PROFILE_EXPORT_JSON_TOO_LARGE" &&
+          failure.fallbackFormat === "zip"
+        ) {
+          const confirmed = await showConfirmDialog({
+            title: localizeUi("ui.panels.advancedsettings.exportProfileAsZip"),
+            message: failure.message,
+            confirmLabel: localizeUi("ui.panels.advancedsettings.exportZip"),
+            cancelLabel: "Cancel",
+          });
+          if (confirmed) {
+            await handleExportProfile("zip");
+          }
+          return;
+        }
+        throw new Error(failure.message);
+      }
+      const saveStatus = await saveExportFile(
+        await res.blob(),
+        getDownloadFilename(res, profileExportFallbackNames[format]),
+      );
+      if (saveStatus === "saved") toast.success(profileExportSuccessMessages[format]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : localizeUi("ui.panels.advancedsettings.failedToExportProfile"));
+    } finally {
+      setExportingProfile(false);
+    }
+  };
+  const handleExportProfileChoice = (format: ExportFormatChoice) => {
+    if (format === "compatible-png") return;
+    void handleExportProfile(format);
+  };
+  const qc = useQueryClient();
+  const [creatingBackup, setCreatingBackup] = useState(false);
+  /**
+   * Prepare a full backup, then hand its finished stream directly to the browser.
+   * Keeping the archive out of a page-held Blob lets Safari and memory-limited
+   * mobile browsers save large backups through their normal download handling.
+   */
+  const handleCreateBackup = async () => {
+    setCreatingBackup(true);
+    try {
+      const started = await api.post<{ jobId: string; status: "preparing" }>("/backup/download/start");
+      const deadline = Date.now() + 60 * 60 * 1_000;
+      let status: {
+        status: "preparing" | "ready" | "failed";
+        error?: string;
+        downloadUrl?: string;
+      } = { status: started.status };
+      while (status.status === "preparing") {
+        if (Date.now() >= deadline) {
+          throw new Error(localizeUi("ui.panels.advancedsettings.backupPreparationTimedOut"));
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 2_000));
+        status = await api.get(`/backup/download/status/${encodeURIComponent(started.jobId)}`);
+      }
+      if (status.status === "failed") {
+        throw new Error(status.error || localizeUi("ui.panels.advancedsettings.failedToCreateBackup"));
+      }
+      if (!status.downloadUrl) {
+        throw new Error(localizeUi("ui.panels.advancedsettings.failedToCreateBackup"));
+      }
+      window.location.assign(status.downloadUrl);
+      toast.success(localizeUi("ui.panels.advancedsettings.backupDownloadStarted"));
+      qc.invalidateQueries({ queryKey: ["backups"] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : localizeUi("ui.panels.advancedsettings.failedToCreateBackup"));
+    } finally {
+      setCreatingBackup(false);
+    }
+  };
+  const { data: backups } = useQuery<{ name: string; createdAt: string; path: string }[]>({
+    queryKey: ["backups"],
+    queryFn: () => api.get("/backup"),
+  });
+  type AutomaticBackupFrequency = "daily" | "weekly" | "monthly";
+  type AutomaticBackupSettings = {
+    enabled: boolean;
+    frequency: AutomaticBackupFrequency;
+    retentionCount: number;
+    lastBackupAt: string | null;
+    lastError: string | null;
+    nextBackupAt: string | null;
+    backupExists: boolean;
+  };
+  const automaticBackupQuery = useQuery<AutomaticBackupSettings>({
+    queryKey: ["backups", "automatic"],
+    queryFn: () => api.get("/backup/automatic"),
+    refetchInterval: (query) => (query.state.data?.enabled ? 30_000 : false),
+  });
+  const automaticBackupMutation = useMutation({
+    mutationFn: (settings: Pick<AutomaticBackupSettings, "enabled" | "frequency" | "retentionCount">) =>
+      api.put<AutomaticBackupSettings>("/backup/automatic", settings),
+    onSuccess: (settings) => {
+      qc.setQueryData(["backups", "automatic"], settings);
+      toast.success(localizeUi("ui.panels.advancedsettings.automaticBackupSettingsSaved"));
+    },
+    onError: (error) => {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : localizeUi("ui.panels.advancedsettings.failedToSaveAutomaticBackupSettings"),
+      );
+    },
+  });
+  const updateAutomaticBackup = (
+    patch: Partial<Pick<AutomaticBackupSettings, "enabled" | "frequency" | "retentionCount">>,
+  ) => {
+    const current = automaticBackupQuery.data;
+    if (!current) return;
+    automaticBackupMutation.mutate({
+      enabled: patch.enabled ?? current.enabled,
+      frequency: patch.frequency ?? current.frequency,
+      retentionCount: patch.retentionCount ?? current.retentionCount,
+    });
+  };
+  const deleteBackupMutation = useMutation({
+    mutationFn: (name: string) => api.delete(`/backup/${name}`),
+    onSuccess: () => {
+      toast.success(localizeUi("ui.panels.advancedsettings.backupDeleted"));
+      qc.invalidateQueries({ queryKey: ["backups"] });
+    },
+  });
+  return (
+    <>
+      <ExportFormatDialog
+        open={exportProfileDialogOpen}
+        title={localizeUi("settings.transfer.exportProfile.title")}
+        description={localizeUi("settings.transfer.exportProfile.description")}
+        nativeDescription="Keeps Marinara fields, lorebook folders, character/persona metadata, presets, agents, themes, and inline assets for re-import."
+        compatibleDescription="Exports direct character JSON, simple persona JSON, and folderless lorebooks for other roleplay tools."
+        onClose={() => setExportProfileDialogOpen(false)}
+        onSelect={handleExportProfileChoice}
+      />
+      <SettingsSection
+        title={localizeUi("settings.sections.backupExport.title")}
+        help={localizeUi("settings.transfer.fullBackup.help")}
+        icon={<Download size="0.875rem" />}
+        {...getSettingsSectionAnchorProps("backup-export")}
+      >
+        <div className="flex flex-col gap-2">
+          {automaticBackupQuery.data && (
+            <div className="rounded-lg border border-[var(--border)]/70 bg-[var(--secondary)]/35 p-2.5">
+              <ToggleSetting
+                anchorId={getSettingsControlAnchorId("automatic-backups")}
+                label={localizeUi("ui.panels.advancedsettings.automaticBackups")}
+                help={localizeUi("ui.panels.advancedsettings.automaticBackupsDescription")}
+                checked={automaticBackupQuery.data.enabled}
+                onChange={(enabled) => updateAutomaticBackup({ enabled })}
+                disabled={automaticBackupMutation.isPending}
+              />
+              <div className="mt-2 grid grid-cols-3 gap-1">
+                {(["daily", "weekly", "monthly"] as const).map((frequency) => (
+                  <button
+                    key={frequency}
+                    type="button"
+                    onClick={() => updateAutomaticBackup({ frequency })}
+                    disabled={automaticBackupMutation.isPending}
+                    aria-pressed={automaticBackupQuery.data.frequency === frequency}
+                    className={SETTINGS_BUTTON_CLASS}
+                  >
+                    {localizeUi(`ui.panels.advancedsettings.automaticBackupFrequency.${frequency}`)}
+                  </button>
+                ))}
+              </div>
+              <div
+                id={getSettingsControlAnchorId("automatic-backups-kept")}
+                className="mt-2 grid scroll-mt-3 gap-2 border-t border-[var(--border)]/60 pt-2 sm:grid-cols-[minmax(0,1fr)_5.5rem] sm:items-center"
+              >
+                <div className="min-w-0">
+                  <label
+                    htmlFor="automatic-backup-retention-count"
+                    className="text-[0.6875rem] font-medium text-[var(--foreground)]"
+                  >
+                    {localizeUi("ui.panels.advancedsettings.automaticBackupsKept")}
+                  </label>
+                  <p className="mt-0.5 text-[0.625rem] leading-relaxed text-[var(--muted-foreground)]">
+                    {localizeUi("ui.panels.advancedsettings.automaticBackupsKeptDescription")}
+                  </p>
+                </div>
+                <DraftNumberInput
+                  id="automatic-backup-retention-count"
+                  value={automaticBackupQuery.data.retentionCount}
+                  min={1}
+                  max={9999}
+                  selectOnFocus
+                  disabled={automaticBackupMutation.isPending}
+                  onCommit={(retentionCount) => updateAutomaticBackup({ retentionCount })}
+                  ariaLabel={localizeUi("ui.panels.advancedsettings.automaticBackupsKeptAriaLabel")}
+                  className="mari-chrome-field h-9 w-full px-2 text-right text-xs tabular-nums"
+                />
+              </div>
+              <p className="mt-2 text-[0.625rem] leading-relaxed text-[var(--muted-foreground)]">
+                {automaticBackupQuery.data.lastError
+                  ? localizeUi("ui.panels.advancedsettings.automaticBackupErrorValue1", {
+                      value1: automaticBackupQuery.data.lastError,
+                    })
+                  : automaticBackupQuery.data.lastBackupAt
+                    ? localizeUi("ui.panels.advancedsettings.lastAutomaticBackupValue1", {
+                        value1: new Date(automaticBackupQuery.data.lastBackupAt).toLocaleString(),
+                      })
+                    : automaticBackupQuery.data.enabled
+                      ? localizeUi("ui.panels.advancedsettings.automaticBackupWillBeCreatedShortly")
+                      : localizeUi("ui.panels.advancedsettings.automaticBackupsAreOff")}
+              </p>
+              <div className="mt-2 flex items-start gap-1.5 rounded-md bg-[var(--background)]/45 px-2 py-1.5 text-[0.625rem] leading-relaxed text-[var(--muted-foreground)] ring-1 ring-[var(--border)]/60">
+                <FolderOpen size="0.75rem" className="mt-0.5 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+                <p>{localizeUi("settings.transfer.automaticBackup.location")}</p>
+              </div>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={handleCreateBackup}
+            disabled={creatingBackup}
+            className={SETTINGS_PRIMARY_FULL_BUTTON_CLASS}
+          >
+            {creatingBackup ? (
+              <>
+                <Loader2 size="0.8125rem" className="animate-spin" />
+                {localizeUi("ui.panels.advancedsettings.creatingBackup")}
+              </>
+            ) : (
+              <>
+                <Download size="0.8125rem" />
+                {localizeUi("ui.panels.advancedsettings.downloadBackup")}
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setExportProfileDialogOpen(true)}
+            disabled={exportingProfile}
+            className={SETTINGS_PRIMARY_FULL_BUTTON_CLASS}
+          >
+            {exportingProfile ? (
+              <>
+                <Loader2 size="0.8125rem" className="animate-spin" />
+                {localizeUi("ui.panels.advancedsettings.exporting")}
+              </>
+            ) : (
+              <>
+                <Upload size="0.8125rem" />
+                {localizeUi("settings.transfer.exportProfile.title")}
+              </>
+            )}
+          </button>
+          {backups && backups.length > 0 && (
+            <div className="flex flex-col gap-1 mt-1">
+              <span className="text-[0.625rem] font-medium text-[var(--muted-foreground)]">
+                {localizeUi("ui.panels.advancedsettings.existingBackups")}
+              </span>
+              {backups.map((b) => (
+                <div
+                  key={b.name}
+                  className="flex items-center justify-between rounded-lg bg-[var(--secondary)] px-2.5 py-1.5 ring-1 ring-[var(--border)]"
+                >
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-[0.6875rem] font-medium truncate">{b.name}</span>
+                    <span className="text-[0.5625rem] text-[var(--muted-foreground)]">
+                      {new Date(b.createdAt).toLocaleString()}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => deleteBackupMutation.mutate(b.name)}
+                    aria-label={localizeUi("settings.actions.deleteBackup")}
+                    title={localizeUi("settings.actions.deleteBackup")}
+                    className={cn(SETTINGS_ICON_BUTTON_CLASS, "mari-chrome-control--danger ml-2")}
+                  >
+                    <Trash2 size="0.75rem" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </SettingsSection>
+    </>
+  );
+}
+
+function StorageOptimizationSettings() {
+  const { t: localizeUi } = useUiTranslation();
+  type AvatarStorageSummary = { files: number; bytes: number; minimumAgeMinutes: number };
+  const [avatarStorageSummary, setAvatarStorageSummary] = useState<AvatarStorageSummary | null>(null);
+  const scanAvatarStorage = useMutation({
+    mutationFn: () => api.get<AvatarStorageSummary>("/admin/avatar-storage/abandoned"),
+    onSuccess: setAvatarStorageSummary,
+    onError: (error) => {
+      toast.error(getPrivilegedActionErrorMessage(error, localizeUi("settings.storageOptimization.error")));
+    },
+  });
+  const cleanAvatarStorage = useMutation({
+    mutationFn: () => api.post<AvatarStorageSummary>("/admin/avatar-storage/cleanup", { confirm: true }),
+    onSuccess: (result) => {
+      setAvatarStorageSummary({ ...result, files: 0, bytes: 0 });
+      toast.success(
+        localizeUi("settings.storageOptimization.deleted", {
+          count: result.files,
+          size: formatStorageBytes(result.bytes),
+        }),
+      );
+    },
+    onError: (error) => {
+      toast.error(getPrivilegedActionErrorMessage(error, localizeUi("settings.storageOptimization.error")));
+    },
+  });
+  const handleDeleteAbandonedAvatars = useCallback(async () => {
+    if (!avatarStorageSummary || avatarStorageSummary.files < 1) return;
+    const confirmed = await showConfirmDialog({
+      title: localizeUi("settings.storageOptimization.confirm.title", {
+        count: avatarStorageSummary.files,
+      }),
+      message: localizeUi("settings.storageOptimization.confirm.message", {
+        count: avatarStorageSummary.files,
+        minutes: avatarStorageSummary.minimumAgeMinutes,
+        size: formatStorageBytes(avatarStorageSummary.bytes),
+      }),
+      confirmLabel: localizeUi("settings.storageOptimization.action.delete"),
+      cancelLabel: localizeUi("chat.delete.dialog.cancel"),
+      tone: "destructive",
+    });
+    if (confirmed) cleanAvatarStorage.mutate();
+  }, [avatarStorageSummary, cleanAvatarStorage, localizeUi]);
+  return (
+    <>
+      <SettingsSection
+        title={localizeUi("settings.sections.storageOptimization.title")}
+        icon={<HardDrive size="0.875rem" />}
+        {...getSettingsSectionAnchorProps("storage-optimization")}
+      >
+        <SearchableSettingTarget controlId="avatar-storage-optimization" className="flex flex-col gap-2">
+          <p className="text-[0.6875rem] leading-relaxed text-[var(--muted-foreground)]">
+            {localizeUi("settings.storageOptimization.description")}
+          </p>
+          <button
+            type="button"
+            onClick={() => scanAvatarStorage.mutate()}
+            disabled={scanAvatarStorage.isPending || cleanAvatarStorage.isPending}
+            className={SETTINGS_PRIMARY_FULL_BUTTON_CLASS}
+          >
+            {scanAvatarStorage.isPending ? (
+              <Loader2 size="0.8125rem" className="animate-spin" />
+            ) : (
+              <Search size="0.8125rem" />
+            )}
+            {scanAvatarStorage.isPending
+              ? localizeUi("settings.storageOptimization.scanning")
+              : localizeUi("settings.storageOptimization.action.check")}
+          </button>
+          {avatarStorageSummary && (
+            <div className="rounded-lg bg-[var(--background)]/55 p-2.5 text-[0.6875rem] leading-relaxed text-[var(--muted-foreground)] ring-1 ring-[var(--border)]">
+              {avatarStorageSummary.files > 0
+                ? localizeUi("settings.storageOptimization.found", {
+                    count: avatarStorageSummary.files,
+                    minutes: avatarStorageSummary.minimumAgeMinutes,
+                    size: formatStorageBytes(avatarStorageSummary.bytes),
+                  })
+                : localizeUi("settings.storageOptimization.clean")}
+            </div>
+          )}
+          {avatarStorageSummary && avatarStorageSummary.files > 0 && (
+            <button
+              type="button"
+              onClick={() => void handleDeleteAbandonedAvatars()}
+              disabled={cleanAvatarStorage.isPending || scanAvatarStorage.isPending}
+              className={cn(SETTINGS_PRIMARY_FULL_BUTTON_CLASS, "mari-chrome-control--danger")}
+            >
+              {cleanAvatarStorage.isPending ? (
+                <Loader2 size="0.8125rem" className="animate-spin" />
+              ) : (
+                <Trash2 size="0.8125rem" />
+              )}
+              {cleanAvatarStorage.isPending
+                ? localizeUi("settings.storageOptimization.deleting")
+                : localizeUi("settings.storageOptimization.action.delete")}
+            </button>
+          )}
+        </SearchableSettingTarget>
+      </SettingsSection>
+    </>
+  );
+}
+
 function AdvancedSettings() {
   const { t: localizeUi } = useUiTranslation();
   const { t } = useTranslation();
@@ -6836,8 +7266,7 @@ function AdvancedSettings() {
   const expungeData = useExpungeData();
   const [selectedScopes, setSelectedScopes] = useState<ExpungeScope[]>([]);
   const [confirmAction, setConfirmAction] = useState<"selected" | "all" | null>(null);
-  const [exportingProfile, setExportingProfile] = useState(false);
-  const [exportProfileDialogOpen, setExportProfileDialogOpen] = useState(false);
+
   const [refreshingSpa, setRefreshingSpa] = useState(false);
   const [adminSecret, setAdminSecret] = useState(() => localStorage.getItem(ADMIN_SECRET_STORAGE_KEY) ?? "");
   const restartServer = useMutation({
@@ -6851,30 +7280,7 @@ function AdvancedSettings() {
   const setExternalExtensionsEnabled = useSetExternalExtensionsEnabled();
   const { data: agentImportPolicy, isLoading: agentImportPolicyLoading } = useAgentImportPolicy();
   const setAgentImportsEnabled = useSetAgentImportsEnabled();
-  type AvatarStorageSummary = { files: number; bytes: number; minimumAgeMinutes: number };
-  const [avatarStorageSummary, setAvatarStorageSummary] = useState<AvatarStorageSummary | null>(null);
-  const scanAvatarStorage = useMutation({
-    mutationFn: () => api.get<AvatarStorageSummary>("/admin/avatar-storage/abandoned"),
-    onSuccess: setAvatarStorageSummary,
-    onError: (error) => {
-      toast.error(getPrivilegedActionErrorMessage(error, localizeUi("settings.storageOptimization.error")));
-    },
-  });
-  const cleanAvatarStorage = useMutation({
-    mutationFn: () => api.post<AvatarStorageSummary>("/admin/avatar-storage/cleanup", { confirm: true }),
-    onSuccess: (result) => {
-      setAvatarStorageSummary({ ...result, files: 0, bytes: 0 });
-      toast.success(
-        localizeUi("settings.storageOptimization.deleted", {
-          count: result.files,
-          size: formatStorageBytes(result.bytes),
-        }),
-      );
-    },
-    onError: (error) => {
-      toast.error(getPrivilegedActionErrorMessage(error, localizeUi("settings.storageOptimization.error")));
-    },
-  });
+
   const nativeConsoleBridge = getMarinaraAndroidBridge();
   const canOpenNativeConsole = typeof nativeConsoleBridge?.openConsole === "function";
   const nativeConsoleHelp = getNativeConsoleShortcutHelp();
@@ -6936,78 +7342,6 @@ function AdvancedSettings() {
     [setAgentImportsEnabled, t],
   );
 
-  const handleDeleteAbandonedAvatars = useCallback(async () => {
-    if (!avatarStorageSummary || avatarStorageSummary.files < 1) return;
-    const confirmed = await showConfirmDialog({
-      title: localizeUi("settings.storageOptimization.confirm.title", {
-        count: avatarStorageSummary.files,
-      }),
-      message: localizeUi("settings.storageOptimization.confirm.message", {
-        count: avatarStorageSummary.files,
-        minutes: avatarStorageSummary.minimumAgeMinutes,
-        size: formatStorageBytes(avatarStorageSummary.bytes),
-      }),
-      confirmLabel: localizeUi("settings.storageOptimization.action.delete"),
-      cancelLabel: localizeUi("chat.delete.dialog.cancel"),
-      tone: "destructive",
-    });
-    if (confirmed) cleanAvatarStorage.mutate();
-  }, [avatarStorageSummary, cleanAvatarStorage, localizeUi]);
-
-  type ProfileExportFormat = "native" | "compatible" | "zip";
-  const profileExportFallbackNames: Record<ProfileExportFormat, string> = {
-    native: "marinara-profile.json",
-    compatible: "marinara-compatible-export.zip",
-    zip: "marinara-profile.zip",
-  };
-  const profileExportSuccessMessages: Record<ProfileExportFormat, string> = {
-    native: "Profile exported!",
-    compatible: "Compatible export created!",
-    zip: "Profile ZIP exported!",
-  };
-
-  const handleExportProfile = async (format: ProfileExportFormat) => {
-    setExportingProfile(true);
-    setExportProfileDialogOpen(false);
-    try {
-      const res = await api.raw(`/backup/export-profile?format=${format}`);
-      if (!res.ok) {
-        const failure = await readProfileExportFailure(res, "Export failed");
-        if (
-          format === "native" &&
-          failure.code === "PROFILE_EXPORT_JSON_TOO_LARGE" &&
-          failure.fallbackFormat === "zip"
-        ) {
-          const confirmed = await showConfirmDialog({
-            title: localizeUi("ui.panels.advancedsettings.exportProfileAsZip"),
-            message: failure.message,
-            confirmLabel: localizeUi("ui.panels.advancedsettings.exportZip"),
-            cancelLabel: "Cancel",
-          });
-          if (confirmed) {
-            await handleExportProfile("zip");
-          }
-          return;
-        }
-        throw new Error(failure.message);
-      }
-      const saveStatus = await saveExportFile(
-        await res.blob(),
-        getDownloadFilename(res, profileExportFallbackNames[format]),
-      );
-      if (saveStatus === "saved") toast.success(profileExportSuccessMessages[format]);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : localizeUi("ui.panels.advancedsettings.failedToExportProfile"));
-    } finally {
-      setExportingProfile(false);
-    }
-  };
-
-  const handleExportProfileChoice = (format: ExportFormatChoice) => {
-    if (format === "compatible-png") return;
-    void handleExportProfile(format);
-  };
-
   const handleForceRefreshSpa = async () => {
     if (refreshingSpa) {
       return;
@@ -7024,93 +7358,11 @@ function AdvancedSettings() {
     }
   };
 
-  const qc = useQueryClient();
-  const [creatingBackup, setCreatingBackup] = useState(false);
-
   /**
    * Prepare a full backup, then hand its finished stream directly to the browser.
    * Keeping the archive out of a page-held Blob lets Safari and memory-limited
    * mobile browsers save large backups through their normal download handling.
    */
-  const handleCreateBackup = async () => {
-    setCreatingBackup(true);
-    try {
-      const started = await api.post<{ jobId: string; status: "preparing" }>("/backup/download/start");
-      const deadline = Date.now() + 60 * 60 * 1_000;
-      let status: {
-        status: "preparing" | "ready" | "failed";
-        error?: string;
-        downloadUrl?: string;
-      } = { status: started.status };
-      while (status.status === "preparing") {
-        if (Date.now() >= deadline) {
-          throw new Error(localizeUi("ui.panels.advancedsettings.backupPreparationTimedOut"));
-        }
-        await new Promise((resolve) => window.setTimeout(resolve, 2_000));
-        status = await api.get(`/backup/download/status/${encodeURIComponent(started.jobId)}`);
-      }
-      if (status.status === "failed") {
-        throw new Error(status.error || localizeUi("ui.panels.advancedsettings.failedToCreateBackup"));
-      }
-      if (!status.downloadUrl) {
-        throw new Error(localizeUi("ui.panels.advancedsettings.failedToCreateBackup"));
-      }
-
-      window.location.assign(status.downloadUrl);
-      toast.success(localizeUi("ui.panels.advancedsettings.backupDownloadStarted"));
-      qc.invalidateQueries({ queryKey: ["backups"] });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : localizeUi("ui.panels.advancedsettings.failedToCreateBackup"));
-    } finally {
-      setCreatingBackup(false);
-    }
-  };
-
-  const { data: backups } = useQuery<{ name: string; createdAt: string; path: string }[]>({
-    queryKey: ["backups"],
-    queryFn: () => api.get("/backup"),
-  });
-  type AutomaticBackupFrequency = "daily" | "weekly" | "monthly";
-  type AutomaticBackupSettings = {
-    enabled: boolean;
-    frequency: AutomaticBackupFrequency;
-    retentionCount: number;
-    lastBackupAt: string | null;
-    lastError: string | null;
-    nextBackupAt: string | null;
-    backupExists: boolean;
-  };
-  const automaticBackupQuery = useQuery<AutomaticBackupSettings>({
-    queryKey: ["backups", "automatic"],
-    queryFn: () => api.get("/backup/automatic"),
-    refetchInterval: (query) => (query.state.data?.enabled ? 30_000 : false),
-  });
-  const automaticBackupMutation = useMutation({
-    mutationFn: (settings: Pick<AutomaticBackupSettings, "enabled" | "frequency" | "retentionCount">) =>
-      api.put<AutomaticBackupSettings>("/backup/automatic", settings),
-    onSuccess: (settings) => {
-      qc.setQueryData(["backups", "automatic"], settings);
-      toast.success(localizeUi("ui.panels.advancedsettings.automaticBackupSettingsSaved"));
-    },
-    onError: (error) => {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : localizeUi("ui.panels.advancedsettings.failedToSaveAutomaticBackupSettings"),
-      );
-    },
-  });
-  const updateAutomaticBackup = (
-    patch: Partial<Pick<AutomaticBackupSettings, "enabled" | "frequency" | "retentionCount">>,
-  ) => {
-    const current = automaticBackupQuery.data;
-    if (!current) return;
-    automaticBackupMutation.mutate({
-      enabled: patch.enabled ?? current.enabled,
-      frequency: patch.frequency ?? current.frequency,
-      retentionCount: patch.retentionCount ?? current.retentionCount,
-    });
-  };
 
   const health = useQuery<{
     status: string;
@@ -7221,14 +7473,6 @@ function AdvancedSettings() {
       toast.error(localizeUi("ui.panels.advancedsettings.supportDiagnosticsCopyFailed"));
     }
   }, [activeConnection, health.data, health.error, localizeUi, mariStatus.data, mariStatus.isError]);
-
-  const deleteBackupMutation = useMutation({
-    mutationFn: (name: string) => api.delete(`/backup/${name}`),
-    onSuccess: () => {
-      toast.success(localizeUi("ui.panels.advancedsettings.backupDeleted"));
-      qc.invalidateQueries({ queryKey: ["backups"] });
-    },
-  });
 
   const saveAdminSecret = useCallback(() => {
     const trimmed = adminSecret.trim();
@@ -7397,16 +7641,6 @@ function AdvancedSettings() {
 
   return (
     <div className="flex flex-col gap-3">
-      <ExportFormatDialog
-        open={exportProfileDialogOpen}
-        title={localizeUi("settings.transfer.exportProfile.title")}
-        description={localizeUi("settings.transfer.exportProfile.description")}
-        nativeDescription="Keeps Marinara fields, lorebook folders, character/persona metadata, presets, agents, themes, and inline assets for re-import."
-        compatibleDescription="Exports direct character JSON, simple persona JSON, and folderless lorebooks for other roleplay tools."
-        onClose={() => setExportProfileDialogOpen(false)}
-        onSelect={handleExportProfileChoice}
-      />
-
       <MultiplayerSettings />
 
       <AccessStatusSettings {...getSettingsSectionAnchorProps("access-status")} />
@@ -7836,208 +8070,6 @@ function AdvancedSettings() {
             <HelpTooltip side="bottom" text={nativeConsoleHelp} />
           </div>
         </div>
-      </SettingsSection>
-
-      <SettingsSection
-        title={localizeUi("settings.sections.backupExport.title")}
-
-        help={localizeUi("settings.transfer.fullBackup.help")}
-        icon={<Download size="0.875rem" />}
-        {...getSettingsSectionAnchorProps("backup-export")}
-      >
-        <div className="flex flex-col gap-2">
-          {automaticBackupQuery.data && (
-            <div className="rounded-lg border border-[var(--border)]/70 bg-[var(--secondary)]/35 p-2.5">
-              <ToggleSetting
-                anchorId={getSettingsControlAnchorId("automatic-backups")}
-                label={localizeUi("ui.panels.advancedsettings.automaticBackups")}
-                help={localizeUi("ui.panels.advancedsettings.automaticBackupsDescription")}
-                checked={automaticBackupQuery.data.enabled}
-                onChange={(enabled) => updateAutomaticBackup({ enabled })}
-                disabled={automaticBackupMutation.isPending}
-              />
-              <div className="mt-2 grid grid-cols-3 gap-1">
-                {(["daily", "weekly", "monthly"] as const).map((frequency) => (
-                  <button
-                    key={frequency}
-                    type="button"
-                    onClick={() => updateAutomaticBackup({ frequency })}
-                    disabled={automaticBackupMutation.isPending}
-                    aria-pressed={automaticBackupQuery.data.frequency === frequency}
-                    className={SETTINGS_BUTTON_CLASS}
-                  >
-                    {localizeUi(`ui.panels.advancedsettings.automaticBackupFrequency.${frequency}`)}
-                  </button>
-                ))}
-              </div>
-              <div
-                id={getSettingsControlAnchorId("automatic-backups-kept")}
-                className="mt-2 grid scroll-mt-3 gap-2 border-t border-[var(--border)]/60 pt-2 sm:grid-cols-[minmax(0,1fr)_5.5rem] sm:items-center"
-              >
-                <div className="min-w-0">
-                  <label
-                    htmlFor="automatic-backup-retention-count"
-                    className="text-[0.6875rem] font-medium text-[var(--foreground)]"
-                  >
-                    {localizeUi("ui.panels.advancedsettings.automaticBackupsKept")}
-                  </label>
-                  <p className="mt-0.5 text-[0.625rem] leading-relaxed text-[var(--muted-foreground)]">
-                    {localizeUi("ui.panels.advancedsettings.automaticBackupsKeptDescription")}
-                  </p>
-                </div>
-                <DraftNumberInput
-                  id="automatic-backup-retention-count"
-                  value={automaticBackupQuery.data.retentionCount}
-                  min={1}
-                  max={9999}
-                  selectOnFocus
-                  disabled={automaticBackupMutation.isPending}
-                  onCommit={(retentionCount) => updateAutomaticBackup({ retentionCount })}
-                  ariaLabel={localizeUi("ui.panels.advancedsettings.automaticBackupsKeptAriaLabel")}
-                  className="mari-chrome-field h-9 w-full px-2 text-right text-xs tabular-nums"
-                />
-              </div>
-              <p className="mt-2 text-[0.625rem] leading-relaxed text-[var(--muted-foreground)]">
-                {automaticBackupQuery.data.lastError
-                  ? localizeUi("ui.panels.advancedsettings.automaticBackupErrorValue1", {
-                      value1: automaticBackupQuery.data.lastError,
-                    })
-                  : automaticBackupQuery.data.lastBackupAt
-                    ? localizeUi("ui.panels.advancedsettings.lastAutomaticBackupValue1", {
-                        value1: new Date(automaticBackupQuery.data.lastBackupAt).toLocaleString(),
-                      })
-                    : automaticBackupQuery.data.enabled
-                      ? localizeUi("ui.panels.advancedsettings.automaticBackupWillBeCreatedShortly")
-                      : localizeUi("ui.panels.advancedsettings.automaticBackupsAreOff")}
-              </p>
-              <div className="mt-2 flex items-start gap-1.5 rounded-md bg-[var(--background)]/45 px-2 py-1.5 text-[0.625rem] leading-relaxed text-[var(--muted-foreground)] ring-1 ring-[var(--border)]/60">
-                <FolderOpen size="0.75rem" className="mt-0.5 shrink-0 text-[var(--primary)]" aria-hidden="true" />
-                <p>{localizeUi("settings.transfer.automaticBackup.location")}</p>
-              </div>
-            </div>
-          )}
-          <button
-            type="button"
-            onClick={handleCreateBackup}
-            disabled={creatingBackup}
-            className={SETTINGS_PRIMARY_FULL_BUTTON_CLASS}
-          >
-            {creatingBackup ? (
-              <>
-                <Loader2 size="0.8125rem" className="animate-spin" />
-                {localizeUi("ui.panels.advancedsettings.creatingBackup")}
-              </>
-            ) : (
-              <>
-                <Download size="0.8125rem" />
-                {localizeUi("ui.panels.advancedsettings.downloadBackup")}
-              </>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setExportProfileDialogOpen(true)}
-            disabled={exportingProfile}
-            className={SETTINGS_PRIMARY_FULL_BUTTON_CLASS}
-          >
-            {exportingProfile ? (
-              <>
-                <Loader2 size="0.8125rem" className="animate-spin" />
-                {localizeUi("ui.panels.advancedsettings.exporting")}
-              </>
-            ) : (
-              <>
-                <Upload size="0.8125rem" />
-                {localizeUi("settings.transfer.exportProfile.title")}
-              </>
-            )}
-          </button>
-          {backups && backups.length > 0 && (
-            <div className="flex flex-col gap-1 mt-1">
-              <span className="text-[0.625rem] font-medium text-[var(--muted-foreground)]">
-                {localizeUi("ui.panels.advancedsettings.existingBackups")}
-              </span>
-              {backups.map((b) => (
-                <div
-                  key={b.name}
-                  className="flex items-center justify-between rounded-lg bg-[var(--secondary)] px-2.5 py-1.5 ring-1 ring-[var(--border)]"
-                >
-                  <div className="flex flex-col min-w-0">
-                    <span className="text-[0.6875rem] font-medium truncate">{b.name}</span>
-                    <span className="text-[0.5625rem] text-[var(--muted-foreground)]">
-                      {new Date(b.createdAt).toLocaleString()}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => deleteBackupMutation.mutate(b.name)}
-                    aria-label={localizeUi("settings.actions.deleteBackup")}
-                    title={localizeUi("settings.actions.deleteBackup")}
-                    className={cn(SETTINGS_ICON_BUTTON_CLASS, "mari-chrome-control--danger ml-2")}
-                  >
-                    <Trash2 size="0.75rem" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </SettingsSection>
-
-      <SettingsSection
-        title={localizeUi("settings.sections.storageOptimization.title")}
-
-        icon={<HardDrive size="0.875rem" />}
-        {...getSettingsSectionAnchorProps("storage-optimization")}
-      >
-        <SearchableSettingTarget controlId="avatar-storage-optimization" className="flex flex-col gap-2">
-          <p className="text-[0.6875rem] leading-relaxed text-[var(--muted-foreground)]">
-            {localizeUi("settings.storageOptimization.description")}
-          </p>
-          <button
-            type="button"
-            onClick={() => scanAvatarStorage.mutate()}
-            disabled={scanAvatarStorage.isPending || cleanAvatarStorage.isPending}
-            className={SETTINGS_PRIMARY_FULL_BUTTON_CLASS}
-          >
-            {scanAvatarStorage.isPending ? (
-              <Loader2 size="0.8125rem" className="animate-spin" />
-            ) : (
-              <Search size="0.8125rem" />
-            )}
-            {scanAvatarStorage.isPending
-              ? localizeUi("settings.storageOptimization.scanning")
-              : localizeUi("settings.storageOptimization.action.check")}
-          </button>
-          {avatarStorageSummary && (
-            <div className="rounded-lg bg-[var(--background)]/55 p-2.5 text-[0.6875rem] leading-relaxed text-[var(--muted-foreground)] ring-1 ring-[var(--border)]">
-              {avatarStorageSummary.files > 0
-                ? localizeUi("settings.storageOptimization.found", {
-                    count: avatarStorageSummary.files,
-                    minutes: avatarStorageSummary.minimumAgeMinutes,
-                    size: formatStorageBytes(avatarStorageSummary.bytes),
-                  })
-                : localizeUi("settings.storageOptimization.clean")}
-            </div>
-          )}
-          {avatarStorageSummary && avatarStorageSummary.files > 0 && (
-            <button
-              type="button"
-              onClick={() => void handleDeleteAbandonedAvatars()}
-              disabled={cleanAvatarStorage.isPending || scanAvatarStorage.isPending}
-              className={cn(SETTINGS_PRIMARY_FULL_BUTTON_CLASS, "mari-chrome-control--danger")}
-            >
-              {cleanAvatarStorage.isPending ? (
-                <Loader2 size="0.8125rem" className="animate-spin" />
-              ) : (
-                <Trash2 size="0.8125rem" />
-              )}
-              {cleanAvatarStorage.isPending
-                ? localizeUi("settings.storageOptimization.deleting")
-                : localizeUi("settings.storageOptimization.action.delete")}
-            </button>
-          )}
-        </SearchableSettingTarget>
       </SettingsSection>
 
       <SettingsSection

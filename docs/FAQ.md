@@ -149,7 +149,7 @@ For setup and details, see [Memory and Summaries](agents/memory.md).
 
 ## How do I back up my data?
 
-Open **Settings**, go to the **Advanced** tab, find the **Backup & Export** section, and click **Download Backup**. This saves a single `.zip` archive with your data and your uploaded files. To restore it later, use **Import Profile (JSON/ZIP)** in **Settings** under the **Imports** tab and choose the same `.zip`.
+Open **Settings**, go to the **Data** tab, find the **Backup & Export** section, and click **Download Backup**. This saves a single `.zip` archive with your data and your uploaded files. To restore it later, use **Import Profile (JSON/ZIP)** in **Settings** under the **Data** tab and choose the same `.zip`.
 
 You can also enable a rotating daily, weekly, or monthly automatic backup in the same section. Full backup ZIPs can
 contain the encrypted records and the key file needed to unlock them, so keep them private. **Import Profile** still

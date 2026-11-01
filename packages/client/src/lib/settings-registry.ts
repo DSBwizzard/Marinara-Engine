@@ -54,7 +54,10 @@ export function isOmnibarSettingsTarget(target: { sectionId?: string | null; con
 export function settingsLocationPath(
   sectionId: SettingsSectionId,
   localize: (englishText: string) => string,
+  controlId?: string,
 ): string | null {
+  if (SETTINGS_SEARCHABLE_CONTROLS.some((control) => control.id === controlId && control.home))
+    return localize("Connections");
   const section = SETTINGS_SECTION_BY_ID.get(sectionId);
   if (!section) return null;
   const tab = SETTINGS_TABS.find((entry) => entry.id === section.tab);
@@ -96,6 +99,8 @@ export type SettingsSearchableControlMeta = {
    */
   keywords?: string[];
   kind: SettingsControlKind;
+  /** Opens the existing control in Connections instead of duplicating it in Settings. */
+  home?: "connections";
 };
 
 export type SettingsSearchResult =
@@ -103,6 +108,38 @@ export type SettingsSearchResult =
   | { type: "control"; control: SettingsSearchableControlMeta; section: SettingsSectionMeta };
 
 export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMeta[] = [
+  {
+    id: "chat-background-picker",
+    sectionId: "chat-backgrounds",
+    labelKey: "settings.search.chatBackgroundPicker.label",
+    label: "Background library",
+    description: "Choose or upload a chat background.",
+    descriptionKey: "settings.search.chatBackgroundPicker.description",
+    aliases: ["wallpaper", "background library", "browse backgrounds", "choose background", "upload background"],
+    kind: "Picker",
+  },
+  {
+    id: "video-call-clips",
+    sectionId: "video-generation",
+    labelKey: "ui.panels.videogenerationsettings.conversationCallClips",
+    label: "Conversation Call Clips",
+    description: "Set clip lengths for character video calls.",
+    descriptionKey: "settings.search.videoCallClips.description",
+    aliases: ["video calls", "call clip", "idle", "talking", "greeting", "custom request"],
+    kind: "Input",
+  },
+  {
+    id: "text-to-speech",
+    sectionId: "input-editing",
+    labelKey: "ui.panels.ttsconfigcard.textToSpeech",
+    label: "Text to Speech",
+    description: "Read replies aloud. Set up in Connections.",
+    descriptionKey: "settings.search.textToSpeech.description",
+    aliases: ["tts", "text to speech", "read aloud", "voice", "narrator"],
+    keywords: ["speak replies", "read replies"],
+    kind: "Select",
+    home: "connections",
+  },
   {
     id: "hide-chat-help-button",
     sectionId: "application",
@@ -159,6 +196,8 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
       "中文",
       "hindi",
       "हिन्दी",
+      "help pages",
+      "guides",
     ],
     kind: "Select",
   },
@@ -602,7 +641,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
   },
   {
     id: "bold-dialogue",
-    sectionId: "text-rules",
+    sectionId: "text-scale",
     labelKey: "settings.controls.boldDialogue.label",
     label: "Bold dialogue in quotes",
     description: "Bold quoted dialogue text in chat display.",
@@ -612,7 +651,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
   },
   {
     id: "convert-latex-symbols",
-    sectionId: "text-rules",
+    sectionId: "text-scale",
     labelKey: "settings.controls.convertLatex.label",
     label: "Convert LaTeX symbols",
     description: "Display common LaTeX commands as regular symbols.",
@@ -622,7 +661,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
   },
   {
     id: "load-remote-message-images",
-    sectionId: "text-rules",
+    sectionId: "application",
     labelKey: "settings.controls.loadRemoteMessageImages.label",
     label: "Load images from other websites in messages",
     description: "Show images from other websites in messages without clicking Load image first.",
@@ -633,7 +672,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
   },
   {
     id: "quote-style",
-    sectionId: "text-rules",
+    sectionId: "text-scale",
     labelKey: "settings.controls.quoteStyle.label",
     label: "Quote style",
     description: "Choose how quotation marks are unified.",
@@ -643,7 +682,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
   },
   {
     id: "disable-inline-name-gradients",
-    sectionId: "text-rules",
+    sectionId: "text-scale",
     labelKey: "settings.controls.disableInlineNameGradients.label",
     label: "Force Solid Colors for Inline Names",
     description: "Replace gradient name colors with the brightest solid color inline.",
@@ -653,7 +692,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
   },
   {
     id: "game-instant-text-reveal",
-    sectionId: "game-playback",
+    sectionId: "game-presentation",
     labelKey: "settings.controls.gameInstantText.label",
     label: "Instantly reveal game text",
     description: "Skip the Game mode narration typewriter effect.",
@@ -664,7 +703,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
   },
   {
     id: "game-middle-mouse-navigation",
-    sectionId: "game-playback",
+    sectionId: "input-editing",
     labelKey: "settings.controls.gameMouseNavigation.label",
     label: "Mouse-wheel + click navigation",
     description: "Navigate Game mode with mouse wheel and background clicks.",
@@ -674,7 +713,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
   },
   {
     id: "game-narration-speed",
-    sectionId: "game-playback",
+    sectionId: "game-presentation",
     labelKey: "settings.search.gameNarrationSpeed.label",
     label: "Game narration speed",
     description: "Tune the Game mode narration typewriter speed.",
@@ -685,7 +724,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
   },
   {
     id: "game-auto-play-delay",
-    sectionId: "game-playback",
+    sectionId: "game-presentation",
     labelKey: "settings.search.gameAutoPlayDelay.label",
     label: "Game auto-play segment delay",
     description: "Pause between Game mode auto-play narration segments.",
@@ -733,7 +772,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     label: "Background image size",
     description: "Set default generated background dimensions.",
     descriptionKey: "settings.search.imageBackgroundSize.description",
-    aliases: ["image", "resolution", "canvas"],
+    aliases: ["image", "resolution", "canvas", "picture", "photo", "pic"],
     kind: "Input",
   },
   {
@@ -793,7 +832,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     label: "Style Profiles",
     description: "Tune reusable image prompt style profiles.",
     descriptionKey: "settings.search.imageStyleProfiles.description",
-    aliases: ["image", "style", "danbooru", "anime", "realistic"],
+    aliases: ["image", "style", "danbooru", "anime", "realistic", "picture", "photo", "pic", "art style"],
     keywords: ["art style", "image style"],
     kind: "Select",
   },

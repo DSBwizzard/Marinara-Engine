@@ -9,7 +9,7 @@ Fonts, backgrounds, and custom CSS themes each have their own guide. This page l
 1. Open **Settings**.
 2. Select the **Appearance** tab.
 
-The tab is split into sections you scroll through: **App Style**, **Text & Scale**, **Conversation Display**, **Tracker Panel**, **Roleplay Messages**, **Game Presentation**, **Atmosphere**, **Conversation Theme**, and **Backgrounds**.
+Choose a topic, or use **Show all** to browse every section: **App Style**, **Theme Library**, **Text & Scale**, **Conversation Display**, **Tracker Panel**, **Roleplay Presentation**, **Game Presentation**, **Atmosphere**, **Conversation Theme**, and **Backgrounds**.
 
 ## Color Scheme (Dark or Light)
 
