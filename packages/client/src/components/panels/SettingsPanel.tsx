@@ -1270,12 +1270,11 @@ function TrackerPanelAppearanceDrawer() {
             </span>
           )}
           <span className="min-w-0">
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--foreground)]">
-              {focused !== "roleplay-tracker" && localizeUi("ui.panels.trackerpanelappearancedrawer.trackerPanel")}
-              <HelpTooltip
-                text={localizeUi("ui.panels.trackerpanelappearancedrawer.controlsTheRoleplayHudSidePanelForTheFixed")}
-              />
-            </span>
+            {focused !== "roleplay-tracker" && (
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--foreground)]">
+                {localizeUi("ui.panels.trackerpanelappearancedrawer.trackerPanel")}
+              </span>
+            )}
             <span className="block truncate text-[0.625rem] text-[var(--muted-foreground)]">
               {trackerPanelEnabled
                 ? localizeUi("ui.panels.trackerpanelappearancedrawer.shownInTheRoleplayHud")
@@ -1398,9 +1397,6 @@ function TrackerPanelAppearanceDrawer() {
         <div id={getSettingsControlAnchorId("tracker-stat-display-mode")} className="mt-2 grid scroll-mt-3 gap-1.5">
           <span className="inline-flex items-center gap-1 text-[0.6875rem] font-medium">
             {localizeUi("ui.panels.trackerpanelappearancedrawer.statDisplayMode")}
-            <HelpTooltip
-              text={localizeUi("ui.panels.trackerpanelappearancedrawer.chooseBarsOrGaugesForTrackerStats")}
-            />
           </span>
           <div className="grid grid-cols-2 gap-1">
             {TRACKER_STAT_DISPLAY_OPTIONS.map((option) => {
@@ -2204,7 +2200,6 @@ function DocsLanguageSetting() {
     <div id={getSettingsControlAnchorId("docs-language")} className="flex scroll-mt-3 flex-col gap-1">
       <div className="inline-flex items-center gap-1 text-xs font-medium">
         <label htmlFor="settings-docs-language-select">{localizeUi("settings.application.docsLanguage.label")}</label>
-        <HelpTooltip text={localizeUi("settings.application.docsLanguage.help")} />
       </div>
       <LanguagePicker
         id="settings-docs-language-select"
@@ -2363,11 +2358,9 @@ function GeneralSettings() {
 
   return (
     <div className="flex flex-col gap-3">
-      <SettingsIntro overviewOnly>{t("settings.application.intro")}</SettingsIntro>
-
       <SettingsSection
         title={t("settings.application.title")}
-        description={t("settings.application.description")}
+
         icon={<Power size="0.875rem" />}
         {...getSettingsSectionAnchorProps("application")}
       >
@@ -2403,9 +2396,7 @@ function GeneralSettings() {
             label={localizeUi("settings.controls.musicPlayer.label")}
             checked={musicDjInstalled && musicPlayerEnabled}
             onChange={setMusicPlayerEnabled}
-            help={localizeUi(
-              musicDjInstalled ? "settings.controls.musicPlayer.help" : "settings.controls.musicPlayer.requiresMusicDj",
-            )}
+            help={!musicDjInstalled ? localizeUi("settings.controls.musicPlayer.requiresMusicDj") : undefined}
             disabled={!musicDjInstalled}
           />
         </div>
@@ -2413,7 +2404,7 @@ function GeneralSettings() {
 
       <SettingsSection
         title={localizeUi("settings.sections.notifications.title")}
-        description={localizeUi("settings.sections.notifications.description")}
+
         icon={<Bell size="0.875rem" />}
         {...getSettingsSectionAnchorProps("notifications")}
       >
@@ -2437,7 +2428,7 @@ function GeneralSettings() {
 
       <SettingsSection
         title={localizeUi("settings.sections.responses.title")}
-        description={localizeUi("settings.sections.responses.description")}
+
         icon={<MessageCircle size="0.875rem" />}
         {...getSettingsSectionAnchorProps("responses")}
       >
@@ -2512,7 +2503,7 @@ function GeneralSettings() {
 
       <SettingsSection
         title={localizeUi("settings.sections.inputEditing.title")}
-        description={localizeUi("settings.sections.inputEditing.description")}
+
         icon={<UserCheck size="0.875rem" />}
         {...getSettingsSectionAnchorProps("input-editing")}
       >
@@ -2611,7 +2602,7 @@ function GeneralSettings() {
 
       <SettingsSection
         title={localizeUi("settings.sections.textRules.title")}
-        description={localizeUi("settings.sections.textRules.description")}
+
         icon={<FileText size="0.875rem" />}
         {...getSettingsSectionAnchorProps("text-rules")}
       >
@@ -2675,7 +2666,7 @@ function GeneralSettings() {
 
       <SettingsSection
         title={localizeUi("settings.sections.gamePlayback.title")}
-        description={localizeUi("settings.sections.gamePlayback.description")}
+
         icon={<ScrollText size="0.875rem" />}
         {...getSettingsSectionAnchorProps("game-playback")}
       >
@@ -2819,7 +2810,7 @@ function ImageGenerationSettings() {
   return (
     <SettingsSection
       title={localizeUi("settings.sections.imageGeneration.title")}
-      description={localizeUi("settings.sections.imageGeneration.componentDescription")}
+
       icon={<Image size="0.875rem" />}
       {...getSettingsSectionAnchorProps("image-generation")}
     >
@@ -2865,7 +2856,7 @@ function ImageGenerationSettings() {
         <ImageDimensionRow
           controlId="image-character-sheet-size"
           label={localizeUi("settings.controls.characterSheets.label")}
-          help={localizeUi("settings.controls.characterSheets.help")}
+
           width={imageCharacterSheetWidth}
           height={imageCharacterSheetHeight}
           onCommit={setImageCharacterSheetDimensions}
@@ -2971,7 +2962,7 @@ function VideoGenerationSettings() {
   return (
     <SettingsSection
       title={localizeUi("settings.sections.videoGeneration.title")}
-      description={localizeUi("settings.sections.videoGeneration.componentDescription")}
+
       icon={<Film size="0.875rem" />}
       {...getSettingsSectionAnchorProps("video-generation")}
     >
@@ -3248,7 +3239,7 @@ function GameAssetsSettings() {
   return (
     <SettingsSection
       title={localizeUi("settings.sections.gameAssets.title")}
-      description={localizeUi("settings.sections.gameAssets.componentDescription")}
+
       icon={<FolderOpen size="0.875rem" />}
       {...getSettingsSectionAnchorProps("game-assets")}
     >
@@ -3793,17 +3784,13 @@ function AppearanceSettings() {
 
   return (
     <div className="flex flex-col gap-3">
-      <SettingsIntro overviewOnly>
-        {localizeUi("ui.panels.appearancesettings.visualPreferencesGroupedByGlobalChromeTextConversationRoleplay")}
-      </SettingsIntro>
-
       <>
         <h2 hidden={!!focused} className="text-sm font-semibold" data-appearance-group="general">
           {localizeUi("settings.appearance.groups.general")}
         </h2>
         <SettingsSection
           title={localizeUi("settings.sections.appStyle.title")}
-          description={localizeUi("settings.sections.appStyle.componentDescription")}
+
           icon={<Paintbrush size="0.875rem" />}
           {...getSettingsSectionAnchorProps("app-style")}
         >
@@ -3902,9 +3889,6 @@ function AppearanceSettings() {
             <label id={getSettingsControlAnchorId("theme-mode")} className="flex scroll-mt-3 flex-col gap-1">
               <span className="text-xs font-medium inline-flex items-center gap-1">
                 {localizeUi("ui.panels.appearancesettings.colorScheme")}{" "}
-                <HelpTooltip
-                  text={localizeUi("ui.panels.appearancesettings.switchBetweenDarkAndLightModeDarkModeIs")}
-                />
               </span>
               <select
                 value={theme}
@@ -4214,7 +4198,7 @@ function AppearanceSettings() {
 
         <SettingsSection
           title={localizeUi("settings.sections.textScale.title")}
-          description={localizeUi("settings.sections.textScale.description")}
+
           icon={<FileText size="0.875rem" />}
           {...getSettingsSectionAnchorProps("text-scale")}
         >
@@ -4222,9 +4206,6 @@ function AppearanceSettings() {
             <label id={getSettingsControlAnchorId("font-family")} className="flex scroll-mt-3 flex-col gap-1">
               <span className="text-xs font-medium inline-flex items-center gap-1">
                 {localizeUi("ui.panels.appearancesettings.font")}{" "}
-                <HelpTooltip
-                  text={localizeUi("ui.panels.appearancesettings.chooseTheFontUsedAcrossTheAppDefaultInter")}
-                />
               </span>
               <select
                 value={fontFamily}
@@ -4241,7 +4222,7 @@ function AppearanceSettings() {
               {(!customFonts || customFonts.length === 0) && (
                 <p className="text-[0.625rem] text-[var(--muted-foreground)]">
                   {localizeUi("ui.panels.appearancesettings.dropFontFilesTtfOtfWoffWoff2IntoThe")}{" "}
-                  <span className="font-medium">{localizeUi("ui.panels.appearancesettings.dataFonts")}</span>{" "}
+                  <span className="font-medium">{localizeUi("ui.panels.appearancesettings.dataFonts")}</span>
                   {localizeUi("ui.panels.appearancesettings.folderToAddCustomFonts")}
                 </p>
               )}
@@ -4446,7 +4427,7 @@ function AppearanceSettings() {
 
         <SettingsSection
           title={localizeUi("settings.sections.atmosphere.title")}
-          description={localizeUi("settings.sections.atmosphere.description")}
+
           icon={<CloudRain size="0.875rem" />}
           {...getSettingsSectionAnchorProps("motion-backgrounds")}
         >
@@ -4478,7 +4459,7 @@ function AppearanceSettings() {
 
         <SettingsSection
           title={localizeUi("settings.controls.backgroundGeneration.label")}
-          description={localizeUi("settings.sections.backgrounds.componentDescription")}
+
           icon={<Image size="0.875rem" />}
           {...getSettingsSectionAnchorProps("chat-backgrounds")}
         >
@@ -4574,7 +4555,7 @@ function AppearanceSettings() {
         </h2>
         <SettingsSection
           title={localizeUi("settings.sections.conversationDisplay.title")}
-          description={localizeUi("settings.sections.conversationDisplay.componentDescription")}
+
           icon={<MessageCircle size="0.875rem" />}
           {...getSettingsSectionAnchorProps("chat-display")}
         >
@@ -4663,9 +4644,6 @@ function AppearanceSettings() {
                 <div className="text-xs font-medium">
                   {localizeUi("ui.panels.appearancesettings.conversationAvatarShape")}
                 </div>
-                <p className="mt-0.5 text-[0.625rem] text-[var(--muted-foreground)]">
-                  {localizeUi("ui.panels.appearancesettings.conversationAvatarShapeDescription")}
-                </p>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {(
@@ -4703,7 +4681,7 @@ function AppearanceSettings() {
 
         <SettingsSection
           title={localizeUi("settings.sections.conversationTheme.title")}
-          description={localizeUi("settings.sections.conversationTheme.description")}
+
           icon={<Palette size="0.875rem" />}
           {...getSettingsSectionAnchorProps("conversation-theme")}
         >
@@ -4829,7 +4807,7 @@ function AppearanceSettings() {
 
         <SettingsSection
           title={localizeUi("settings.sections.roleplayMessages.title")}
-          description={localizeUi("settings.sections.roleplayMessages.description")}
+
           icon={<Image size="0.875rem" />}
           {...getSettingsSectionAnchorProps("roleplay-messages")}
         >
@@ -5008,9 +4986,6 @@ function AppearanceSettings() {
                 <span className="text-xs font-medium">
                   {localizeUi("ui.panels.appearancesettings.roleplayAvatars")}
                 </span>
-                <HelpTooltip
-                  text={localizeUi("ui.panels.appearancesettings.chooseHowAvatarsSitNextToRoleplayMessagesNone")}
-                />
               </div>
               <ToggleSetting
                 anchorId={getSettingsControlAnchorId("scrollable-avatars")}
@@ -5183,7 +5158,7 @@ function AppearanceSettings() {
         </h2>
         <SettingsSection
           title={localizeUi("settings.sections.gamePresentation.title")}
-          description={localizeUi("settings.sections.gamePresentation.description")}
+
           icon={<ScrollText size="0.875rem" />}
           {...getSettingsSectionAnchorProps("game-presentation")}
         >
@@ -5272,9 +5247,6 @@ function AppearanceSettings() {
                 <span className="text-xs font-medium">
                   {localizeUi("ui.panels.appearancesettings.gameDialogueDisplay")}
                 </span>
-                <HelpTooltip
-                  text={localizeUi("ui.panels.appearancesettings.chooseWhetherGameModeUsesAClassicDialogueBox")}
-                />
               </div>
               <div
                 id={getSettingsControlAnchorId("game-dialogue-display")}
@@ -5325,10 +5297,6 @@ function GenerationsSettings() {
 
   return (
     <div className="flex flex-col gap-3">
-      <SettingsIntro overviewOnly>
-        {localizeUi("ui.panels.generationssettings.globalDefaultsForGeneratedImagesVideosAndReusablePrompt")}
-      </SettingsIntro>
-
       {isLoading ? (
         <div className="flex items-center justify-center gap-2 rounded-xl border border-[var(--marinara-chat-chrome-panel-border)] bg-[var(--marinara-chat-chrome-highlight-bg)] px-4 py-8 text-xs text-[var(--marinara-chat-chrome-panel-muted)]">
           <Loader2 size="1rem" className="animate-spin" />
@@ -5351,28 +5319,19 @@ function GenerationsSettings() {
           <ImageGenerationSettings />
           <VideoGenerationSettings />
           <SettingsTopic sectionId="prompt-overrides" className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)]/70 bg-[var(--background)]/35 px-3 py-2">
-              <div className="min-w-0">
-                {focused !== "prompt-overrides" && (
-                  <div className="text-xs font-semibold text-[var(--foreground)]">
-                    {localizeUi("settings.sections.promptOverrides.title")}
-                  </div>
-                )}
-                <div className="mt-0.5 text-[0.625rem] text-[var(--muted-foreground)]">
-                  {localizeUi("settings.sections.promptOverrides.description")}
-                </div>
+            {focused !== "prompt-overrides" && (
+              <div className="rounded-lg border border-[var(--border)]/70 bg-[var(--background)]/35 px-3 py-2 text-xs font-semibold text-[var(--foreground)]">
+                {localizeUi("settings.sections.promptOverrides.title")}
               </div>
-            </div>
+            )}
             <PromptOverridesEditor
               title={localizeUi("settings.prompts.video.title")}
-              description={localizeUi("settings.prompts.video.description")}
               help={localizeUi("settings.prompts.video.help")}
               keys={VIDEO_PROMPT_TEMPLATE_KEYS}
               preferredKey="game.video"
             />
             <PromptOverridesEditor
               title={localizeUi("settings.prompts.image.title")}
-              description={localizeUi("settings.prompts.image.description")}
               help={localizeUi("settings.prompts.image.help")}
               preferredKey="game.npcPortrait"
             />
@@ -5384,13 +5343,9 @@ function GenerationsSettings() {
 }
 
 function AddonsSettings() {
-  const { t: localizeUi } = useUiTranslation();
   const { data: extensionPolicy } = usePersonalExtensionPolicy();
   return (
     <div className="flex flex-col gap-3">
-      <SettingsIntro overviewOnly>
-        {localizeUi("ui.panels.addonssettings.privateCustomBehaviorAndAppearanceSyncedByThisMarinara")}
-      </SettingsIntro>
       <PersonalExtensionsSettings showIntro={false} />
       {extensionPolicy?.externalExtensionsEnabled && <ExternalExtensionsSettings />}
       <ThemesSettings showIntro={false} />
@@ -5712,7 +5667,7 @@ function ThemesSettings({ showIntro = true }: { showIntro?: boolean } = {}) {
 
       <SettingsSection
         title={localizeUi("settings.sections.themeLibrary.title")}
-        description={localizeUi("settings.sections.themeLibrary.componentDescription")}
+
         icon={<Palette size="0.875rem" />}
         {...getSettingsSectionAnchorProps("theme-library")}
       >
@@ -6671,7 +6626,7 @@ function ImportSettings() {
 
       <SettingsSection
         title={localizeUi("settings.sections.sillyTavernImport.title")}
-        description={localizeUi("settings.sections.sillyTavernImport.componentDescription")}
+
         icon={<FolderOpen size="0.875rem" />}
         {...getSettingsSectionAnchorProps("sillytavern-import")}
       >
@@ -7452,16 +7407,13 @@ function AdvancedSettings() {
         onSelect={handleExportProfileChoice}
       />
 
-      <SettingsIntro overviewOnly>
-        {localizeUi("ui.panels.advancedsettings.serverMaintenanceMessageUtilitiesBackupsAndDataRemoval")}
-      </SettingsIntro>
       <MultiplayerSettings />
 
       <AccessStatusSettings {...getSettingsSectionAnchorProps("access-status")} />
 
       <SettingsSection
         title={localizeUi("settings.sections.adminAccess.title")}
-        description={localizeUi("settings.sections.adminAccess.componentDescription")}
+
         icon={<Power size="0.875rem" />}
         {...getSettingsSectionAnchorProps("admin-access")}
       >
@@ -7515,7 +7467,7 @@ function AdvancedSettings() {
 
       <SettingsSection
         title={localizeUi("settings.sections.updates.title")}
-        description={localizeUi("settings.sections.updates.componentDescription")}
+
         icon={<RefreshCw size="0.875rem" />}
         {...getSettingsSectionAnchorProps("updates")}
       >
@@ -7778,8 +7730,7 @@ function AdvancedSettings() {
 
       <SettingsSection
         title={localizeUi("settings.customGenerationParameters.title")}
-        description={localizeUi("settings.customGenerationParameters.sectionDescription")}
-        help={localizeUi("settings.customGenerationParameters.help")}
+
         icon={<SlidersHorizontal size="0.875rem" />}
         {...getSettingsSectionAnchorProps("parameters")}
       >
@@ -7790,7 +7741,7 @@ function AdvancedSettings() {
 
       <SettingsSection
         title={localizeUi("settings.sections.messageTools.title")}
-        description={localizeUi("settings.sections.messageTools.componentDescription")}
+
         icon={<MessageCircle size="0.875rem" />}
         {...getSettingsSectionAnchorProps("message-tools")}
       >
@@ -7800,7 +7751,6 @@ function AdvancedSettings() {
             label={localizeUi("settings.controls.showTimestamps.label")}
             checked={showTimestamps}
             onChange={setShowTimestamps}
-            help={localizeUi("settings.controls.showTimestamps.help")}
           />
           <ToggleSetting
             anchorId={getSettingsControlAnchorId("show-characters-in-persona-pickers")}
@@ -7814,7 +7764,6 @@ function AdvancedSettings() {
             label={localizeUi("settings.controls.showModelName.label")}
             checked={showModelName}
             onChange={setShowModelName}
-            help={localizeUi("settings.controls.showModelName.help")}
           />
           <ToggleSetting
             anchorId={getSettingsControlAnchorId("show-token-usage")}
@@ -7891,7 +7840,7 @@ function AdvancedSettings() {
 
       <SettingsSection
         title={localizeUi("settings.sections.backupExport.title")}
-        description={localizeUi("settings.sections.backupExport.componentDescription")}
+
         help={localizeUi("settings.transfer.fullBackup.help")}
         icon={<Download size="0.875rem" />}
         {...getSettingsSectionAnchorProps("backup-export")}
@@ -8037,7 +7986,7 @@ function AdvancedSettings() {
 
       <SettingsSection
         title={localizeUi("settings.sections.storageOptimization.title")}
-        description={localizeUi("settings.sections.storageOptimization.componentDescription")}
+
         icon={<HardDrive size="0.875rem" />}
         {...getSettingsSectionAnchorProps("storage-optimization")}
       >

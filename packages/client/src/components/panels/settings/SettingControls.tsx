@@ -197,7 +197,7 @@ export function ConversationSoundSetting() {
         ? "Browser notifications are blocked. Reset this site's notification permission, then try again."
         : browserPermission === "unsupported"
           ? "Browser notifications are not available in this environment."
-          : "Uses your browser's notification permission.";
+          : undefined;
 
   useEffect(() => {
     let cancelled = false;
@@ -299,9 +299,7 @@ export function ConversationSoundSetting() {
       <div className="flex items-center gap-1.5">
         <Volume2 size="0.75rem" className="text-[var(--muted-foreground)]" />
         <span className="text-xs font-medium">{localize("Notification Sounds")}</span>
-        <HelpTooltip
-          text={localize("Play a notification ping when you receive a new message while on a different chat.")}
-        />
+        <HelpTooltip text={localize("Pings for replies in other chats.")} />
       </div>
       <ToggleSetting
         anchorId="settings-control-notification-conversation-sound"
@@ -369,7 +367,7 @@ export function ConversationSoundSetting() {
         disabled={!nativeNotificationsAvailable}
         help={
           nativeNotificationsAvailable
-            ? localizeUi("ui.panels.conversationsoundsetting.usesNativeAndroidNotificationsFromTheInstalledMarinaraApp")
+            ? undefined
             : localizeUi("ui.panels.conversationsoundsetting.availableInTheUpdatedMarinaraAndroidApkBrowserAnd")
         }
       />
@@ -405,7 +403,7 @@ export function ConversationSoundSetting() {
         disabled={!nativeNotificationsAvailable}
         help={
           nativeNotificationsAvailable
-            ? localizeUi("ui.panels.conversationsoundsetting.usesNativeAndroidNotificationsFromTheInstalledMarinaraApp")
+            ? undefined
             : localizeUi("ui.panels.conversationsoundsetting.availableInTheUpdatedMarinaraAndroidApkBrowserAnd")
         }
       />

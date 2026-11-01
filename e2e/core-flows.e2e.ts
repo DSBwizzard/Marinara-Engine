@@ -8587,14 +8587,7 @@ test("legacy browser records are cleaned while extension imports stay locked", a
   await page.getByRole("tab", { name: "Addons" }).click();
   await page.getByRole("button", { name: "Show all", exact: true }).click();
   await expect(page.getByText("Personal Extensions", { exact: true }).first()).toBeVisible();
-  await expect(
-    page
-      .getByText(
-        "Ask Professor Mari to create an extension for you. Nothing runs until you enable it and approve the exact code hash.",
-        { exact: true },
-      )
-      .first(),
-  ).toBeVisible();
+  await expect(page.getByText("Ask Professor Mari to create an extension.", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "New Draft" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Import Extension File" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Import Extension Folder" })).toHaveCount(0);
@@ -8614,14 +8607,7 @@ test("Personal Extensions default to the Professor Mari-only locked workflow", a
   await page.getByRole("button", { name: "Show all", exact: true }).click();
 
   await expect(page.getByText("Personal Extensions", { exact: true }).first()).toBeVisible();
-  await expect(
-    page
-      .getByText(
-        "Ask Professor Mari to create an extension for you. Nothing runs until you enable it and approve the exact code hash.",
-        { exact: true },
-      )
-      .first(),
-  ).toBeVisible();
+  await expect(page.getByText("Ask Professor Mari to create an extension.", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "New Draft" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Import Extension File" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Import Extension Folder" })).toHaveCount(0);
@@ -13668,9 +13654,7 @@ test("Backup & Export identifies the automatic backup location", async ({ page }
   await expect(backupSection).toContainText("Automatic backups kept");
   await expect(backupSection.getByLabel("Number of automatic backups kept")).toHaveValue("1");
   await expect(backupSection).toContainText("DATA_DIR/backups");
-  await expect(backupSection).toContainText("marinara-automatic-backup.zip");
-  await expect(backupSection).toContainText("Docker defaults to /app/data");
-  await expect(backupSection).toContainText("On Android, app storage is usually inaccessible");
+  await expect(backupSection).toContainText("On Android, use Download Backup");
 });
 
 test("custom generation parameters become reusable chat controls", async ({ page }, testInfo) => {
@@ -14160,7 +14144,7 @@ test("UI language selection downloads packs on demand and persists across reload
   await testInfo.attach("ui-language-pack-downloaded", { body: await page.screenshot(), contentType: "image/png" });
   packs.setOffline(true);
   await page.getByRole("button", { name: "Refresh language pack", exact: true }).click();
-  await expect(page.getByText("Could not download the language pack.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Language download failed.", { exact: false })).toBeVisible();
   await expect(languageSelect).toHaveAttribute("data-value", "pl");
   packs.setOffline(false);
   await expect(page.locator('[data-tour="panel-settings"]')).toHaveAttribute("title", "Ustawienia");

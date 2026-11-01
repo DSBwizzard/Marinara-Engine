@@ -26,7 +26,6 @@ const ROLEPLAY_GALLERY_VIDEO_DIRECTOR_PROMPT_KEY = "roleplay.galleryVideoDirecto
 
 type PromptOverridesEditorProps = {
   title?: string;
-  description?: string;
   help?: string;
   keys?: readonly string[];
   preferredKey?: string;
@@ -113,7 +112,6 @@ function renderTemplatePreview(
 
 export function PromptOverridesEditor({
   title = "Prompt Overrides",
-  description = "Edit the templates used by image and sprite prompt builders.",
   help = "Global templates for registered prompt builders, including the conversation selfie prompt writer.",
   keys,
   preferredKey = PREFERRED_PROMPT_KEY,
@@ -149,9 +147,6 @@ export function PromptOverridesEditor({
             <span className="flex items-center gap-1.5">
               <FileText size="0.75rem" className="text-[var(--muted-foreground)]" />
               <span className="text-xs font-medium text-[var(--foreground)]">{title}</span>
-            </span>
-            <span className="mt-1 block text-[0.625rem] leading-relaxed text-[var(--muted-foreground)]">
-              {description}
             </span>
           </span>
         </button>

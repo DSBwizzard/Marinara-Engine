@@ -884,7 +884,7 @@ function ExtensionSettings({ showIntro, mode }: { showIntro: boolean; mode: Exte
         }
         description={
           isExternal
-            ? t("settings.externalExtensions.description")
+            ? undefined
             : showIntro || emptyPersonal
               ? undefined
               : t("settings.personalExtensions.empty.description")

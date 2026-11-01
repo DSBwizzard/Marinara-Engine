@@ -1745,10 +1745,7 @@ export function TTSConfigCard() {
       {expanded && (
         <div className="mt-3 space-y-4 border-t border-sky-400/10 pt-3">
           {/* Source */}
-          <FieldRow
-            label={localizeUi("ui.panels.ttsconfigcard.source")}
-            help={localizeUi("ui.panels.ttsconfigcard.chooseTheProviderUsedByTheServerSideTts")}
-          >
+          <FieldRow label={localizeUi("ui.panels.ttsconfigcard.source")}>
             <select
               aria-label={localizeUi("ui.panels.ttsconfigcard.source")}
               value={sourceValue}
@@ -1837,9 +1834,6 @@ export function TTSConfigCard() {
                     placeholder={localizeUi("ui.panels.ttsconfigcard.enterApiKeyOrClearToRemove")}
                   />
                 </div>
-                <p className="text-[0.625rem] text-[var(--muted-foreground)]">
-                  {localizeUi("ui.panels.ttsconfigcard.encryptedAtRestKeepTheMaskedValueToPreserve")}
-                </p>
               </FieldRow>
 
               {/* Model */}
@@ -1898,11 +1892,7 @@ export function TTSConfigCard() {
                       </p>
                     )}
                     <p className="text-[0.625rem] leading-relaxed text-[var(--muted-foreground)]">
-                      {localizeUi("ui.panels.ttsconfigcard.elevenV3SpeechUses")}{" "}
-                      <code className="font-mono">{"eleven_v3"}</code>
-                      {localizeUi("ui.panels.ttsconfigcard.idsContaining")} <code className="font-mono">{"ttv"}</code>{" "}
-                      {localizeUi("ui.panels.ttsconfigcard.areTextToVoiceVoiceDesignModelsNanogptProxies")}{" "}
-                      <code className="font-mono">{"Elevenlabs-V3"}</code>.
+                      {localizeUi("tts.models.nanoGptHint")} <code className="font-mono">{"Elevenlabs-V3"}</code>.
                     </p>
                   </>
                 )}
@@ -1937,10 +1927,7 @@ export function TTSConfigCard() {
           </div>
 
           {/* Voice assignment mode */}
-          <FieldRow
-            label={localizeUi("ui.panels.ttsconfigcard.voiceOption")}
-            help={localizeUi("ui.panels.ttsconfigcard.useOneVoiceForEveryCharacterOrAssignSpecific")}
-          >
+          <FieldRow label={localizeUi("ui.panels.ttsconfigcard.voiceOption")}>
             <select
               aria-label={localizeUi("ui.panels.ttsconfigcard.voiceOption")}
               value={voiceMode}
@@ -1961,7 +1948,7 @@ export function TTSConfigCard() {
               label={localizeUi("ui.panels.ttsconfigcard.allCharactersVoice")}
               help={
                 source === "elevenlabs"
-                  ? localizeUi("ui.panels.ttsconfigcard.elevenlabsVoicesAreFetchedByNameAndSavedBy")
+                  ? undefined
                   : source === "pockettts"
                     ? localizeUi("ui.panels.ttsconfigcard.pocketttsBuiltInOrCustomVoiceFromYourServer")
                     : source === "xai"
@@ -2055,10 +2042,7 @@ export function TTSConfigCard() {
           )}
 
           {voiceMode === "per-character" && (
-            <FieldRow
-              label={localizeUi("ui.panels.ttsconfigcard.characterVoices")}
-              help={localizeUi("ui.panels.ttsconfigcard.assignVoicesToSpecificCharactersFromYourCharactersTab")}
-            >
+            <FieldRow label={localizeUi("ui.panels.ttsconfigcard.characterVoices")}>
               <div className="space-y-2 rounded-xl border border-sky-400/15 bg-sky-400/5 p-2">
                 {voiceAssignments.length === 0 && (
                   <p className="rounded-lg border border-dashed border-[var(--border)] px-2.5 py-2 text-[0.6875rem] leading-relaxed text-[var(--muted-foreground)]">
@@ -2299,9 +2283,8 @@ export function TTSConfigCard() {
                 ))}
               </select>
               {elevenLabsLanguageCode && (
-                <p className="text-[0.625rem] leading-relaxed text-[var(--muted-foreground)]">
-                  {localizeUi("ui.panels.ttsconfigcard.forcing")} {selectedLanguage.label}
-                  {localizeUi("ui.panels.ttsconfigcard.elevenlabsMayRejectThisIfTheSelectedModelDoes")}
+                <p className="text-[0.625rem] leading-relaxed text-amber-300/80">
+                  {localizeUi("tts.language.modelSupport")}
                 </p>
               )}
             </FieldRow>

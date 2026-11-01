@@ -110,7 +110,7 @@ test("An Audio connection chosen as the Source is saved by ID and reported when 
     deleted = true;
     card = await openCard();
     await expect(
-      card.getByText("Choose another source, because this Audio connection is missing or unavailable.", {
+      card.getByText("Audio connection unavailable. Choose another source.", {
         exact: true,
       }),
     ).toBeVisible();

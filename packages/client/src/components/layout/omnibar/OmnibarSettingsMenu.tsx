@@ -607,7 +607,7 @@ export function OmnibarSettingsSheet({
             label={t("omnibar.settings.suggestions.label", "Offer to improve a field")}
             description={t(
               "omnibar.settings.suggestions.description",
-              "While you edit a field, Search offers to have Professor Mari improve it.",
+              "Offers Professor Mari's help while you edit a field.",
             )}
             checked={suggestionsEnabled}
             onChange={setSuggestionsEnabled}
@@ -617,7 +617,7 @@ export function OmnibarSettingsSheet({
               label={t("omnibar.settings.history.clear.label", "Search history")}
               description={t(
                 "omnibar.settings.history.clear.description",
-                "Search lists the results you pick most first. Kept on this device only.",
+                "Ranks frequently selected results first. Stored on this device.",
               )}
             />
             <button
@@ -637,7 +637,7 @@ export function OmnibarSettingsSheet({
             label={t("omnibar.settings.aside.label", "Quick answers in Search")}
             description={t(
               "omnibar.settings.aside.description",
-              "When you type a question, Professor Mari answers in up to three sentences from the docs. She sees only what you typed and changes nothing.",
+              "Answers search questions from the docs in up to three sentences.",
             )}
             checked={asideEnabled}
             onChange={setAsideEnabled}
@@ -651,10 +651,7 @@ export function OmnibarSettingsSheet({
                 {t("omnibar.settings.aside.connection.label", "Answer with")}
               </span>
               <span className="omnibar-settings-menu__description">
-                {t(
-                  "omnibar.settings.aside.connection.description",
-                  "Gets only your search text, never your chats, memories or the field you edit.",
-                )}
+                {t("omnibar.settings.aside.connection.description", "Receives your search text only.")}
               </span>
             </label>
             <select
@@ -691,7 +688,7 @@ export function OmnibarSettingsSheet({
               <p className="omnibar-settings-sheet__note">
                 {t(
                   "omnibar.settings.aside.localMissingNote",
-                  "No local model is downloaded, so quick answers are off. Download one or choose a connection.",
+                  "Download a local model or choose a connection to enable quick answers.",
                 )}
                 {onSetUpLocalModel ? (
                   <button
@@ -706,20 +703,14 @@ export function OmnibarSettingsSheet({
             ) : null}
             {asideEnabled && !usesLocalModel ? (
               <p className="omnibar-settings-sheet__note">
-                {t(
-                  "omnibar.settings.aside.remoteNote",
-                  "Each quick answer is one request to this connection and may cost money.",
-                )}
+                {t("omnibar.settings.aside.remoteNote", "One request per quick answer; provider charges may apply.")}
               </p>
             ) : null}
           </div>
           <div id={anchorId("quick-answer-delay")} className="omnibar-settings-menu__row">
             <SettingText
               label={t("omnibar.settings.aside.delay.label", "Wait after typing")}
-              description={t(
-                "omnibar.settings.aside.delay.description",
-                "How long Search waits before Professor Mari writes a quick answer.",
-              )}
+              description={t("omnibar.settings.aside.delay.description", "Wait before requesting a quick answer.")}
             />
             <span className="omnibar-settings-menu__segmented">
               {OMNIBAR_ASIDE_DELAY_CHOICES_MS.map((delayMs) => (
@@ -798,10 +789,7 @@ export function OmnibarSettingsSheet({
           <SettingRow
             controlId="ask-mari"
             label={t("omnibar.settings.mari.label", "Ask Professor Mari from Search")}
-            description={t(
-              "omnibar.settings.mari.description",
-              "Open her from the Search field, the pull-down or Ctrl/Command+J.",
-            )}
+            description={t("omnibar.settings.mari.description", "Open from Search, the pull-down or Ctrl/Command+J.")}
             checked={mariEnabled}
             onChange={setMariEnabled}
           />
@@ -862,7 +850,7 @@ export function OmnibarSettingsSheet({
           title={t("omnibar.settings.appearance.heading", "Appearance")}
           description={t(
             "omnibar.settings.appearance.description",
-            "How Professor Mari looks in her chat, Search, Home and the top bar.",
+            "Applies to her chat, Search, Home and the top bar.",
           )}
         >
           <AppearancePacks />
