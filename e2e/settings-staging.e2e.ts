@@ -68,7 +68,14 @@ for (const theme of ["dark", "light"] as const) {
     await expect(opacity).toHaveValue("85");
     await page.screenshot({ path: info.outputPath(`ui-editor-${theme}.png`), animations: "disabled" });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await editor.getByRole("button", { name: "Close", exact: true }).click();
+    await editor.getByRole("button", { name: "Pick on screen", exact: true }).click();
+    const screenPicker = page.getByRole("dialog", { name: "Pick on screen", exact: true });
+    await expect(screenPicker).toBeVisible();
+    await page.locator('[data-component="TopBar"]').click();
+    await expect(screenPicker).toHaveCount(0);
+    const pickedEditor = page.locator('[role="dialog"][data-ui-style-editor]');
+    await expect(pickedEditor.getByRole("combobox", { name: "What to change" })).not.toHaveValue("");
+    await pickedEditor.getByRole("button", { name: "Close", exact: true }).click();
     // Mobile deliberately steps aside for the editor; reopen the existing Settings pane.
     await page.keyboard.press("Control+k");
     const global = page.locator('[data-component="GlobalOmnibar"]');
