@@ -15,6 +15,7 @@ import type {
   XaiVideoDefaults,
 } from "../types/video-generation-defaults.js";
 import { normalizeComfyUiLoraSettings } from "./image-generation-defaults.js";
+import { normalizeCustomRequestHeaders } from "../schemas/prompt.schema.js";
 
 export const VIDEO_DEFAULTS_STORAGE_KEY = "videoGeneration";
 export const VIDEO_GENERATION_DEFAULTS_VERSION = 1 as const;
@@ -51,6 +52,39 @@ export const DEFAULT_OPENROUTER_VIDEO_DEFAULTS: OpenRouterVideoDefaults = {
   aspectRatio: "16:9",
   resolution: "720p",
 };
+
+// Published by https://openrouter.ai/api/v1/videos/models. Other models retain their existing defaults.
+export function getOpenRouterVideoModelLimits(model: string): {
+  minDurationSeconds: number;
+  maxDurationSeconds: number;
+  resolutions: VideoResolution[];
+  defaultResolution: VideoResolution;
+} | null {
+  if (model === "minimax/hailuo-3-max") {
+    return { minDurationSeconds: 5, maxDurationSeconds: 15, resolutions: ["480p", "768p"], defaultResolution: "768p" };
+  }
+  if (model === "bytedance/seedance-2.5") {
+    return { minDurationSeconds: 4, maxDurationSeconds: 30, resolutions: ["480p", "720p"], defaultResolution: "720p" };
+  }
+  return null;
+}
+
+export function resolveOpenRouterVideoModelDefaults(
+  model: string,
+  defaults: OpenRouterVideoDefaults,
+): OpenRouterVideoDefaults {
+  const limits = getOpenRouterVideoModelLimits(model);
+  if (!limits) {
+    return defaults.resolution === "768p"
+      ? { ...defaults, resolution: DEFAULT_OPENROUTER_VIDEO_DEFAULTS.resolution }
+      : defaults;
+  }
+  return {
+    ...defaults,
+    durationSeconds: Math.max(limits.minDurationSeconds, Math.min(limits.maxDurationSeconds, defaults.durationSeconds)),
+    resolution: limits.resolutions.includes(defaults.resolution) ? defaults.resolution : limits.defaultResolution,
+  };
+}
 
 export const DEFAULT_ATLAS_CLOUD_VIDEO_DEFAULTS: AtlasCloudVideoDefaults = {
   durationSeconds: 8,
@@ -133,7 +167,10 @@ export function normalizeVideoGenerationProfile(rawProfile: unknown): {
       60,
     ),
     aspectRatio: readAspectRatio(rawOpenRouter.aspectRatio, DEFAULT_OPENROUTER_VIDEO_DEFAULTS.aspectRatio),
-    resolution: readResolution(rawOpenRouter.resolution, DEFAULT_OPENROUTER_VIDEO_DEFAULTS.resolution),
+    resolution:
+      rawOpenRouter.resolution === "768p"
+        ? "768p"
+        : readResolution(rawOpenRouter.resolution, DEFAULT_OPENROUTER_VIDEO_DEFAULTS.resolution),
   };
   const rawAtlas = isRecord(raw.atlas) ? raw.atlas : rawService === "atlas" ? raw : {};
   profile.atlas = {
@@ -164,6 +201,8 @@ export function normalizeVideoGenerationProfile(rawProfile: unknown): {
     resolution: readResolution(rawComfyUi.resolution, DEFAULT_COMFYUI_VIDEO_DEFAULTS.resolution),
     loras: normalizeComfyUiLoraSettings(rawComfyUi.loras),
   };
+  const customHeaders = normalizeCustomRequestHeaders(raw.customHeaders);
+  if (customHeaders) profile.customHeaders = customHeaders;
   const changed = JSON.stringify(profile) !== JSON.stringify(rawProfile);
   return { profile, changed };
 }

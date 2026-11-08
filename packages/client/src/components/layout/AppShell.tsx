@@ -2,6 +2,7 @@
 // Layout: Main App Shell (Discord-like three-column)
 // ──────────────────────────────────────────────
 import { useQueryClient } from "@tanstack/react-query";
+import { preloadedLazy } from "../../lib/preloaded-lazy";
 import { ChatSidebar } from "./ChatSidebar";
 import { TopBar } from "./TopBar";
 import { GlobalOmnibar } from "./GlobalOmnibarHost";
@@ -70,7 +71,7 @@ import { useTranslation as useUiTranslation } from "react-i18next";
 import { TRACKER_PANEL_BUBBLE_ID, useFloatingWindowStore } from "../../stores/floating-window.store";
 import { closeTrackerPanel } from "../../lib/tracker-panel-surface";
 
-const ChatArea = lazy(() => import("../chat/ChatArea").then((module) => ({ default: module.ChatArea })));
+const ChatArea = preloadedLazy(() => import("../chat/ChatArea").then((module) => module.ChatArea));
 const CharacterEditor = lazy(() =>
   import("../characters/CharacterEditor").then((module) => ({ default: module.CharacterEditor })),
 );
@@ -101,7 +102,7 @@ const BotBrowserView = lazy(() =>
 const GameAssetsBrowserView = lazy(() =>
   import("../game-assets/GameAssetsBrowserView").then((module) => ({ default: module.GameAssetsBrowserView })),
 );
-const RightPanel = lazy(() => import("./RightPanel").then((module) => ({ default: module.RightPanel })));
+const RightPanel = preloadedLazy(() => import("./RightPanel").then((module) => module.RightPanel));
 const TrackerDataSidebar = lazy(() =>
   import("./TrackerDataSidebar").then((module) => ({ default: module.TrackerDataSidebar })),
 );
@@ -125,6 +126,8 @@ const TRACKER_PANEL_HUD_GAP = 6;
 const TRACKER_PANEL_CHAT_GAP = 8;
 // The narrowest docked Tracker Panel: its close, settings and help buttons still fit side by side (#7188).
 const TRACKER_PANEL_MIN_DOCKED_WIDTH = 96;
+// Matches the .mari-shell-panel-slot width transition in globals.css.
+const SHELL_PANEL_SLIDE_MS = 220;
 const TRACKER_PANEL_DESKTOP_MOTION_MS = 260;
 const TRACKER_PANEL_DESKTOP_EXIT_MS = 240;
 const TRACKER_PANEL_DESKTOP_EASE = [0.16, 1, 0.3, 1] as const;
@@ -244,6 +247,20 @@ export function AppShell({
   chatWindowIntroAllowed?: boolean;
   onChatWindowIntroOpenChange?: (open: boolean) => void;
 }) {
+  // Load the chat view and right panel while idle, so the first chat or panel open does not wait for code.
+  useEffect(() => {
+    const preload = () => {
+      // A failed preload only means the click loads the code; the lazy import reports real failures.
+      ChatArea.preload().catch(() => undefined);
+      RightPanel.preload().catch(() => undefined);
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(preload, { timeout: 5_000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(preload, 2_000);
+    return () => window.clearTimeout(timer);
+  }, []);
   const { t: localizeUi } = useUiTranslation();
   const chatWindowIntroNavigationBlocked = useUIStore((state) => state.hasAnyDetailOpen());
   const queryClient = useQueryClient();
@@ -435,6 +452,7 @@ export function AppShell({
   const setEditorDirty = useUIStore((s) => s.setEditorDirty);
   const openLorebookDetail = useUIStore((s) => s.openLorebookDetail);
   const closeAgentDetail = useUIStore((s) => s.closeAgentDetail);
+  const closeAllDetails = useUIStore((s) => s.closeAllDetails);
   const openPresetDetail = useUIStore((s) => s.openPresetDetail);
   const openRightPanel = useUIStore((s) => s.openRightPanel);
   const openAgentCatalog = useUIStore((s) => s.openAgentCatalog);
@@ -453,8 +471,10 @@ export function AppShell({
     [openLorebookDetail, refreshLorebooks],
   );
   const closeFeatureDetail = useCallback(() => {
+    // Popping back to another surface leaves the agents panel out of sight, so it only opens when nothing was popped.
+    const returnsToSurface = useUIStore.getState().mainSurfaceHistory.length > 0;
     closeAgentDetail();
-    openRightPanel("agents");
+    if (!returnsToSurface) openRightPanel("agents");
   }, [closeAgentDetail, openRightPanel]);
   const [sidebarDragWidth, setSidebarDragWidth] = useState<number | null>(null);
   const [rightPanelDragWidth, setRightPanelDragWidth] = useState<number | null>(null);
@@ -538,15 +558,31 @@ export function AppShell({
   const chatUiInsetLeft = !shellOverlayMode && layoutSidebarOpen ? Math.round(liveSidebarWidth) : 0;
   const chatUiInsetRight = !shellOverlayMode && layoutRightPanelOpen ? Math.round(liveRightPanelWidth) : 0;
 
+  const chatUiInsetPublishedRef = useRef(false);
   useLayoutEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty("--mari-chat-ui-inset-left", `${chatUiInsetLeft}px`);
-    root.style.setProperty("--mari-chat-ui-inset-right", `${chatUiInsetRight}px`);
-    return () => {
-      root.style.removeProperty("--mari-chat-ui-inset-left");
-      root.style.removeProperty("--mari-chat-ui-inset-right");
+    const publish = () => {
+      chatUiInsetPublishedRef.current = true;
+      root.style.setProperty("--mari-chat-ui-inset-left", `${chatUiInsetLeft}px`);
+      root.style.setProperty("--mari-chat-ui-inset-right", `${chatUiInsetRight}px`);
     };
+    // Matches the globals.css rules that turn the slide off (reduced motion, desktop Firefox): nothing to wait for.
+    const noSlide =
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches || CSS.supports("-moz-appearance", "none");
+    if (!chatUiInsetPublishedRef.current || noSlide) return publish();
+    // A root style write restyles the whole app. Publish once a sidebar has slid or a resize drag has
+    // paused, not in the frame that starts the slide or on every drag move. Only floating chat UI reads it.
+    const timer = window.setTimeout(publish, SHELL_PANEL_SLIDE_MS);
+    return () => window.clearTimeout(timer);
   }, [chatUiInsetLeft, chatUiInsetRight]);
+  useLayoutEffect(
+    () => () => {
+      chatUiInsetPublishedRef.current = false;
+      document.documentElement.style.removeProperty("--mari-chat-ui-inset-left");
+      document.documentElement.style.removeProperty("--mari-chat-ui-inset-right");
+    },
+    [],
+  );
 
   // ── Center-area compact detection ──
   // Side panels can shrink the center pane below the chat chrome's usable desktop
@@ -639,6 +675,16 @@ export function AppShell({
   const gameAssetsBrowserOpen = useUIStore((s) => s.gameAssetsBrowserOpen);
   const hasCompletedOnboarding = useUIStore((s) => s.hasCompletedOnboarding);
   const activeChatId = useChatStore((s) => s.activeChatId);
+  // Home remembers its tab for Back from an editor; opening a chat starts it over on the first tab, as leaving Home did.
+  useEffect(() => {
+    if (activeChatId) useUIStore.getState().setHomeTab("home");
+  }, [activeChatId]);
+  // Chat Settings reopens only for the chat it was opened from.
+  useEffect(() => {
+    const ui = useUIStore.getState();
+    if (ui.chatSettingsReturn && ui.chatSettingsReturn.chatId !== activeChatId) ui.setChatSettingsReturn(null);
+    if (ui.chatSettingsRequest && ui.chatSettingsRequest.chatId !== activeChatId) ui.consumeChatSettingsRequest();
+  }, [activeChatId]);
   const discardNewChatSetup = useDiscardNewChatSetup();
   useEffect(
     () => () => {
@@ -711,10 +757,10 @@ export function AppShell({
   const openChatSummarySettings = useCallback(() => {
     if (!activeChatId || activeChat?.mode !== "roleplay") return;
     const chatId = activeChatId;
-    closeAgentDetail();
+    closeAllDetails();
     closeRightPanel();
     window.requestAnimationFrame(() => requestChatSummaryOpen(chatId));
-  }, [activeChat?.mode, activeChatId, closeAgentDetail, closeRightPanel]);
+  }, [activeChat?.mode, activeChatId, closeAllDetails, closeRightPanel]);
   const openActivePromptPresetEditor = useCallback(() => {
     const presetId = activeChat?.promptPresetId;
     if (!activeChat || !presetId) return;
@@ -741,9 +787,9 @@ export function AppShell({
     (event: ReactMouseEvent<HTMLDivElement>) => {
       if (shellOverlayMode) return;
       event.preventDefault();
-      const originalCursor = document.body.style.cursor;
       const originalUserSelect = document.body.style.userSelect;
-      document.body.style.cursor = "col-resize";
+      // The drag leaves the thin handle; the page keeps the resize cursor until it ends (globals.css, #8621).
+      document.documentElement.dataset.marinaraResizing = "col";
       document.body.style.userSelect = "none";
       sidebarDragWidthRef.current = sharedSidebarWidth;
       setSidebarDragWidth(sharedSidebarWidth);
@@ -762,7 +808,7 @@ export function AppShell({
         setRightPanelWidth(nextWidth);
         sidebarDragWidthRef.current = null;
         setSidebarDragWidth(null);
-        document.body.style.cursor = originalCursor;
+        delete document.documentElement.dataset.marinaraResizing;
         document.body.style.userSelect = originalUserSelect;
         window.removeEventListener("mousemove", onMove);
         window.removeEventListener("mouseup", finishResize);
@@ -780,9 +826,9 @@ export function AppShell({
     (event: ReactMouseEvent<HTMLDivElement>) => {
       if (shellOverlayMode) return;
       event.preventDefault();
-      const originalCursor = document.body.style.cursor;
       const originalUserSelect = document.body.style.userSelect;
-      document.body.style.cursor = "col-resize";
+      // The drag leaves the thin handle; the page keeps the resize cursor until it ends (globals.css, #8621).
+      document.documentElement.dataset.marinaraResizing = "col";
       document.body.style.userSelect = "none";
       rightPanelDragWidthRef.current = sharedSidebarWidth;
       setRightPanelDragWidth(sharedSidebarWidth);
@@ -805,7 +851,7 @@ export function AppShell({
         setRightPanelWidth(nextWidth);
         rightPanelDragWidthRef.current = null;
         setRightPanelDragWidth(null);
-        document.body.style.cursor = originalCursor;
+        delete document.documentElement.dataset.marinaraResizing;
         document.body.style.userSelect = originalUserSelect;
         window.removeEventListener("mousemove", onMove);
         window.removeEventListener("mouseup", finishResize);
@@ -1405,9 +1451,11 @@ export function AppShell({
           </div>
         </aside>
       )}
-      {!shellOverlayMode && sidebarOpen && (
+      {/* Stay mounted and hide: adding a sibling to the shell row restyles the whole chat column. */}
+      {!shellOverlayMode && (
         <div
           role="separator"
+          hidden={!sidebarOpen}
           aria-orientation="vertical"
           aria-label={localizeUi("ui.layout.appshell.resizeLeftSidebar")}
           aria-valuemin={SHARED_SIDEBAR_WIDTH_MIN}
@@ -1650,9 +1698,10 @@ export function AppShell({
         </aside>
       )}
 
-      {!shellOverlayMode && rightPanelOpen && (
+      {!shellOverlayMode && (
         <div
           role="separator"
+          hidden={!rightPanelOpen}
           aria-orientation="vertical"
           aria-label={localizeUi("ui.layout.appshell.resizeRightSidebar")}
           aria-valuemin={SHARED_SIDEBAR_WIDTH_MIN}

@@ -130,9 +130,9 @@ try {
       [(doc: Record<string, any>) => (gear(doc).lines[0].coins = "crown"), /Unknown currency unit "crown"/],
       [
         (doc: Record<string, any>) => (gear(doc).choices[1].options[1].lines[0].oneOf = ["outfitter/hand-axe"]),
-        /at least 2/,
+        /Too small: expected array to have >=2 items/,
       ],
-      [(doc: Record<string, any>) => gear(doc).choices[0].options.pop(), /at least 2/],
+      [(doc: Record<string, any>) => gear(doc).choices[0].options.pop(), /Too small: expected array to have >=2 items/],
       [(doc: Record<string, any>) => (doc.items.startingGear[1].lines = []), /Starting gear gives something/],
       [(doc: Record<string, any>) => (doc.items.freeform = "refuse"), /refuses plain items/],
       [(doc: Record<string, any>) => (gear(doc).lines[0].equip = true), /Only one of the ruleset's items is put on/],
@@ -482,6 +482,39 @@ try {
       (stack) => stack.item === "outfitter/leather-coat",
     );
     assert.deepEqual(coats.map((stack) => Boolean(stack.equipped)).sort(), [false, true]);
+  }
+  {
+    // A coat the Game Master already gave is not taken twice (laptop 2026-10-26: heroes handed a
+    // shield before their kits carried two after). Taken again on purpose, it is.
+    const given: GameInventoryStack = {
+      id: "s1",
+      name: "Leather coat",
+      item: "outfitter/leather-coat",
+      quantity: 1,
+      holder: "Juno",
+    };
+    const chatId = await newGame([given]);
+    const kit = await take({ chatId, holder: "Juno", selection: { gear: "coat", choices: [], picks: {} } });
+    assert.equal(kit.statusCode, 200, kit.body);
+    assert.deepEqual(kit.json().added, []);
+    const coatsOf = (response: typeof kit) =>
+      (response.json().inventory as GameInventoryStack[]).filter((stack) => stack.item === "outfitter/leather-coat");
+    assert.deepEqual(
+      coatsOf(kit).map((stack) => [stack.holder, stack.quantity]),
+      [["Juno", 1]],
+    );
+    assert.deepEqual(kit.json().taken, { juno: ["coat"] });
+    const again = await take({
+      chatId,
+      holder: "Juno",
+      selection: { gear: "coat", choices: [], picks: {} },
+      again: true,
+    });
+    assert.equal(again.statusCode, 200, again.body);
+    assert.equal(
+      coatsOf(again).reduce((total, stack) => total + stack.quantity, 0),
+      2,
+    );
   }
 
   console.log("Ruleset starting gear: schema and gate, fits, the resolver, and the route into one bag, once a group.");

@@ -4,7 +4,8 @@
 import { useState, useRef } from "react";
 import { createDecisionImportTracker } from "../../lib/decision-import-notice";
 import { Modal } from "../ui/Modal";
-import { Download, FileJson, Image, CheckCircle, XCircle, Loader2, BookOpen } from "lucide-react";
+import { SHEET_BUTTON_PRIMARY, SHEET_BUTTON_SECONDARY } from "../ui/neutral-surface-styles";
+import { Download, FileJson, Image, CheckCircle, XCircle, Loader2, BookOpen, Scissors } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { characterKeys } from "../../hooks/use-characters";
 import { lorebookKeys } from "../../hooks/use-lorebooks";
@@ -15,6 +16,10 @@ import {
   type EmbeddedLorebookImportPreview,
 } from "../../lib/character-import";
 import { useTranslation as useUiTranslation } from "react-i18next";
+import type { DescriptionSplitResult } from "@marinara-engine/shared";
+import { HelpTooltip } from "../ui/HelpTooltip";
+import { DescriptionSplitDialog } from "../characters/DescriptionSplitDialog";
+import { requestMariDescriptionSplit } from "../../lib/description-split-mari";
 
 interface Props {
   open: boolean;
@@ -25,21 +30,44 @@ type ImportResultRow = {
   filename: string;
   success: boolean;
   message: string;
+  characterId?: string;
+  name?: string;
+  descriptionSplit?: DescriptionSplitResult;
 };
 
 type TagImportMode = "all" | "none" | "existing";
 
 const TAG_IMPORT_OPTIONS: Array<{ value: TagImportMode; label: string; description: string }> = [
-  { value: "all", label: "All tags", description: "Keep source tags." },
-  { value: "none", label: "No tags", description: "Skip source tags." },
-  { value: "existing", label: "Existing only", description: "Keep tags already in Marinara." },
+  {
+    value: "all",
+    label: "ui.modals.importcharactermodal.tagsAll",
+    description: "ui.modals.importcharactermodal.tagsAllHint",
+  },
+  {
+    value: "none",
+    label: "ui.modals.importcharactermodal.tagsNone",
+    description: "ui.modals.importcharactermodal.tagsNoneHint",
+  },
+  {
+    value: "existing",
+    label: "ui.modals.importcharactermodal.tagsExisting",
+    description: "ui.modals.importcharactermodal.tagsExistingHint",
+  },
 ];
 
 type RegexScriptScope = "character" | "global";
 
 const REGEX_SCOPE_OPTIONS: Array<{ value: RegexScriptScope; label: string; description: string }> = [
-  { value: "character", label: "Character only", description: "Scripts apply only to this bot." },
-  { value: "global", label: "Global", description: "Add to Presets → Regexes for every chat." },
+  {
+    value: "character",
+    label: "ui.modals.importcharactermodal.scopeCharacter",
+    description: "ui.modals.importcharactermodal.scopeCharacterHint",
+  },
+  {
+    value: "global",
+    label: "ui.modals.importcharactermodal.scopeGlobal",
+    description: "ui.modals.importcharactermodal.scopeGlobalHint",
+  },
 ];
 
 export function ImportCharacterModal({ open, onClose }: Props) {
@@ -54,7 +82,16 @@ export function ImportCharacterModal({ open, onClose }: Props) {
   } | null>(null);
   const [tagImportMode, setTagImportMode] = useState<TagImportMode>("all");
   const [regexScriptScope, setRegexScriptScope] = useState<RegexScriptScope>("character");
+  const [splitDescription, setSplitDescription] = useState(false);
+  // The row whose split summary is shown; kept after closing so the dialog does not empty while it fades.
+  const [splitSummary, setSplitSummary] = useState<ImportResultRow | null>(null);
+  const [splitSummaryOpen, setSplitSummaryOpen] = useState(false);
   const qc = useQueryClient();
+
+  const showSplitSummary = (row: ImportResultRow) => {
+    setSplitSummary(row);
+    setSplitSummaryOpen(true);
+  };
 
   const isZipFile = async (file: File): Promise<boolean> => {
     if (file.size < 4) return false;
@@ -131,17 +168,20 @@ export function ImportCharacterModal({ open, onClose }: Props) {
         form.append("importEmbeddedLorebook", String(importEmbeddedLorebook ?? true));
         form.append("tagImportMode", tagImportMode);
         form.append("regexScriptScope", regexScriptScope);
+        form.append("splitDescription", String(splitDescription));
 
         const batchResult = await api.upload<{
           success: boolean;
           results: Array<{
             filename: string;
             success: boolean;
+            characterId?: string;
             name?: string;
             error?: string;
             lorebook?: { lorebookId?: string };
             embeddedLorebook?: { hasEmbeddedLorebook?: boolean; skipped?: boolean; entries?: number };
             usesDecisions?: boolean;
+            descriptionSplit?: DescriptionSplitResult;
           }>;
         }>("/import/st-character/batch", form);
 
@@ -152,14 +192,18 @@ export function ImportCharacterModal({ open, onClose }: Props) {
             filename: result.filename,
             success: result.success,
             message: result.success
-              ? `Imported "${result.name ?? result.filename}"${
+              ? localizeUi(
                   result.embeddedLorebook?.skipped
-                    ? " without creating the embedded lorebook"
+                    ? "ui.modals.importcharactermodal.importedNameWithoutLorebook"
                     : result.lorebook?.lorebookId
-                      ? " with its embedded lorebook"
-                      : ""
-                }`
-              : (result.error ?? "Import failed"),
+                      ? "ui.modals.importcharactermodal.importedNameWithLorebook"
+                      : "ui.modals.importcharactermodal.importedName",
+                  { name: result.name ?? result.filename },
+                )
+              : (result.error ?? localizeUi("ui.modals.importcharactermodal.importFailed")),
+            characterId: result.characterId,
+            name: result.name,
+            descriptionSplit: result.success ? result.descriptionSplit : undefined,
           });
         }
       }
@@ -181,13 +225,15 @@ export function ImportCharacterModal({ open, onClose }: Props) {
           nextResults.push({
             filename: item.file.name,
             success: result.success,
-            message: result.success ? `Imported "${result.name ?? item.file.name}"` : (result.error ?? "Import failed"),
+            message: result.success
+              ? localizeUi("ui.modals.importcharactermodal.importedName", { name: result.name ?? item.file.name })
+              : (result.error ?? localizeUi("ui.modals.importcharactermodal.importFailed")),
           });
         } catch (error) {
           nextResults.push({
             filename: item.file.name,
             success: false,
-            message: error instanceof Error ? error.message : "Import failed",
+            message: error instanceof Error ? error.message : localizeUi("ui.modals.importcharactermodal.importFailed"),
           });
         }
       }
@@ -210,13 +256,15 @@ export function ImportCharacterModal({ open, onClose }: Props) {
           nextResults.push({
             filename: file.name,
             success: result.success,
-            message: result.success ? `Imported "${result.name ?? file.name}"` : (result.error ?? "Import failed"),
+            message: result.success
+              ? localizeUi("ui.modals.importcharactermodal.importedName", { name: result.name ?? file.name })
+              : (result.error ?? localizeUi("ui.modals.importcharactermodal.importFailed")),
           });
         } catch (error) {
           nextResults.push({
             filename: file.name,
             success: false,
-            message: error instanceof Error ? error.message : "Import failed",
+            message: error instanceof Error ? error.message : localizeUi("ui.modals.importcharactermodal.importFailed"),
           });
         }
       }
@@ -224,6 +272,10 @@ export function ImportCharacterModal({ open, onClose }: Props) {
       setResults(nextResults);
       decisionImports.notify(nextResults, localizeUi);
       setStatus("done");
+      // A single split card gets the same summary dialog as the editor's split button; a batch keeps
+      // the per-row summary buttons instead of a queue of dialogs.
+      const splitRows = nextResults.filter((result) => result.descriptionSplit);
+      if (splitRows.length === 1) showSplitSummary(splitRows[0]!);
 
       if (nextResults.some((result) => result.success)) {
         qc.invalidateQueries({ queryKey: characterKeys.list() });
@@ -234,9 +286,12 @@ export function ImportCharacterModal({ open, onClose }: Props) {
     } catch (err) {
       setResults([
         {
-          filename: files.length === 1 ? files[0]!.name : `${files.length} files`,
+          filename:
+            files.length === 1
+              ? files[0]!.name
+              : localizeUi("ui.modals.importcharactermodal.fileCount", { count: files.length }),
           success: false,
-          message: err instanceof Error ? err.message : "Failed to parse import files",
+          message: err instanceof Error ? err.message : localizeUi("ui.modals.importcharactermodal.parseFailed"),
         },
       ]);
       setStatus("done");
@@ -249,22 +304,56 @@ export function ImportCharacterModal({ open, onClose }: Props) {
     handleFiles(Array.from(e.dataTransfer.files));
   };
 
+  const describeSplit = (split: DescriptionSplitResult) => {
+    if (split.status === "skipped") {
+      return localizeUi("ui.modals.importcharactermodal.descriptionNotSplit", { reason: split.reason });
+    }
+    if (split.status === "unchanged") return localizeUi("ui.modals.importcharactermodal.descriptionNothingToSplit");
+    const fields = split.changed
+      .filter((field) => field !== "description")
+      .map((field) => localizeUi(`ui.characters.descriptionsplitdialog.field.${field}`))
+      .join(", ");
+    return localizeUi("ui.modals.importcharactermodal.descriptionSplitInto", { fields });
+  };
+
+  // Professor Mari works over the app, so the import window closes first.
+  const askMari = (id: string, name: string) => {
+    reset();
+    onClose();
+    requestMariDescriptionSplit({ id, name }, localizeUi("ui.characters.descriptionsplitdialog.mariDraft", { name }));
+  };
+
   const reset = () => {
     setStatus("idle");
     setResults([]);
+    setSplitSummary(null);
+    setSplitSummaryOpen(false);
     setPendingLorebookChoice(null);
     setTagImportMode("all");
     setRegexScriptScope("character");
+    setSplitDescription(false);
   };
 
   return (
     <Modal
+      closeButtonClassName="max-sm:hidden"
       open={open}
       onClose={() => {
         reset();
         onClose();
       }}
       title={localizeUi("ui.modals.importcharactermodal.importCharacter")}
+      footer={
+        <button
+          onClick={() => {
+            reset();
+            onClose();
+          }}
+          className={SHEET_BUTTON_SECONDARY}
+        >
+          {localizeUi("capabilities.actions.close")}
+        </button>
+      }
     >
       <div className="flex flex-col gap-4">
         {pendingLorebookChoice && (
@@ -298,14 +387,14 @@ export function ImportCharacterModal({ open, onClose }: Props) {
                   <button
                     type="button"
                     onClick={() => void handleFiles(pendingLorebookChoice.files, false)}
-                    className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-medium text-[var(--muted-foreground)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--foreground)]"
+                    className={SHEET_BUTTON_SECONDARY}
                   >
                     {localizeUi("ui.modals.importcharactermodal.noImport")}
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleFiles(pendingLorebookChoice.files, true)}
-                    className="rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-[var(--primary-foreground)] transition-opacity hover:opacity-90"
+                    className={SHEET_BUTTON_PRIMARY}
                   >
                     {localizeUi("ui.modals.importcharactermodal.importLorebook")}
                   </button>
@@ -321,7 +410,7 @@ export function ImportCharacterModal({ open, onClose }: Props) {
               <p className="text-xs font-semibold text-[var(--foreground)]">
                 {localizeUi("ui.modals.importcharactermodal.importedCardTags")}
               </p>
-              <p className="mt-0.5 text-[0.6875rem] text-[var(--muted-foreground)]">
+              <p className="mt-0.5 text-[0.6875rem] max-sm:text-[13px] text-[var(--muted-foreground)]">
                 {localizeUi("ui.modals.importcharactermodal.chooseHowSourceSiteTagsAreAppliedToCharacter")}
               </p>
             </div>
@@ -344,9 +433,9 @@ export function ImportCharacterModal({ open, onClose }: Props) {
                   onChange={() => setTagImportMode(option.value)}
                   className="sr-only"
                 />
-                <span className="block text-xs font-medium text-[var(--foreground)]">{option.label}</span>
-                <span className="mt-1 block text-[0.625rem] leading-snug text-[var(--muted-foreground)]">
-                  {option.description}
+                <span className="block text-xs font-medium text-[var(--foreground)]">{localizeUi(option.label)}</span>
+                <span className="mt-1 block text-[0.625rem] max-sm:text-[13px] leading-snug text-[var(--muted-foreground)]">
+                  {localizeUi(option.description)}
                 </span>
               </label>
             ))}
@@ -358,7 +447,7 @@ export function ImportCharacterModal({ open, onClose }: Props) {
             <p className="text-xs font-semibold text-[var(--foreground)]">
               {localizeUi("ui.modals.importcharactermodal.importedRegexScripts")}
             </p>
-            <p className="mt-0.5 text-[0.6875rem] text-[var(--muted-foreground)]">
+            <p className="mt-0.5 text-[0.6875rem] max-sm:text-[13px] text-[var(--muted-foreground)]">
               {localizeUi("ui.modals.importcharactermodal.keepABotSEmbeddedFindReplaceScriptsScoped")}
             </p>
           </div>
@@ -380,14 +469,32 @@ export function ImportCharacterModal({ open, onClose }: Props) {
                   onChange={() => setRegexScriptScope(option.value)}
                   className="sr-only"
                 />
-                <span className="block text-xs font-medium text-[var(--foreground)]">{option.label}</span>
-                <span className="mt-1 block text-[0.625rem] leading-snug text-[var(--muted-foreground)]">
-                  {option.description}
+                <span className="block text-xs font-medium text-[var(--foreground)]">{localizeUi(option.label)}</span>
+                <span className="mt-1 block text-[0.625rem] max-sm:text-[13px] leading-snug text-[var(--muted-foreground)]">
+                  {localizeUi(option.description)}
                 </span>
               </label>
             ))}
           </div>
         </div>
+
+        <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--secondary)]/40 p-3">
+          <input
+            type="checkbox"
+            checked={splitDescription}
+            onChange={(e) => setSplitDescription(e.target.checked)}
+            className="h-4 w-4 shrink-0 accent-[var(--primary)]"
+          />
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--foreground)]">
+            {localizeUi("ui.modals.importcharactermodal.splitDescriptionIntoFields")}
+            <HelpTooltip
+              buttonClassName="relative max-sm:after:absolute max-sm:after:-inset-4 max-sm:after:content-['']"
+              text={localizeUi("ui.modals.importcharactermodal.moveLabelledPersonalityAppearanceBackstory")}
+              ariaLabel={localizeUi("ui.modals.importcharactermodal.aboutSplitDescription")}
+              wide
+            />
+          </span>
+        </label>
 
         {/* Drop zone */}
         <div
@@ -464,6 +571,17 @@ export function ImportCharacterModal({ open, onClose }: Props) {
               {results.filter((result) => result.success).length}{" "}
               {localizeUi("ui.modals.importcharactermodal.succeeded")}{" "}
               {results.filter((result) => !result.success).length} {localizeUi("ui.modals.importcharactermodal.failed")}
+              {results.some((result) => result.descriptionSplit) && (
+                <span className="text-[var(--muted-foreground)]">
+                  ·{" "}
+                  {localizeUi("ui.modals.importcharactermodal.descriptionSplitCounts", {
+                    split: results.filter((result) => result.descriptionSplit?.status === "changed").length,
+                    left: results.filter(
+                      (result) => result.descriptionSplit && result.descriptionSplit.status !== "changed",
+                    ).length,
+                  })}
+                </span>
+              )}
             </div>
 
             <div className="max-h-52 overflow-y-auto rounded-lg border border-[var(--border)]">
@@ -477,29 +595,41 @@ export function ImportCharacterModal({ open, onClose }: Props) {
                   ) : (
                     <XCircle size="0.8125rem" className="mt-0.5 shrink-0 text-[var(--destructive)]" />
                   )}
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="truncate font-medium">{result.filename}</div>
                     <div className="text-[var(--muted-foreground)]">{result.message}</div>
+                    {result.descriptionSplit && (
+                      <div className="mt-1 flex items-center gap-1.5 text-[0.6875rem] max-sm:text-[13px] text-[var(--muted-foreground)]">
+                        <Scissors size="0.6875rem" className="shrink-0" />
+                        <span className="min-w-0 flex-1">{describeSplit(result.descriptionSplit)}</span>
+                        <button
+                          type="button"
+                          onClick={() => showSplitSummary(result)}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-[var(--primary)] transition-colors hover:bg-[var(--accent)]"
+                        >
+                          {localizeUi("ui.modals.importcharactermodal.splitSummary")}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
             </div>
           </div>
         )}
-
-        {/* Footer */}
-        <div className="flex justify-end border-t border-[var(--border)] pt-3">
-          <button
-            onClick={() => {
-              reset();
-              onClose();
-            }}
-            className="rounded-lg px-4 py-2 text-xs font-medium text-[var(--muted-foreground)] transition-colors hover:bg-[var(--accent)]"
-          >
-            {localizeUi("capabilities.actions.close")}
-          </button>
-        </div>
       </div>
+      <DescriptionSplitDialog
+        open={splitSummaryOpen}
+        result={splitSummary?.descriptionSplit ?? null}
+        applied
+        hasUnsavedChanges={false}
+        onAskMari={
+          splitSummary?.characterId
+            ? () => askMari(splitSummary.characterId!, splitSummary.name ?? splitSummary.filename)
+            : undefined
+        }
+        onClose={() => setSplitSummaryOpen(false)}
+      />
     </Modal>
   );
 }

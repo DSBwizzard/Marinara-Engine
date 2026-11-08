@@ -8,15 +8,23 @@ import {
 import { rejectGenerationOutput, type GenerationOutput } from "./generate/sse.js";
 import { resolveStoredChatOptions, resolveStoredMaxTokens } from "../services/generation/generation-parameters.js";
 import {
+  SYMBOL_DICE_NOTATION_MAX_LENGTH,
   TTS_SETTINGS_KEY,
   normalizeGameDifficulty,
+  rollDieSecurely,
+  rollSymbolDiceNotation,
   normalizeWeatherType,
   combatWeatherSchema,
   readImageAppearanceOverride,
+  applyRulesetSheetOp,
+  type RulesetLiveStates,
+  type RulesetSheetEnvelope,
   buildChatImageGenerationRecord,
   type ChatImageGenerationRecord,
+  type MacroContext,
 } from "@marinara-engine/shared";
 import {
+  gameCardTemperament,
   checkStoryScript,
   compileGameWorld,
   gameStoryFromMetadata,
@@ -45,18 +53,33 @@ import {
   worldKitArtFamily,
 } from "@marinara-engine/shared";
 import { resolveCombatWeather } from "../services/game/weather.service.js";
-import { resolveGameConnection } from "../services/game/connection.service.js";
+import { resolveGameConnection, type GameChatModel } from "../services/game/connection.service.js";
 import { combatAiHintsSchema, combatTacticsSchema, combatInterruptFields } from "@marinara-engine/shared";
+import { findRulesetCreature, type RulesetCatalogEntriesById } from "@marinara-engine/shared";
+import { loadRulesetCatalogEntries } from "../services/game/ruleset-catalog.service.js";
 import { gameDataEditRequestSchema, type GameDataEditIssue } from "@marinara-engine/shared";
+import { normalizeGameInventoryStacks } from "@marinara-engine/shared";
+import {
+  createMarinaraJoinerProgression,
+  marinaraTemperamentForSister,
+  partyTemperamentFallback,
+  readMarinaraCardProgression,
+  readMarinaraStatAmounts,
+  type MarinaraPartyTemperament,
+} from "@marinara-engine/shared";
 import { buildGameDataEditPatch, sameGameDataValue } from "../services/game/game-data-edit.service.js";
 // ──────────────────────────────────────────────
 // Routes: Game Mode
 // ──────────────────────────────────────────────
 import type { FastifyInstance, FastifyReply } from "fastify";
+import type { DB } from "../db/connection.js";
+import { validationDetails } from "../middleware/error-handler.js";
 import { createHash, randomInt, randomUUID } from "crypto";
 import { existsSync, readFileSync } from "fs";
 import { basename, extname, join } from "path";
 import { z } from "zod";
+import { partialInput } from "@marinara-engine/shared";
+import { MARINARA_ARCHETYPES, type MarinaraArchetype } from "@marinara-engine/shared";
 import { estimateTextTokens, sliceTextToTokenBudget } from "@marinara-engine/shared";
 import { carryGameInventory, rulesetInventedItemRef } from "@marinara-engine/shared";
 import { eq } from "../db/file-query.js";
@@ -85,7 +108,7 @@ import {
   worldTownForEditor,
   worldInteriorForEditor,
 } from "../services/game/world-editor.service.js";
-import { logger, logDebugOverride } from "../lib/logger.js";
+import { debugJson, logger, logDebugOverride } from "../lib/logger.js";
 import {
   buildWorldKitWritingPrompt,
   readWrittenWorldKit,
@@ -110,6 +133,20 @@ import { createGameWorldSnapshotsStorage } from "../services/storage/game-world-
 import { loadGameWorld, saveGameWorldSnapshot } from "../services/game/game-world.service.js";
 import { createConnectionsStorage } from "../services/storage/connections.storage.js";
 import { createCharactersStorage } from "../services/storage/characters.storage.js";
+import { buildFallbackGameCharacterCard } from "../services/game/game-party-cards.js";
+import { withCardTemperament } from "../services/game/party-temperament.service.js";
+import {
+  applyMarinaraLegacyUpgrade,
+  marinaraLegacyGearOffers,
+  marinaraLegacyNeedsTemperament,
+  marinaraLegacyTemperamentPrompt,
+  marinaraLegacyUpgradeBlock,
+  readMarinaraLegacyTemperaments,
+} from "../services/game/marinara-legacy-upgrade.service.js";
+import {
+  marinaraCardClassicByName as legacyUpgradeClassicPicks,
+  partyLibraryDescriptions,
+} from "../services/game/marinara-card-classic.service.js";
 import { createCharacterGalleryStorage } from "../services/storage/character-gallery.storage.js";
 import { createPersonaGalleryStorage } from "../services/storage/persona-gallery.storage.js";
 import { createGalleryStorage } from "../services/storage/gallery.storage.js";
@@ -146,7 +183,7 @@ import {
   type ChatMessage,
   type ChatOptions,
 } from "../services/llm/base-provider.js";
-import { isDiceNotation, rollDice } from "../services/game/dice.service.js";
+import { isRollableDiceNotation, rollDice, symbolDiceResolution } from "../services/game/dice.service.js";
 import { jsonishLooksTruncated, parseGameJsonish } from "../services/game/jsonish.js";
 import {
   formatInitialGameGmConnectionError,
@@ -164,6 +201,10 @@ import { normalizeNextSessionCampaignPlan, normalizeNextSessionNpcs } from "../s
 import { normalizeCharacterLookupName } from "../services/game/name-normalization.js";
 import {
   buildPromptMacroContext,
+  normalizeChatMacroVariables,
+  resolveCharacterMacroData,
+  resolveMacrosForPreview,
+  scopePromptMacroContextToCharacter,
   resolveMacrosWithVariableSnapshot,
   setLorebookEntryCounts,
 } from "../services/prompt/index.js";
@@ -196,6 +237,7 @@ import {
   addMinutes,
   advanceTime,
   formatGameTime,
+  gameTimeMinutes,
   createInitialTime,
   setTimeOfDay,
   type GameTime,
@@ -228,11 +270,14 @@ import {
 } from "../services/game/ruleset-registry.service.js";
 import { getCustomAgentImportPolicy } from "../services/agents/custom-agent-import-policy.service.js";
 import {
+  gamePlayerCardName,
   resolveChatSkillCheck,
   SkillCheckDifficultyError,
+  SkillCheckRollerError,
   SkillCheckUntrainedError,
 } from "../services/game/skill-check-resolution.service.js";
 import { applyAllSegmentEdits, stripGmCommandTags } from "../services/game/segment-edits.js";
+import { withoutSessionAdvancedMemory } from "../services/advanced-memory.js";
 import { processLorebooks, type LorebookScanResult } from "../services/lorebook/index.js";
 import {
   GAME_LOREBOOK_KEEPER_SOURCE_ID,
@@ -462,6 +507,7 @@ import {
   type VideoReferenceImage,
 } from "../services/video/video-generation.js";
 import { resolveGameVideoRuntime, type GameVideoRuntime } from "../services/video/game-video-runtime.js";
+import { toVideoReferenceImage } from "../services/video/chat-video-generation.js";
 import {
   buildStoryboardAnimationRefinementMessages,
   compactStoryboardAnimationPrompt,
@@ -542,12 +588,15 @@ import {
   playGameSpotifyTrack,
 } from "../services/spotify/game-spotify-music.service.js";
 import {
+  commitGameInventoryChange,
   loadGameFightItems,
   loadGameFightUseEffects,
   loadGameInventoryItemBook,
+  passGameInventoryTime,
 } from "../services/game/game-inventory.service.js";
 import { gameRepliesBefore, isGameMasterReply } from "../services/game/game-market.service.js";
 import { rollGameFightItemGate } from "../services/game/game-item-use.service.js";
+import { gameSetupBlueprintSchema } from "../services/game/game-setup-blueprint.js";
 import {
   normalizeIllustratorAppearance,
   readIllustratorAppearance,
@@ -690,10 +739,66 @@ function readStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.map((item) => (typeof item === "string" ? item.trim() : "")).filter(Boolean) : [];
 }
 
+type IllustrationAppearanceResolver = (appearance: string, characterId?: string) => Promise<string>;
+
+/** Resolve selected image text in its owner's chat scope without persisting macro writes. */
+function createIllustrationAppearanceResolver(args: {
+  db: DB;
+  chat: { id: string; characterIds?: unknown; personaId?: string | null };
+  meta: Record<string, unknown>;
+  setupConfig: Record<string, unknown> | null;
+  worldState?: MacroContext["worldState"];
+}): IllustrationAppearanceResolver {
+  const characters = createCharactersStorage(args.db);
+  const partyIds = getStoryboardLibraryCharacterIds(
+    args.meta,
+    args.setupConfig,
+    parseChatCharacterIds(args.chat.characterIds),
+  );
+  const personaId = args.chat.personaId || readTrimmedString(args.setupConfig?.personaId);
+  let personaPromise: ReturnType<typeof characters.getPersona> | undefined;
+  return async (appearance, characterId) => {
+    if (!appearance.includes("{{")) return appearance;
+    personaPromise ??= personaId ? characters.getPersona(personaId, args.chat.id) : Promise.resolve(null);
+    const persona = await personaPromise;
+    const owner = characterId
+      ? (await resolveCharacterMacroData(args.db, [characterId], args.chat.id)).profilesById.get(characterId)
+      : undefined;
+    // A removed or unreadable card must not borrow the first party member's fields.
+    if (characterId && !owner) return "";
+    // ponytail: macro-heavy libraries rebuild party context per card; cache those reads if profiling requires it.
+    const macroContext = await buildPromptMacroContext({
+      db: args.db,
+      chatId: args.chat.id,
+      worldState: args.worldState,
+      characterIds: partyIds,
+      personaName: persona?.name ?? "User",
+      personaDescription: persona?.description ?? "",
+      personaFields: {
+        example: persona?.mes_example ?? "",
+        personality: persona?.personality ?? "",
+        backstory: persona?.backstory ?? "",
+        appearance: persona?.appearance ?? "",
+        scenario: persona?.scenario ?? "",
+      },
+      localVariables: normalizeChatMacroVariables(args.meta.macroVariables),
+      macroSources: [
+        appearance,
+        ...Object.values(owner ?? {}).filter((value): value is string => typeof value === "string"),
+      ],
+    });
+    return resolveMacrosForPreview(
+      appearance,
+      owner ? { ...scopePromptMacroContextToCharacter(macroContext, owner), characterProfiles: [owner] } : macroContext,
+    );
+  };
+}
+
 async function addCharacterRowIllustrationAssets(
   maps: IllustrationCharacterAssetMaps,
   character: { id: string; data: string; avatarPath?: string | null },
   characterGallery: ReturnType<typeof createCharacterGalleryStorage>,
+  resolveAppearance?: IllustrationAppearanceResolver,
 ): Promise<string | null> {
   try {
     const parsed = JSON.parse(character.data) as Record<string, unknown> & { name?: string };
@@ -726,7 +831,10 @@ async function addCharacterRowIllustrationAssets(
       addReferenceOwner(maps, character.avatarPath, { kind: "character", id: character.id, source: "avatar" });
     }
 
-    const appearanceText = extractCharacterAppearanceText(parsed);
+    const selectedAppearance = extractCharacterAppearanceText(parsed);
+    const appearanceText = resolveAppearance
+      ? await resolveAppearance(selectedAppearance, character.id)
+      : selectedAppearance;
     if (appearanceText) addNameLookupEntry(maps.charDescriptionByName, name, appearanceText);
     return name;
   } catch {
@@ -738,12 +846,13 @@ async function addCharacterRowsIllustrationAssets(
   maps: IllustrationCharacterAssetMaps,
   characters: Array<{ id: string; data: string; avatarPath?: string | null }>,
   characterGallery: ReturnType<typeof createCharacterGalleryStorage>,
+  resolveAppearance?: IllustrationAppearanceResolver,
 ): Promise<void> {
   let nextIndex = 0;
   const runWorker = async () => {
     while (nextIndex < characters.length) {
       const character = characters[nextIndex++];
-      if (character) await addCharacterRowIllustrationAssets(maps, character, characterGallery);
+      if (character) await addCharacterRowIllustrationAssets(maps, character, characterGallery, resolveAppearance);
     }
   };
   const workerCount = Math.min(GAME_ASSET_REFERENCE_LOOKUP_CONCURRENCY, characters.length);
@@ -767,6 +876,7 @@ export async function addPersonaIllustrationAssets(
     | null
     | undefined,
   personaGallery: ReturnType<typeof createPersonaGalleryStorage>,
+  resolveAppearance?: IllustrationAppearanceResolver,
 ): Promise<string | null> {
   const name = typeof persona?.name === "string" && persona.name.trim() ? persona.name.trim() : null;
   if (!persona || !name) return null;
@@ -796,13 +906,14 @@ export async function addPersonaIllustrationAssets(
   // #7053: the persona row carries the image-prompt override as TOP-LEVEL text
   // columns (no extensions bag), so feed them through the shared helper. Without
   // this the override reached conversation image prompts but not Game mode.
-  const appearanceText = readImageAppearanceOverride(
+  const selectedAppearance = readImageAppearanceOverride(
     {
       imageAppearanceEnabled: persona.imageAppearanceEnabled === "true",
       imageAppearance: persona.imageAppearance,
     },
     normalizeIllustratorAppearance(persona.appearance),
   );
+  const appearanceText = resolveAppearance ? await resolveAppearance(selectedAppearance ?? "") : selectedAppearance;
   if (appearanceText) addNameLookupEntry(maps.charDescriptionByName, name, appearanceText);
   return name;
 }
@@ -821,12 +932,13 @@ export async function addChatPersonaIllustrationAssets(args: {
   personaGallery: ReturnType<typeof createPersonaGalleryStorage>;
   chat: { id?: string; personaId?: string | null } | null | undefined;
   setupConfig: Record<string, unknown> | null | undefined;
+  resolveAppearance?: IllustrationAppearanceResolver;
 }): Promise<string | null> {
   const personaId = args.chat?.personaId || readTrimmedString(args.setupConfig?.personaId);
   if (!personaId) return null;
   try {
     const persona = await args.characters.getPersona(personaId, args.chat?.id);
-    return await addPersonaIllustrationAssets(args.maps, persona, args.personaGallery);
+    return await addPersonaIllustrationAssets(args.maps, persona, args.personaGallery, args.resolveAppearance);
   } catch {
     // An unresolvable persona must not break illustration generation.
     return null;
@@ -863,8 +975,9 @@ function storyboardTrackedNpcsFromState(latestState: unknown): Array<Record<stri
 }
 
 async function buildStoryboardCharacterContext(args: {
+  db: DB;
   characters: ReturnType<typeof createCharactersStorage>;
-  chat: { id?: string; characterIds?: unknown; personaId?: string | null };
+  chat: { id: string; characterIds?: unknown; personaId?: string | null };
   meta: Record<string, unknown>;
   setupConfig: Record<string, unknown> | null;
   latestState: unknown;
@@ -872,6 +985,10 @@ async function buildStoryboardCharacterContext(args: {
   personaGallery: ReturnType<typeof createPersonaGalleryStorage>;
 }): Promise<StoryboardCharacterContext> {
   const maps = emptyIllustrationCharacterAssetMaps();
+  const resolveAppearance = createIllustrationAppearanceResolver({
+    ...args,
+    worldState: args.latestState == null ? null : asStoryboardRecord(args.latestState),
+  });
   const allowedCharacterNames: string[] = [];
   const seenAllowedNames = new Set<string>();
   const chatCharacterIds = parseChatCharacterIds(args.chat.characterIds);
@@ -882,7 +999,7 @@ async function buildStoryboardCharacterContext(args: {
     try {
       const character = await args.characters.getById(id, args.chat.id);
       if (!character) continue;
-      const name = await addCharacterRowIllustrationAssets(maps, character, args.characterGallery);
+      const name = await addCharacterRowIllustrationAssets(maps, character, args.characterGallery, resolveAppearance);
       addUniqueCharacterName(allowedCharacterNames, seenAllowedNames, name);
     } catch {
       /* skip unresolvable game character */
@@ -893,7 +1010,7 @@ async function buildStoryboardCharacterContext(args: {
   if (personaId) {
     try {
       const persona = await args.characters.getPersona(personaId, args.chat?.id);
-      const name = await addPersonaIllustrationAssets(maps, persona, args.personaGallery);
+      const name = await addPersonaIllustrationAssets(maps, persona, args.personaGallery, resolveAppearance);
       personaName = name;
       addUniqueCharacterName(allowedCharacterNames, seenAllowedNames, name);
     } catch {
@@ -1358,7 +1475,7 @@ async function summarizeIllustrationFromNarration(args: {
     const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(
       args.connections,
       sceneConnId,
-      args.chat.connectionId,
+      args.chat,
     );
     const parameters = resolveStoredGameGenerationParameters(args.meta, defaultGenerationParameters, {
       includeChatParameters: inheritsChatGenerationParameters({
@@ -1391,7 +1508,7 @@ async function summarizeIllustrationFromNarration(args: {
       narration.length,
       args.illustration.prompt.length,
     );
-    args.debugLog?.("[debug/game/illustration-summarizer] prompt messages:\n%s", JSON.stringify(messages, null, 2));
+    args.debugLog?.("[debug/game/illustration-summarizer] prompt messages:\n%s", debugJson(messages));
 
     const result = await runGameChatComplete(
       provider,
@@ -1439,14 +1556,14 @@ function gameDynamicImagePromptKindLabel(kind: GameDynamicImagePromptKind): stri
   }
 }
 
-function compactDynamicPromptText(value: unknown, maxLength: number): string {
+function compactDynamicPromptText(value: unknown, maxLength?: number): string {
   if (typeof value !== "string") return "";
-  return value
+  const clean = value
     .replace(/\r\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .replace(/\s+$/gm, "")
-    .trim()
-    .slice(0, maxLength);
+    .trim();
+  return maxLength === undefined ? clean : clean.slice(0, maxLength);
 }
 
 function compactDynamicPromptLine(value: unknown, maxLength = 500): string {
@@ -1461,7 +1578,7 @@ function dynamicPromptBlock(tag: string, lines: string[]): string {
   return clean.length ? `<${tag}>\n${clean.join("\n")}\n</${tag}>` : "";
 }
 
-function sanitizeDynamicGameImagePromptResponse(raw: string, maxCharacters: number): string | null {
+export function sanitizeDynamicGameImagePromptResponse(raw: string): string | null {
   const stripped = raw
     .trim()
     .replace(/^```(?:json|text)?/i, "")
@@ -1478,9 +1595,9 @@ function sanitizeDynamicGameImagePromptResponse(raw: string, maxCharacters: numb
       parsedObject = true;
       const record = parsed as Record<string, unknown>;
       candidate =
-        compactDynamicPromptText(record.prompt, maxCharacters) ||
-        compactDynamicPromptText(record.positivePrompt, maxCharacters) ||
-        compactDynamicPromptText(record.imagePrompt, maxCharacters);
+        compactDynamicPromptText(record.prompt) ||
+        compactDynamicPromptText(record.positivePrompt) ||
+        compactDynamicPromptText(record.imagePrompt);
     }
   } catch {
     const promptMatch = stripped.match(
@@ -1491,12 +1608,12 @@ function sanitizeDynamicGameImagePromptResponse(raw: string, maxCharacters: numb
 
   if (parsedObject && !candidate) return null;
 
-  candidate = compactDynamicPromptText(candidate || stripped, maxCharacters)
+  candidate = compactDynamicPromptText(candidate || stripped)
     .replace(/^(?:positive\s+prompt|prompt|image\s+prompt)\s*:\s*/i, "")
     .trim();
 
   if (candidate.length < 20) return null;
-  return candidate.slice(0, maxCharacters).trim() || null;
+  return candidate;
 }
 
 export async function buildDynamicGameImagePromptMessages(args: {
@@ -1577,7 +1694,6 @@ export async function buildDynamicGameImagePromptMessages(args: {
           latestTurnBlock
             ? "Treat the latest GM turn as the primary source for the visible environment. Use the draft prompt only as supporting context, and keep the result background-only."
             : "",
-          `Maximum length: ${args.request.maxCharacters} characters.`,
         ]
           .filter(Boolean)
           .join("\n"),
@@ -1722,7 +1838,7 @@ async function createDynamicGameImagePromptGenerator(args: {
         request.sourcePrompt.length,
         request.maxCharacters,
       );
-      args.debugLog?.("[debug/game/dynamic-image-prompt] prompt messages:\n%s", JSON.stringify(messages, null, 2));
+      args.debugLog?.("[debug/game/dynamic-image-prompt] prompt messages:\n%s", debugJson(messages));
 
       const result = await runGameChatComplete(
         provider,
@@ -1739,7 +1855,7 @@ async function createDynamicGameImagePromptGenerator(args: {
       const extraction = extractLeadingThinkingBlocks(result.content || "", parameters?.customThinkingTags);
       const raw = extraction.content.trim();
       args.debugLog?.("[debug/game/dynamic-image-prompt] raw response kind=%s:\n%s", request.kind, raw);
-      const prompt = sanitizeDynamicGameImagePromptResponse(raw, request.maxCharacters);
+      const prompt = sanitizeDynamicGameImagePromptResponse(raw);
       if (prompt) {
         args.debugLog?.(
           "[debug/game/dynamic-image-prompt] selected prompt kind=%s chars=%d:\n%s",
@@ -1862,17 +1978,8 @@ function resolveGeneratedIllustrationAssetPath(tag: unknown): string | null {
   );
 }
 
-function imageMimeTypeForPath(path: string): VideoReferenceImage["mimeType"] | null {
-  const ext = extname(path).toLowerCase();
-  if (ext === ".png") return "image/png";
-  if (ext === ".jpg" || ext === ".jpeg") return "image/jpeg";
-  return null;
-}
-
-function readOmniReferenceImage(path: string, url?: string | null): VideoReferenceImage {
-  const mimeType = imageMimeTypeForPath(path);
-  if (!mimeType) throw new Error("Scene videos require a PNG or JPEG scene illustration");
-  return { base64: readFileSync(path).toString("base64"), mimeType, url };
+async function readOmniReferenceImage(path: string, url?: string | null): Promise<VideoReferenceImage> {
+  return toVideoReferenceImage(readFileSync(path).toString("base64"), url);
 }
 
 function titleCaseSlug(value: string): string {
@@ -2096,7 +2203,7 @@ const hudWidgetSchema = z.object({
   icon: z.string().trim().max(16).optional(),
   position: z.enum(["hud_left", "hud_right"]),
   accent: z.string().trim().max(32).optional(),
-  config: z.record(z.unknown()).default({}),
+  config: z.record(z.string(), z.unknown()).prefault({}),
 });
 
 /**
@@ -2117,6 +2224,11 @@ const gameSetupConfigSchema = z.object({
   combatStyle: gameCombatStyleIdSchema.optional(),
   combatDirector: z.boolean().optional(),
   gmBossControl: z.boolean().optional(),
+  gmNamedControl: z.boolean().optional(),
+  cruelOpponents: z.boolean().optional(),
+  marinaraClasses: z.boolean().optional(),
+  permadeath: z.boolean().optional(),
+  playerRunsCompanions: z.boolean().optional(),
   tacticalBattlefield: tacticalBattlefieldSetupSchema.optional(),
   tacticalTurnOrder: z.enum(["side", "initiative"]).optional(),
   spatialMapInstructions: z.string().max(4000).optional(),
@@ -2195,7 +2307,7 @@ const gameSetupConfigSchema = z.object({
   language: z.string().min(1).max(100).optional(),
   autoTranslate: z.boolean().optional(),
   translationOutputTargetLang: z.string().trim().min(1).max(100).optional(),
-  generationParameters: generationParametersSchema.partial().optional(),
+  generationParameters: partialInput(generationParametersSchema).optional(),
   promptPresetId: z.string().nullable().optional(),
   gameSystemPrompt: z.string().max(50_000).nullable().optional(),
   gameSpecialInstructions: z.string().max(2000).nullable().optional(),
@@ -2277,6 +2389,20 @@ const recruitPartyMemberSchema = z.object({
   /** The player's pick when several characters share the name: a library card id, or null for the game's own. */
   characterId: z.string().min(1).max(500).nullable().optional(),
   connectionId: z.string().optional(),
+  /** A copy of this party member joins instead (5e's Simulacrum): their card and sheet, under the new name;
+   *  or, naming none, a copy of a creature of the ruleset's bestiaries, fighting as that creature. */
+  copyOf: z.string().min(1).max(200).optional(),
+  /** A condition of the pinned ruleset the copy holds from the start: Simulacrum's halved health. */
+  condition: z.string().min(1).max(80).optional(),
+  /** MRPG games (owner 2026-11-06): the level the Game Master has this late joiner come in at, and their
+   *  growths and stats off the norm as it wrote them ("strength+30, speed+20"). */
+  mrpg: z
+    .object({
+      level: z.number().int().min(1).max(30).optional(),
+      growths: z.string().max(400).optional(),
+      stats: z.string().max(400).optional(),
+    })
+    .optional(),
 });
 
 const regenerateCharacterSheetSchema = z.object({
@@ -2295,7 +2421,8 @@ const removePartyMemberSchema = z.object({
 const diceRollSchema = z.object({
   /** The game it is rolled for; a sheet editor outside any game (a rolled list column) has none. */
   chatId: z.string().min(1).optional(),
-  notation: z.string().min(1).max(50).refine(isDiceNotation, "Invalid dice notation"),
+  /** NdM or a keep/drop pool; in a game whose ruleset throws symbol dice, also those dice by name. */
+  notation: z.string().trim().min(1).max(SYMBOL_DICE_NOTATION_MAX_LENGTH),
   context: z.string().max(500).optional(),
 });
 
@@ -2305,7 +2432,7 @@ const stateTransitionSchema = z.object({
 });
 
 const worldKitWriteSchema = z.object({
-  connectionId: z.string().min(1),
+  connectionId: z.string().min(1).optional(),
   genre: z.string().min(1).max(200),
   // As long as a game's own setting may be (`gameSetupConfigSchema`), so a setting the game accepts
   // is never refused here.
@@ -2314,11 +2441,15 @@ const worldKitWriteSchema = z.object({
   /** The kit the player has chosen so far, written over to fit their setting. */
   start: worldKitSchema.optional(),
   language: z.string().max(100).optional(),
+  /** The generation settings the game's setup chose (its reasoning effort among them), over the connection's
+   *  own (cheap-GM playtest 2026-10-26: a world written at the connection's maximum effort, not the Medium
+   *  the wizard was set to, stalled the game). */
+  generationParameters: z.unknown().optional(),
   debugMode: z.boolean().optional(),
 });
 
 const worldBriefWriteSchema = z.object({
-  connectionId: z.string().min(1),
+  connectionId: z.string().min(1).optional(),
   kit: worldKitSchema,
   genre: z.string().min(1).max(200),
   setting: z.string().min(1),
@@ -2330,6 +2461,7 @@ const worldBriefWriteSchema = z.object({
   /** Dated events read from the player's lore, kept exactly. */
   canonEvents: worldBriefSchema.shape.events.optional(),
   grounding: z.enum(WORLD_GROUNDINGS).default("expand"),
+  generationParameters: z.unknown().optional(),
   debugMode: z.boolean().optional(),
 });
 
@@ -2340,6 +2472,7 @@ const worldCanonReadSchema = z.object({
   kit: worldKitSchema,
   lorebookIds: z.array(z.string().min(1)).min(1).max(20),
   entryIds: z.array(z.string().min(1)).max(1000).optional(),
+  generationParameters: z.unknown().optional(),
   debugMode: z.boolean().optional(),
 });
 
@@ -2751,6 +2884,115 @@ function findGameNpcByName(npcs: GameNpc[], requestedName: string): GameNpc | nu
   return matches.length === 1 ? matches[0]! : null;
 }
 
+/**
+ * A copy of a party member joins the party (5e's Simulacrum): a game character of the new name whose
+ * card is the member's, with the member's sheet in a game on a ruleset, fresh but for `condition`, a
+ * condition of that ruleset it holds from the start. Nothing is generated: the copy is the member.
+ */
+async function recruitPartyCopy(args: {
+  chats: ReturnType<typeof createChatsStorage>;
+  stateStore: ReturnType<typeof createGameStateStorage>;
+  chat: NonNullable<StoredChatRecord>;
+  meta: Record<string, unknown>;
+  setupConfig: GameSetupConfig;
+  chatCharacterIds: string[];
+  currentPartyIds: string[];
+  requestedName: string;
+  trackedNpc: GameNpc | null;
+  copyOf: string;
+  condition: string | undefined;
+}) {
+  const { chats, stateStore, chat, meta, setupConfig, chatCharacterIds, currentPartyIds, requestedName } = args;
+  const currentCards = (meta.gameCharacterCards as Array<Record<string, unknown>>) ?? [];
+  const sourceIndex = findExistingGameCharacterCardIndex(currentCards, args.copyOf);
+  const pinned = meta.gameRuleset != null ? resolveGameRuleset(meta, await loadRulesetRegistry()) : null;
+  const definition = pinned?.status === "ok" ? pinned.definition : null;
+  // Naming no party member, a creature of the ruleset's bestiaries: a beast or a stranger copied, who
+  // fights as that creature.
+  let creature: { catalogId: string; entryId: string; label: string } | null = null;
+  if (sourceIndex < 0 && definition && pinned?.status === "ok") {
+    const bestiary: RulesetCatalogEntriesById = {};
+    for (const catalog of definition.catalogs ?? []) {
+      if (catalog.holds !== "creatures") continue;
+      const read = await loadRulesetCatalogEntries(pinned.packageId, definition, catalog).catch(() => null);
+      if (read?.ok) bestiary[catalog.id] = read.entries;
+    }
+    const found = findRulesetCreature(bestiary, args.copyOf);
+    if (found) creature = { catalogId: found.catalogId, entryId: found.entry.id, label: found.entry.label };
+  }
+  if (sourceIndex < 0 && !creature) throw new Error(`No party member or creature named "${args.copyOf}" to copy.`);
+  const source: Record<string, unknown> = creature
+    ? { name: creature.label, rulesetCreature: { catalogId: creature.catalogId, entryId: creature.entryId } }
+    : currentCards[sourceIndex]!;
+  const condition = args.condition;
+  if (condition && !definition?.sheet.live.conditions.some((one) => one.id === condition)) {
+    throw new Error(`The game's ruleset has no condition "${condition}".`);
+  }
+  const npc = args.trackedNpc ?? buildFallbackTrackedGameNpc(requestedName);
+  const recruitId = buildPartyNpcId(npc.name);
+  // Its own card by its exact name only: "Lia's Simulacrum" is never Lia.
+  const exactCardIndex = (cards: Array<Record<string, unknown>>) =>
+    cards.findIndex(
+      (card) =>
+        typeof card.name === "string" &&
+        normalizeCharacterLookupName(card.name) === normalizeCharacterLookupName(npc.name),
+    );
+  const existingCardIndex = exactCardIndex(currentCards);
+  if (currentPartyIds.includes(recruitId) && existingCardIndex >= 0) {
+    return { sessionChat: chat, added: false, characterName: npc.name, cardCreated: false };
+  }
+  const sourceName = typeof source.name === "string" ? source.name.trim() : args.copyOf;
+  const sheet = source.rulesetSheet as RulesetSheetEnvelope | undefined;
+  const nextCard: Record<string, unknown> = {
+    ...structuredClone(source),
+    name: npc.name,
+    shortDescription: `${npc.name}, a copy of ${sourceName}.`,
+    ...(sheet ? { rulesetSheet: { v: sheet.v, build: structuredClone(sheet.build) } } : {}),
+  };
+  let added = false;
+  const updatedSession = await chats.patchMetadataWithCharacterIds(chat.id, (current) => {
+    const merged = mergeRecruitIntoGameMetadata({
+      current,
+      recruitId,
+      recruitName: npc.name,
+      nextCard,
+      existingCardIndex,
+      fallbackSetupConfig: setupConfig,
+      chatCharacterIds,
+      npcToTrack: args.trackedNpc ? null : npc,
+    });
+    // Written over its own card, if it has one, and never over the member's.
+    const freshCards = (current.gameCharacterCards as Array<Record<string, unknown>>) ?? [];
+    const own = exactCardIndex(freshCards);
+    merged.patch.gameCharacterCards = own >= 0 ? freshCards : [...freshCards, nextCard];
+    added = merged.added;
+    return { metadata: merged.patch, characterIds: merged.mergedChatCharacterIds };
+  });
+  if (!updatedSession) throw new Error("Failed to update game session");
+  // Fresh, but for what it holds from the start.
+  if (definition && (sheet || creature)) {
+    const key = normalizeCharacterLookupName(npc.name);
+    const held = !condition
+      ? null
+      : sheet
+        ? applyRulesetSheetOp(definition, sheet.build, {}, { op: "condition", condition, active: true })
+        : { ok: true as const, live: { conditions: [condition] } };
+    await withChatMetadataPatchQueue(chat.id, async () => {
+      const visibleAnchor = resolveVisibleGameStateAnchor(await chats.listMessages(chat.id));
+      const row = await stateStore.getForGeneration(chat.id, { preferLatestVisible: true, visibleAnchor });
+      if (!row) return;
+      const stored: RulesetLiveStates = parseStoredRulesetLive(row.rulesetLive) ?? {};
+      const next: RulesetLiveStates = { ...stored, [key]: held?.ok ? held.live : {} };
+      (visibleAnchor
+        ? await stateStore.updateByMessage(visibleAnchor.messageId, visibleAnchor.swipeIndex, chat.id, {
+            rulesetLive: next,
+          })
+        : null) ?? (await stateStore.updateLatest(chat.id, { rulesetLive: next }));
+    });
+  }
+  return { sessionChat: updatedSession, added, characterName: npc.name, cardCreated: existingCardIndex < 0 };
+}
+
 function buildFallbackTrackedGameNpc(name: string): GameNpc {
   return {
     id: buildGameNpcId(name),
@@ -2900,15 +3142,64 @@ export function applyGeneratedGameCharacterCards(
     updatedCount += 1;
     const normalizedCard = normalizeGeneratedGameCharacterCard(generatedCard, existingName);
     // The generated card is rebuilt from an allow-list. What the model never writes and the game
-    // owns rides along: the RPG stats and this game's copy of the ruleset sheet.
-    return {
-      ...normalizedCard,
-      ...(existingCard.rpgStats ? { rpgStats: existingCard.rpgStats } : {}),
-      ...(existingCard.rulesetSheet ? { rulesetSheet: existingCard.rulesetSheet } : {}),
-    };
+    // owns rides along: the RPG stats, this game's copy of the ruleset sheet, the Classic progression
+    // (class levels, gear, tamed beasts) and the multiplayer seat the card belongs to.
+    // Its temperament changes only where the model says the story changed it, and the one it started
+    // the game with never does.
+    return withCardTemperament(
+      {
+        ...normalizedCard,
+        // An MRPG character's class is the one they fight as, which only the game changes (owner
+        // 2026-11-06): the story may not rename it at a session's end.
+        ...(existingCard.marinara && typeof existingCard.class === "string" ? { class: existingCard.class } : {}),
+        ...(existingCard.rpgStats ? { rpgStats: existingCard.rpgStats } : {}),
+        ...(existingCard.rulesetSheet ? { rulesetSheet: existingCard.rulesetSheet } : {}),
+        ...(existingCard.marinara ? { marinara: existingCard.marinara } : {}),
+        ...(existingCard.multiplayerParticipantId
+          ? { multiplayerParticipantId: existingCard.multiplayerParticipantId }
+          : {}),
+      },
+      generatedCard.temperament,
+      existingCard,
+    );
   });
 
   return { cards, updatedCount };
+}
+
+/**
+ * A session's conclusion is written from the cards read before its (long) model call. What a fight, a
+ * class switch or the Legacy upgrade wrote onto a card meanwhile is the game's own, so each card keeps
+ * the Classic progression the fresh metadata holds for it.
+ */
+export function keepFreshGameOwnedCardFields(
+  next: Array<Record<string, unknown>>,
+  fresh: unknown,
+): Array<Record<string, unknown>> {
+  const freshCards = Array.isArray(fresh) ? (fresh as Array<Record<string, unknown>>) : [];
+  const byName = new Map(
+    freshCards.flatMap((card) =>
+      typeof card.name === "string" && card.name.trim()
+        ? [[normalizeCharacterLookupName(card.name), card] as const]
+        : [],
+    ),
+  );
+  return next.map((card) => {
+    const was = typeof card.name === "string" ? byName.get(normalizeCharacterLookupName(card.name)) : undefined;
+    return was?.marinara ? { ...card, marinara: was.marinara } : card;
+  });
+}
+
+/** The setup a conclusion writes back, keeping the Classic switches the fresh metadata holds (the Legacy
+ *  upgrade may have turned them on while the conclusion was being written). */
+function keepFreshClassicSetup<T extends object>(setup: T, freshMeta: Record<string, unknown>): T {
+  const fresh = (freshMeta.gameSetupConfig ?? null) as { marinaraClasses?: unknown; permadeath?: unknown } | null;
+  if (fresh?.marinaraClasses !== true) return setup;
+  return {
+    ...setup,
+    marinaraClasses: true,
+    ...(fresh.permadeath !== undefined ? { permadeath: fresh.permadeath } : {}),
+  };
 }
 
 /**
@@ -2919,42 +3210,6 @@ export function applyGeneratedGameCharacterCards(
  */
 function gameCardsForPrompt(cards: Array<Record<string, unknown>>): Array<Record<string, unknown>> {
   return cards.map(({ rulesetSheet: _sheet, ...card }) => card);
-}
-
-function buildFallbackGameCharacterCard(characterData: Record<string, any>, characterName: string) {
-  const description =
-    typeof characterData.description === "string" && characterData.description.trim()
-      ? characterData.description.trim()
-      : typeof characterData.personality === "string" && characterData.personality.trim()
-        ? characterData.personality.trim()
-        : `${characterName} joins the party.`;
-  const appearance =
-    typeof characterData.extensions?.appearance === "string" && characterData.extensions.appearance.trim()
-      ? characterData.extensions.appearance.trim()
-      : typeof characterData.appearance === "string" && characterData.appearance.trim()
-        ? characterData.appearance.trim()
-        : "";
-  const backstory =
-    typeof characterData.extensions?.backstory === "string" && characterData.extensions.backstory.trim()
-      ? characterData.extensions.backstory.trim()
-      : typeof characterData.backstory === "string" && characterData.backstory.trim()
-        ? characterData.backstory.trim()
-        : "";
-
-  return {
-    name: characterName,
-    shortDescription: description,
-    class: "Companion",
-    abilities: [],
-    strengths: [],
-    weaknesses: [],
-    extra: Object.fromEntries(
-      [
-        ["appearance", appearance],
-        ["backstory", backstory],
-      ].filter((entry): entry is [string, string] => Boolean(entry[1])),
-    ),
-  };
 }
 
 function getDiscordWebhookUrl(meta: Record<string, unknown>): string {
@@ -3343,9 +3598,9 @@ async function updateLatestGameStateWithTrackerLocks(
 async function resolveConnection(
   connections: Pick<ReturnType<typeof createConnectionsStorage>, "getWithKey" | "listRandomPool">,
   connId: string | null | undefined,
-  chatConnectionId: string | null,
+  chat: GameChatModel,
 ) {
-  const { conn, baseUrl } = await resolveGameConnection(connections, connId, chatConnectionId);
+  const { conn, baseUrl } = await resolveGameConnection(connections, connId, chat);
   return { conn, baseUrl, defaultGenerationParameters: parseStoredGenerationParameters(conn.defaultParameters) };
 }
 
@@ -3419,7 +3674,7 @@ function parseStoredGenerationParameters(raw: unknown): StoredGenerationParamete
     }
   }
 
-  const result = generationParametersSchema.partial().safeParse(parsed);
+  const result = partialInput(generationParametersSchema).safeParse(parsed);
   return result.success ? result.data : null;
 }
 
@@ -3581,6 +3836,7 @@ export function gameGenOptions(
       maxContext: options.maxContext,
       stream: options.stream,
       onToken: options.onToken,
+      onTokenKeepaliveOnly: options.onTokenKeepaliveOnly,
       onThinking: options.onThinking,
       onResponseParts: options.onResponseParts,
       signal: options.signal,
@@ -3684,7 +3940,12 @@ export async function runGameChatComplete(
   };
 
   try {
-    return await Promise.race([provider.chatComplete(messages, watchedOptions), watchdog.promise]);
+    const result = await Promise.race([provider.chatComplete(messages, watchedOptions), watchdog.promise]);
+    // A provider whose stream was aborted ends it quietly with what it had, often nothing. That is no
+    // reply to parse (cheap-GM playtest 2026-10-26: a world setup whose stream was cut came back as an
+    // empty world): the call fails at once, with why it was stopped.
+    if (controller.signal.aborted) throw abortReasonAsError(controller.signal, `${label} was cancelled`);
+    return result;
   } finally {
     watchdog.clear();
     parentSignal?.removeEventListener("abort", abortFromParent);
@@ -4482,7 +4743,7 @@ async function runGameLorebookKeeperAfterConclusion(args: {
     const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(
       connections,
       args.connectionId,
-      chat.connectionId,
+      chat,
     );
     const generationParameters = resolveStoredGameGenerationParameters(meta, defaultGenerationParameters);
     const provider = await createGameMainProvider(connections, conn, baseUrl);
@@ -4495,6 +4756,7 @@ async function runGameLorebookKeeperAfterConclusion(args: {
         stream: streaming,
         signal: args.signal,
         ...(streaming ? { onToken: args.onToken ?? (() => {}), onThinking: args.onToken } : {}),
+        onTokenKeepaliveOnly: true,
       },
       generationParameters,
       conn.provider,
@@ -6242,7 +6504,9 @@ export function parseRoomGameConfig(value: unknown): GameSetupConfig {
   if (!isOverworldGamesEnabled() && (asked.worldKit || asked.world || asked.gameStyle === "overworld")) {
     throw new Error("Overworld games are not available on this server yet.");
   }
-  const { worldSnapshot, ...config } = gameSetupConfigSchema.parse(value);
+  const { worldSnapshot, ...parsedConfig } = gameSetupConfigSchema.parse(value);
+  // A room's new game plays MRPG too (owner 2026-11-06): never Legacy.
+  const config: typeof parsedConfig = { ...parsedConfig, marinaraClasses: true };
   if (config.gameExperienceId) throw new Error("Package Game Experiences are unavailable in shared rooms.");
   const styleIssue = gameStyleWorldIssue({ ...config, worldSnapshot });
   if (styleIssue) throw new Error(styleIssue);
@@ -6298,12 +6562,12 @@ function gameStyleWorldIssue(config: {
 }): string | null {
   if (config.gameStyle === "overworld") {
     return config.world == null || (config.worldKit == null && config.worldSnapshot == null)
-      ? "An Overworld RPG game needs a setting kit and a world: choose Classic for a game without one."
+      ? "An Overworld game needs a setting kit and a world: choose VN for a game without one."
       : null;
   }
   if (config.gameStyle !== "classic") return null;
   return config.worldKit != null || config.world != null || config.worldSnapshot != null || config.story != null
-    ? "A Classic game has no setting kit or world: choose the Overworld RPG for one."
+    ? "A VN game has no setting kit or world: choose Overworld for one."
     : null;
 }
 
@@ -6534,7 +6798,10 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     chatPersonaId: string | null,
     meta: Record<string, unknown>,
     setupConfig: GameSetupConfig | null,
-  ): Promise<{ definition: RulesetDefinition; stored: Map<string, unknown> } | null> => {
+    /** The chat's own members, which may hold some the setup's party never named: one added from
+     *  the Characters panel before the world was created (laptop playtest 2026-10-24). */
+    chatCharacterIds: readonly string[] = [],
+  ): Promise<{ definition: RulesetDefinition; stored: Map<string, unknown>; names: Map<string, string> } | null> => {
     if (meta.gameRuleset == null) return null;
     // loadRulesetRegistry never throws (a failed read is an empty registry) and resolving is pure,
     // so an install that cannot honour the pin arrives here as a status, not as an exception.
@@ -6546,13 +6813,23 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     const rulesetId = pinned.definition.id;
     const characters = createCharactersStorage(app.db);
     const stored = new Map<string, unknown>();
-    for (const pcId of setupConfig?.partyCharacterIds ?? []) {
+    // Each sheet's character as named, so one the setup left out can still be given a card.
+    const names = new Map<string, string>();
+    const members = new Set([
+      ...(setupConfig?.partyCharacterIds ?? []),
+      ...chatCharacterIds.filter((id) => !id.startsWith("npc:")),
+    ]);
+    for (const pcId of members) {
       const pc = await characters.getById(pcId);
       if (!pc) continue;
       try {
         const data = typeof pc.data === "string" ? JSON.parse(pc.data) : pc.data;
         const sheet = data?.extensions?.rulesetSheets?.[rulesetId];
-        if (sheet && typeof data.name === "string") stored.set(normalizeCharacterLookupName(data.name), sheet);
+        if (typeof data?.name !== "string" || !data.name.trim()) continue;
+        // Every member is named, so one the setup left out still gets a card, on a blank sheet
+        // where they have none of their own.
+        names.set(normalizeCharacterLookupName(data.name), data.name);
+        if (sheet) stored.set(normalizeCharacterLookupName(data.name), sheet);
       } catch {
         /* an unreadable card simply has no sheet to copy */
       }
@@ -6564,12 +6841,15 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
         const stats = persona.personaStats ? JSON.parse(persona.personaStats) : null;
         const sheet = stats?.rulesetSheets?.[rulesetId];
         // The persona is the player, so its sheet wins a name it shares with a party member.
-        if (sheet) stored.set(normalizeCharacterLookupName(persona.name), sheet);
+        if (sheet) {
+          stored.set(normalizeCharacterLookupName(persona.name), sheet);
+          names.set(normalizeCharacterLookupName(persona.name), persona.name);
+        }
       } catch {
         /* skip */
       }
     }
-    return { definition: pinned.definition, stored };
+    return { definition: pinned.definition, stored, names };
   };
 
   const applyGameSetupPayload = async (args: {
@@ -6709,9 +6989,24 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
       if (arcs.length > 0) updates.gamePartyArcs = arcs;
     }
 
-    if (setupData.characterCards && Array.isArray(setupData.characterCards)) {
-      const rulesetSheets = await loadSetupRulesetSheets(chatId, args.chatPersonaId, meta, setupConfig);
-      const cards = (setupData.characterCards as Array<Record<string, unknown>>)
+    const setupSheets =
+      meta.gameRuleset != null
+        ? await loadSetupRulesetSheets(chatId, args.chatPersonaId, meta, setupConfig, args.chatCharacterIds)
+        : null;
+    if ((setupData.characterCards && Array.isArray(setupData.characterCards)) || (setupSheets?.names.size ?? 0) > 0) {
+      const rulesetSheets = setupSheets;
+      const generated = Array.isArray(setupData.characterCards)
+        ? (setupData.characterCards as Array<Record<string, unknown>>)
+        : [];
+      // A party member with a sheet the Game Master's setup left out still gets a card, or their
+      // sheet would never reach the game.
+      const carded = new Set(
+        generated.flatMap((card) => (typeof card.name === "string" ? [normalizeCharacterLookupName(card.name)] : [])),
+      );
+      const missing = [...(rulesetSheets?.names ?? new Map<string, string>())]
+        .filter(([key]) => !carded.has(key))
+        .map(([, name]) => ({ name }) as Record<string, unknown>);
+      const cards = [...generated, ...missing]
         .map((c) => {
           const name = (c.name as string) || "";
           const normalizedCard = normalizeGeneratedGameCharacterCard(c, name);
@@ -6725,117 +7020,36 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
           const isPersona =
             rpgContext.personaName && normalizedCardName === normalizeCharacterLookupName(rpgContext.personaName);
           const rpg = isPersona ? rpgContext.personaRpgStats : charStats;
-          return {
-            ...normalizedCard,
-            rpgStats: rpg
-              ? {
-                  attributes: rpg.attributes,
-                  hp: { value: rpg.hp.max, max: rpg.hp.max },
-                  pools: normalizeRpgStatPools(rpg),
-                }
-              : undefined,
-            // The game's own copy of the starting build, or a blank one, so every card has a sheet.
-            ...(rulesetSheets
-              ? {
-                  rulesetSheet: copyRulesetSheetForGame(
-                    rulesetSheets.definition,
-                    rulesetSheets.stored.get(normalizedCardName),
-                  ),
-                }
-              : {}),
-          };
+          return withCardTemperament(
+            {
+              ...normalizedCard,
+              rpgStats: rpg
+                ? {
+                    attributes: rpg.attributes,
+                    hp: { value: rpg.hp.max, max: rpg.hp.max },
+                    pools: normalizeRpgStatPools(rpg),
+                  }
+                : undefined,
+              // The game's own copy of the starting build, or a blank one, so every card has a sheet.
+              ...(rulesetSheets
+                ? {
+                    rulesetSheet: copyRulesetSheetForGame(
+                      rulesetSheets.definition,
+                      rulesetSheets.stored.get(normalizedCardName),
+                    ),
+                  }
+                : {}),
+            },
+            c.temperament,
+          );
         })
         .filter((c) => c.name);
       if (cards.length > 0) updates.gameCharacterCards = cards;
     }
 
     if (setupData.blueprint) {
-      // Coerce LLM output into the campaign-plan ranges rather than rejecting it.
-      // The LLM occasionally exceeds the array caps or the pressure-clock step
-      // count; without preprocessing, a single out-of-range value would fail
-      // safeParse and silently drop the entire blueprint — including hudWidgets,
-      // which is what the user actually configured.
-      const sliceArray = (max: number) => (val: unknown) => (Array.isArray(val) ? val.slice(0, max) : val);
-      const clampInt = (min: number, max: number) => (val: unknown) =>
-        typeof val === "number" && Number.isFinite(val) ? Math.max(min, Math.min(max, Math.trunc(val))) : val;
-      const campaignPlanSchema = z
-        .object({
-          openingSituation: z.string().max(240).optional().default(""),
-          pressureClocks: z.preprocess(
-            sliceArray(2),
-            z
-              .array(
-                z.object({
-                  name: z.string().max(80),
-                  steps: z.preprocess(clampInt(1, 12), z.number().int().min(1).max(12).default(4)),
-                  current: z.preprocess(clampInt(0, 12), z.number().int().min(0).max(12).default(0)),
-                  failure: z.string().max(180).default(""),
-                }),
-              )
-              .default([]),
-          ),
-          factions: z.preprocess(
-            sliceArray(2),
-            z
-              .array(
-                z.object({
-                  name: z.string().max(80),
-                  goal: z.string().max(160),
-                  method: z.string().max(160).optional(),
-                  secret: z.string().max(180).optional(),
-                }),
-              )
-              .default([]),
-          ),
-          questSeeds: z.preprocess(sliceArray(3), z.array(z.string().max(180)).default([])),
-          encounterPrinciples: z.preprocess(sliceArray(2), z.array(z.string().max(160)).default([])),
-        })
-        .optional()
-        .nullable()
-        .transform((plan) => plan ?? undefined);
-      const blueprintSchema = z.object({
-        campaignPlan: campaignPlanSchema,
-        hudWidgets: z
-          .array(
-            z.object({
-              id: z.string(),
-              type: z.enum([
-                "progress_bar",
-                "gauge",
-                "relationship_meter",
-                "counter",
-                "stat_block",
-                "list",
-                "inventory_grid",
-                "timer",
-              ]),
-              label: z.string(),
-              icon: z.string().optional(),
-              position: z.enum(["hud_left", "hud_right"]),
-              accent: z.string().optional(),
-              config: z.record(z.unknown()),
-            }),
-          )
-          .default([]),
-        introSequence: z
-          .array(
-            z.object({
-              effect: z.string(),
-              duration: z.number().optional(),
-              intensity: z.number().min(0).max(1).optional(),
-              target: z.enum(["background", "content", "all"]).optional(),
-              params: z.record(z.string()).optional(),
-            }),
-          )
-          .default([]),
-        visualTheme: z
-          .object({
-            palette: z.string(),
-            uiStyle: z.string(),
-            moodDefault: z.string(),
-          })
-          .optional(),
-      });
+      const blueprintSchema = gameSetupBlueprintSchema;
+
       const normalizeStatBlocks = (widgets: Array<{ type: string; config: Record<string, unknown> }>) => {
         for (const w of widgets) {
           if (w.type === "stat_block" && w.config.stats) {
@@ -6914,8 +7128,9 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     logger.info("[game/create] Received request");
     const parsed = createGameSchema.safeParse(input);
     if (!parsed.success) {
+      const [issue] = validationDetails(parsed.error.issues);
       return rejectGenerationOutput(reply, 400, {
-        error: `Invalid game setup: ${parsed.error.issues[0]?.message ?? "invalid settings"}`,
+        error: `Invalid game setup: ${issue?.message ?? "invalid settings"}`,
       });
     }
     const parsedCreateGameInput = parsed.data;
@@ -7048,6 +7263,9 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     const { worldSnapshot: _sentSnapshot, ...setupInput } = parsedCreateGameInput.setupConfig;
     const setupConfig: GameSetupConfig = {
       ...setupInput,
+      // Every new game plays MRPG (owner 2026-11-06): Legacy stays only in games made before, whatever a
+      // client or an imported setup sends. A ruleset game plays its ruleset's sheets regardless.
+      marinaraClasses: true,
       ...(gameRuleset ? { ruleset: gameRuleset } : {}),
       // The setup's own copy carries the world as read, never the brief as sent, nor its snapshot.
       world: gameWorld ?? undefined,
@@ -7292,7 +7510,25 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
   app.post("/create", (req, reply) => executeCreateGame(req.body as CreateGameRequest, reply));
 
   // ── POST /game/setup ──
+  // One world created at a time for a game (laptop playtest 2026-10-24): its setup open in two browser
+  // tabs could press Create world in both, and the second is refused while the first runs.
+  const setupsRunning = new Set<string>();
   const executeSetupGame = async (input: SetupGameRequest, reply: GenerationOutput, signal?: AbortSignal) => {
+    const chatId = (input as { chatId?: unknown } | null)?.chatId;
+    if (typeof chatId !== "string") return runSetupGame(input, reply, signal);
+    if (setupsRunning.has(chatId))
+      return rejectGenerationOutput(reply, 409, {
+        error: "This game's world is already being created, perhaps in another tab. Wait for it to finish.",
+        code: "setup_running",
+      });
+    setupsRunning.add(chatId);
+    try {
+      return await runSetupGame(input, reply, signal);
+    } finally {
+      setupsRunning.delete(chatId);
+    }
+  };
+  const runSetupGame = async (input: SetupGameRequest, reply: GenerationOutput, signal?: AbortSignal) => {
     logger.info("[game/setup] Received request");
     const { chatId, connectionId, preferences, streaming, debugMode, promptPresetId } = setupSchema.parse(input);
     const requestDebug = debugMode === true;
@@ -7326,11 +7562,13 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     }
     const customHudWidgets = sanitizeGameHudWidgets(setupConfig.customHudWidgets);
 
-    const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(
-      connections,
-      connectionId,
-      chat.connectionId,
-    );
+    const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(connections, connectionId, chat);
+    // The connection the setup was run on becomes the game's own, so the start screen and every turn
+    // after it use the one the player picked, not one the chat held before (laptop playtest
+    // 2026-10-24: the start screen offered the old connection). "random" stays a per-request pick.
+    if (connectionId && connectionId !== "random" && conn?.id === connectionId && connectionId !== chat.connectionId) {
+      await app.db.update(chatsTable).set({ connectionId, updatedAt: now() }).where(eq(chatsTable.id, chatId));
+    }
     const provider = await createGameMainProvider(connections, conn, baseUrl);
     const setupGenerationParameters = resolveStoredGameGenerationParameters(meta, defaultGenerationParameters);
 
@@ -7581,6 +7819,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
       stream: streaming,
       signal: signal ? AbortSignal.any([signal, setupAbort.signal]) : setupAbort.signal,
       ...(streaming ? { onToken: () => setupAbort.touch(), onThinking: () => setupAbort.touch() } : {}),
+      onTokenKeepaliveOnly: true,
     };
     if (!setupGenerationParameters?.reasoningEffort) {
       setupOverrides.reasoningEffort = undefined;
@@ -7629,6 +7868,21 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
           setupGenerationParameters?.customThinkingTags,
         );
         responseText = setupExtraction.content;
+        // A reply with no text is not JSON to repair: say so, rather than retrying the same wait or opening a repair
+        // dialog over nothing (playtest 2026-10-26: a world setup at maximum reasoning came back empty after 33 min).
+        if (!responseText.trim()) {
+          signal?.throwIfAborted();
+          logger.warn("[game/setup] The model returned no text (finish reason: %s)", setupFinishReason ?? "unknown");
+          rejectGenerationOutput(reply, 502, {
+            error:
+              setupFinishReason === "length" || setupExtraction.thinking.trim()
+                ? "The model returned no world, only its reasoning, before it stopped. Try again with a lower reasoning effort or a higher max output tokens on this connection, or use a different model."
+                : "The model returned an empty reply, so no world was made. Try again, or use a different model.",
+            code: "setup_empty",
+            finishReason: setupFinishReason ?? null,
+          });
+          return;
+        }
 
         if (debugLogsEnabled) {
           debugLog("[game/setup] Response length: %d chars", responseText.length);
@@ -7660,6 +7914,8 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
         }
 
         if (!parseError) break;
+        // A reply cut off before its JSON closed comes back cut off again: the same wait twice for nothing.
+        if (isLikelyTruncatedJsonResponse(responseText, setupFinishReason)) break;
         if (attempt === 1) {
           logger.warn("[game/setup] Setup JSON failed parse/validation; retrying world setup once");
         }
@@ -7673,8 +7929,9 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
       logger.error("[game/setup] Returning 422: %s", parseError);
       if (isLikelyTruncatedJsonResponse(responseText, setupFinishReason)) {
         rejectGenerationOutput(reply, 422, {
-          error:
-            "World generation response was cut off before the setup JSON completed. Increase this connection's max output tokens or use a model with a larger output limit, then try again.",
+          error: isLengthFinishReason(setupFinishReason)
+            ? "World generation response was cut off before the setup JSON completed. Increase this connection's max output tokens or use a model with a larger output limit, then try again."
+            : "World generation stopped before the setup JSON completed: the model's reply ended mid-way, without saying it was finished, as when a provider or proxy cuts a long reply off. Try again, or use a lower reasoning effort or a different model.",
           rawResponse: responseText,
           finishReason: setupFinishReason ?? null,
         });
@@ -8078,8 +8335,11 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
         // The tellings of one of the previous session's turns: the stacks carry over, the record
         // of how that turn was told does not.
         gameInventoryTurn: _previousInventoryTurn,
-        ...carryMeta
+        ...previousSessionMeta
       } = prevMeta;
+      // Advanced Memory's settings carry over; its progress and its own recaps of the previous
+      // session's messages do not, so the new session builds its memory from its own story.
+      const carryMeta = withoutSessionAdvancedMemory(previousSessionMeta);
 
       const newMeta = parseMeta(newChat.metadata);
       const updatedNewMeta = {
@@ -8147,7 +8407,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
           const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(
             connections,
             connectionId,
-            newChat.connectionId,
+            newChat,
           );
           const provider = await createGameMainProvider(connections, conn, baseUrl);
 
@@ -8336,11 +8596,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
       const currentCampaignPlan = currentGameCampaignPlan(meta);
       const currentNpcs = Array.isArray(meta.gameNpcs) ? (meta.gameNpcs as GameNpc[]) : [];
 
-      const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(
-        connections,
-        connectionId,
-        chat.connectionId,
-      );
+      const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(connections, connectionId, chat);
       const conclusionGenerationParameters = resolveStoredGameGenerationParameters(meta, defaultGenerationParameters);
       const modelAccessPolicy = resolveGameModelAccessPolicy({
         provider: conn.provider,
@@ -8360,6 +8616,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
           stream: streaming,
           signal: conclusionAbort.signal,
           ...(streaming ? { onToken: () => conclusionAbort.touch(), onThinking: () => conclusionAbort.touch() } : {}),
+          onTokenKeepaliveOnly: true,
         },
         conclusionGenerationParameters,
         conn.provider,
@@ -8456,7 +8713,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
 
         conclusionWasStored = true;
         return {
-          ...(syncedSetupConfig ? { gameSetupConfig: syncedSetupConfig } : {}),
+          ...(syncedSetupConfig ? { gameSetupConfig: keepFreshClassicSetup(syncedSetupConfig, freshMeta) } : {}),
           gamePartyCharacterIds: syncedPartyIds,
           gameSessionNumber: sessionNumber,
           gameSessionStatus: "concluded",
@@ -8464,7 +8721,10 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
           gamePlotTwists: appliedConclusion.updatedPlotTwists,
           gamePartyArcs: appliedConclusion.updatedPartyArcs,
           gamePreviousSessionSummaries: [...freshSummaries, appliedConclusion.summary],
-          gameCharacterCards: appliedConclusion.updatedCards,
+          gameCharacterCards: keepFreshGameOwnedCardFields(
+            appliedConclusion.updatedCards,
+            freshMeta.gameCharacterCards,
+          ),
           ...buildSessionPlanMetadataUpdates(freshMeta, appliedConclusion),
           ...buildMoraleMetadataUpdates(freshMeta, appliedConclusion.updatedMorale),
         };
@@ -8630,7 +8890,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
 
         conclusionWasStored = true;
         return {
-          ...(syncedSetupConfig ? { gameSetupConfig: syncedSetupConfig } : {}),
+          ...(syncedSetupConfig ? { gameSetupConfig: keepFreshClassicSetup(syncedSetupConfig, freshMeta) } : {}),
           gamePartyCharacterIds: syncedPartyIds,
           gameSessionNumber: sessionNumber,
           gameSessionStatus: "concluded",
@@ -8638,7 +8898,10 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
           gamePlotTwists: appliedConclusion.updatedPlotTwists,
           gamePartyArcs: appliedConclusion.updatedPartyArcs,
           gamePreviousSessionSummaries: [...freshSummaries, appliedConclusion.summary],
-          gameCharacterCards: appliedConclusion.updatedCards,
+          gameCharacterCards: keepFreshGameOwnedCardFields(
+            appliedConclusion.updatedCards,
+            freshMeta.gameCharacterCards,
+          ),
           ...buildSessionPlanMetadataUpdates(freshMeta, appliedConclusion),
           ...buildMoraleMetadataUpdates(freshMeta, appliedConclusion.updatedMorale),
         };
@@ -8897,11 +9160,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     const currentCampaignPlan = currentGameCampaignPlan(meta);
     const currentNpcs = Array.isArray(meta.gameNpcs) ? (meta.gameNpcs as GameNpc[]) : [];
 
-    const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(
-      connections,
-      connectionId,
-      chat.connectionId,
-    );
+    const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(connections, connectionId, chat);
     const conclusionGenerationParameters = resolveStoredGameGenerationParameters(meta, defaultGenerationParameters);
     const modelAccessPolicy = resolveGameModelAccessPolicy({
       provider: conn.provider,
@@ -8924,6 +9183,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
         stream: streaming,
         signal: conclusionAbort.signal,
         ...(streaming ? { onToken: () => conclusionAbort.touch(), onThinking: () => conclusionAbort.touch() } : {}),
+        onTokenKeepaliveOnly: true,
       },
       conclusionGenerationParameters,
       conn.provider,
@@ -9015,7 +9275,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
         gamePlotTwists: appliedConclusion.updatedPlotTwists,
         gamePartyArcs: appliedConclusion.updatedPartyArcs,
         gamePreviousSessionSummaries: nextSummaries,
-        gameCharacterCards: appliedConclusion.updatedCards,
+        gameCharacterCards: keepFreshGameOwnedCardFields(appliedConclusion.updatedCards, freshMeta.gameCharacterCards),
         ...buildSessionPlanMetadataUpdates(freshMeta, appliedConclusion),
         ...buildMoraleMetadataUpdates(freshMeta, appliedConclusion.updatedMorale),
       };
@@ -9096,7 +9356,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
         gamePlotTwists: appliedConclusion.updatedPlotTwists,
         gamePartyArcs: appliedConclusion.updatedPartyArcs,
         gamePreviousSessionSummaries: nextSummaries,
-        gameCharacterCards: appliedConclusion.updatedCards,
+        gameCharacterCards: keepFreshGameOwnedCardFields(appliedConclusion.updatedCards, freshMeta.gameCharacterCards),
         ...buildSessionPlanMetadataUpdates(freshMeta, appliedConclusion),
         ...buildMoraleMetadataUpdates(freshMeta, appliedConclusion.updatedMorale),
       };
@@ -9172,7 +9432,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(
       connections,
       connectionId,
-      currentChat.connectionId,
+      currentChat,
     );
     const progressionGenerationParameters = resolveStoredGameGenerationParameters(
       currentMeta,
@@ -9192,6 +9452,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
         stream: streaming,
         signal: progressionAbort.signal,
         ...(streaming ? { onToken: () => progressionAbort.touch(), onThinking: () => progressionAbort.touch() } : {}),
+        onTokenKeepaliveOnly: true,
       },
       progressionGenerationParameters,
       conn.provider,
@@ -9577,7 +9838,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(
       connections,
       input.connectionId,
-      chat.connectionId,
+      chat,
     );
     const generationParameters = resolveStoredGameGenerationParameters(meta, defaultGenerationParameters);
     const modelAccessPolicy = resolveGameModelAccessPolicy({
@@ -9675,13 +9936,233 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
       !Array.isArray(existingTargetCard.rpgStats)
         ? existingTargetCard.rpgStats
         : sourceRpgStats;
-    const gameCard = {
-      ...regeneratedCard,
-      ...(preservedRpgStats ? { rpgStats: preservedRpgStats } : {}),
-    };
+    // A sheet made again for its format keeps the temperament its character already has.
+    const gameCard = withCardTemperament(
+      {
+        ...regeneratedCard,
+        ...(preservedRpgStats ? { rpgStats: preservedRpgStats } : {}),
+      },
+      gameCardTemperament(existingTargetCard as Record<string, unknown> | null | undefined)
+        ? undefined
+        : rawCard.temperament,
+      existingTargetCard as Record<string, unknown> | null | undefined,
+    );
 
     logger.info("[game/character-sheet/regenerate] Generated draft sheet for %s in chat %s", targetName, input.chatId);
     return { characterName: targetName, gameCard };
+  });
+
+  // ── POST /game/marinara/join ──
+  // A room player who joins an MRPG game already under way is brought in by the Game Master
+  // ([mrpg_join], owner 2026-11-06): their character starts at the level it gives, with any growths and
+  // stats off the norm. Only a character with no MRPG level yet: a returning player keeps the one they had.
+  app.post("/marinara/join", async (req, reply) => {
+    const input = z
+      .object({
+        chatId: z.string().min(1),
+        name: z.string().min(1).max(200),
+        level: z.number().int().min(1).max(30).optional(),
+        growths: z.string().max(400).optional(),
+        stats: z.string().max(400).optional(),
+        sister: z.string().max(40).optional(),
+      })
+      .parse(req.body);
+    const chats = createChatsStorage(app.db);
+    const chat = await chats.getById(input.chatId);
+    if (!chat) return reply.code(404).send({ error: "Chat not found" });
+    const classicPicks = await legacyUpgradeClassicPicks(app.db, chat);
+    let refusal: string | null = null;
+    let joined: { name: string; level: number } | null = null;
+    await chats.patchMetadata(input.chatId, (current) => {
+      const setup = (current.gameSetupConfig ?? null) as { marinaraClasses?: unknown } | null;
+      if (setup?.marinaraClasses !== true || current.gameRuleset != null) {
+        refusal = "This game doesn't use MRPG classes.";
+        return {};
+      }
+      const cards = Array.isArray(current.gameCharacterCards)
+        ? (current.gameCharacterCards as Array<Record<string, unknown>>)
+        : [];
+      const key = normalizeCharacterLookupName(input.name);
+      const index = cards.findIndex(
+        (card) => typeof card.name === "string" && normalizeCharacterLookupName(card.name) === key,
+      );
+      if (index < 0) {
+        refusal = "No party member has that name.";
+        return {};
+      }
+      const card = cards[index]!;
+      if (readMarinaraCardProgression(card.marinara)) {
+        refusal = "They already have their MRPG level.";
+        return {};
+      }
+      const name = String(card.name);
+      const growths = readMarinaraStatAmounts(input.growths);
+      const stats = readMarinaraStatAmounts(input.stats);
+      const had = (gameCardTemperament(card)?.initial ??
+        partyTemperamentFallback(input.chatId, name)) as MarinaraPartyTemperament;
+      // The GM picks a room guest's sister tree, through the temperament that opens it (owner 2026-11-06).
+      const temperament = marinaraTemperamentForSister(input.sister, had) ?? had;
+      // A new game starts everyone at level 1; the GM's level counts once the party is under way.
+      const underWay = cards.some((one) => {
+        const progression = readMarinaraCardProgression(one.marinara);
+        return !!progression && (progression.level > 1 || progression.xp > 0);
+      });
+      const progression = createMarinaraJoinerProgression({
+        gameId: input.chatId,
+        card: card as unknown as Parameters<typeof createMarinaraJoinerProgression>[0]["card"],
+        temperament,
+        ...(classicPicks.get(key) ? { classic: classicPicks.get(key)! } : {}),
+        terms: {
+          ...(input.level && underWay ? { level: input.level } : {}),
+          ...(growths ? { growths } : {}),
+          ...(stats ? { stats } : {}),
+        },
+      });
+      joined = { name, level: progression.level };
+      const sisterSet = temperament !== had || !gameCardTemperament(card);
+      return {
+        gameCharacterCards: cards.map((one, i) =>
+          i === index
+            ? {
+                ...one,
+                marinara: progression,
+                ...(sisterSet ? { temperament, temperamentInitial: temperament } : {}),
+              }
+            : one,
+        ),
+      };
+    });
+    if (refusal) return reply.code(409).send({ error: refusal });
+    return { joined };
+  });
+
+  // ── GET /game/marinara/upgrade-legacy/preview ──
+  // What the Journal's upgrade card offers before the player confirms: the starting trees the party's
+  // library cards picked (their Game Mode section), which come before a guess from the Legacy class,
+  // and the MRPG piece offered for each Legacy weapon and armour they carry (owner 2026-11-06).
+  app.get("/marinara/upgrade-legacy/preview", async (req, reply) => {
+    const { chatId } = z.object({ chatId: z.string().min(1) }).parse(req.query);
+    const chat = await createChatsStorage(app.db).getById(chatId);
+    if (!chat) return reply.code(404).send({ error: "Chat not found" });
+    const meta = parseMeta(chat.metadata);
+    const picks = await legacyUpgradeClassicPicks(app.db, chat);
+    const trees: Record<string, MarinaraArchetype> = {};
+    for (const [name, classic] of picks) if (classic.tree) trees[name] = classic.tree;
+    const gear = marinaraLegacyGearOffers(
+      meta,
+      normalizeGameInventoryStacks(meta.gameInventory),
+      await gamePlayerCardName(app.db, chatId, meta, chat.personaId),
+    );
+    return { trees, gear };
+  });
+
+  // ── POST /game/marinara/upgrade-legacy ──
+  // A Legacy game's party moves to Classic classes (owner 2026-11-06): one class each, the secondary
+  // tree from their temperament (read from their Description where the card has none), starting at the
+  // top of that class. Their Legacy stats stay on their cards. Refused mid-fight.
+  app.post("/marinara/upgrade-legacy", async (req, reply) => {
+    const input = z
+      .object({
+        chatId: z.string().min(1),
+        connectionId: z.string().optional(),
+        members: z
+          .array(
+            z.object({
+              name: z.string().min(1).max(200),
+              primary: z.enum(MARINARA_ARCHETYPES as unknown as [MarinaraArchetype, ...MarinaraArchetype[]]).optional(),
+            }),
+          )
+          .max(24)
+          .default([]),
+        /** The Legacy gear stacks whose MRPG piece the player took; absent takes every one offered. */
+        gear: z.array(z.string().min(1).max(200)).max(500).optional(),
+      })
+      .parse(req.body);
+    const chats = createChatsStorage(app.db);
+    const connections = createConnectionsStorage(app.db);
+    const chat = await chats.getById(input.chatId);
+    if (!chat) return reply.code(404).send({ error: "Chat not found" });
+    if ((chat.mode as string) !== "game") return reply.code(400).send({ error: "Only a game can be upgraded" });
+    const meta = parseMeta(chat.metadata);
+    const block = marinaraLegacyUpgradeBlock(meta);
+    if (block) return reply.code(409).send({ error: block });
+    // Only the session the next one starts from: an older session upgraded would be left behind when the
+    // game carries on from its latest, which stays Legacy.
+    const gameId = chat.groupId ?? readTrimmedString(meta.gameId);
+    if (gameId) {
+      const next = selectSessionForNextStart(await chats.listByGroup(gameId), chat.id);
+      if (next && next.id !== chat.id) {
+        return reply.code(409).send({ error: "Upgrade from the game's latest session: this one is an older session." });
+      }
+    }
+
+    // Temperaments the cards don't have yet are read from the Descriptions, as a new card's would be.
+    const needed = marinaraLegacyNeedsTemperament(meta);
+    let read = new Map<string, import("@marinara-engine/shared").CombatPartyTemperament>();
+    let readFailed = false;
+    if (needed.length) {
+      try {
+        const descriptions = await partyLibraryDescriptions(app.db, chat);
+        const prompt = marinaraLegacyTemperamentPrompt(needed, descriptions);
+        const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(
+          connections,
+          input.connectionId,
+          chat,
+        );
+        const generationParameters = resolveStoredGameGenerationParameters(meta, defaultGenerationParameters);
+        const requestOptions = gameGenOptions(
+          conn.model,
+          {
+            temperature: 0.2,
+            maxTokens: 600,
+            signal: createResponseAbortSignal(reply, getChatGenerationTimeoutMs(), "Classic upgrade temperaments"),
+          },
+          generationParameters,
+          conn.provider,
+        );
+        const provider = await createGameMainProvider(connections, conn, baseUrl);
+        const result = await runGameChatComplete(
+          provider,
+          [
+            { role: "system", content: prompt.system, contextKind: "prompt" },
+            { role: "user", content: prompt.user, contextKind: "prompt" },
+          ],
+          requestOptions,
+          "Classic upgrade temperaments",
+        );
+        const extraction = extractLeadingThinkingBlocks(result.content ?? "", generationParameters?.customThinkingTags);
+        read = readMarinaraLegacyTemperaments(parseJSON(extraction.content));
+      } catch (error) {
+        // A party member the model couldn't read gets the game's drawn temperament, and the player is told.
+        readFailed = true;
+        logger.warn(error, "[game/marinara/upgrade-legacy] Reading temperaments failed for chat %s", input.chatId);
+      }
+    }
+    const classic = await legacyUpgradeClassicPicks(app.db, chat);
+    const playerCard = await gamePlayerCardName(app.db, input.chatId, meta, chat.personaId);
+    let outcome: ReturnType<typeof applyMarinaraLegacyUpgrade> | null = null;
+    // The cards, the setup and the swapped gear are saved in one write, with the bags' own bookkeeping.
+    await commitGameInventoryChange(app.db, input.chatId, (stacks, current) => {
+      outcome = applyMarinaraLegacyUpgrade(current, {
+        gameId: input.chatId,
+        members: input.members,
+        read,
+        classic,
+        at: new Date().toISOString(),
+        gear: { stacks, playerCard, ...(input.gear ? { accepted: input.gear } : {}) },
+      });
+      if (!("patch" in outcome)) return { stacks, journal: [], value: null };
+      return { stacks: outcome.stacks ?? stacks, journal: [], metadata: outcome.patch, value: null };
+    });
+    const done = outcome as ReturnType<typeof applyMarinaraLegacyUpgrade> | null;
+    if (!done) return reply.code(500).send({ error: "The upgrade did not run" });
+    if ("refusal" in done) return reply.code(409).send({ error: done.refusal });
+    logger.info(
+      "[game/marinara/upgrade-legacy] Upgraded %d party members in chat %s",
+      done.upgraded.length,
+      input.chatId,
+    );
+    return { upgraded: done.upgraded, ...(readFailed ? { temperamentReadFailed: true } : {}) };
   });
 
   // ── POST /game/party/recruit ──
@@ -9734,6 +10215,21 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     const currentPartyIds = getStoredPartyCharacterIds(meta, setupConfig, chatCharacterIds);
     const gameNpcs = (meta.gameNpcs as GameNpc[]) ?? [];
     const trackedNpc = findGameNpcByName(gameNpcs, requestedName);
+    if (input.copyOf) {
+      return recruitPartyCopy({
+        chats,
+        stateStore,
+        chat,
+        meta,
+        setupConfig,
+        chatCharacterIds,
+        currentPartyIds,
+        requestedName,
+        trackedNpc,
+        copyOf: input.copyOf.trim(),
+        condition: input.condition?.trim() || undefined,
+      });
+    }
     // An NPC met this session may not be tracked yet, but the journal's NPC log already has them.
     const journalNpcLog = (meta.gameJournal as Journal | null)?.npcLog;
     const gameHasOwnCharacter =
@@ -9869,7 +10365,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
         const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(
           connections,
           input.connectionId,
-          chat.connectionId,
+          chat,
         );
         const provider = await createGameMainProvider(connections, conn, baseUrl);
         const generationParameters = resolveStoredGameGenerationParameters(meta, defaultGenerationParameters);
@@ -9967,15 +10463,48 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
               ? (parsed[0] as Record<string, unknown>)
               : null;
         if (rawCard) {
-          nextCard = {
-            ...normalizeGeneratedGameCharacterCard(rawCard, recruitName),
-            ...(recruitRpgStats ? { rpgStats: recruitRpgStats } : {}),
-            ...(recruitRulesetSheet ? { rulesetSheet: recruitRulesetSheet } : {}),
-          };
+          nextCard = withCardTemperament(
+            {
+              ...normalizeGeneratedGameCharacterCard(rawCard, recruitName),
+              ...(recruitRpgStats ? { rpgStats: recruitRpgStats } : {}),
+              ...(recruitRulesetSheet ? { rulesetSheet: recruitRulesetSheet } : {}),
+            },
+            rawCard.temperament,
+          );
         }
       } catch (error) {
         logger.warn(error, "[game/party/recruit] Failed to generate recruit card, using fallback");
       }
+    }
+
+    // A late joiner in a game on MRPG classes comes in at the level the Game Master gave (level 1 when it
+    // named none), with any growths and stats it set off the norm (owner 2026-11-06).
+    if (
+      existingCardIndex < 0 &&
+      !nextCard.marinara &&
+      (setupConfig as { marinaraClasses?: unknown } | null)?.marinaraClasses === true &&
+      meta.gameRuleset == null
+    ) {
+      const classicPicks = await legacyUpgradeClassicPicks(app.db, chat);
+      const growths = readMarinaraStatAmounts(input.mrpg?.growths);
+      const stats = readMarinaraStatAmounts(input.mrpg?.stats);
+      nextCard = {
+        ...nextCard,
+        marinara: createMarinaraJoinerProgression({
+          gameId: chat.id,
+          card: nextCard as unknown as Parameters<typeof createMarinaraJoinerProgression>[0]["card"],
+          temperament: (gameCardTemperament(nextCard)?.initial ??
+            partyTemperamentFallback(chat.id, recruitName)) as MarinaraPartyTemperament,
+          ...(classicPicks.get(normalizeCharacterLookupName(recruitName))
+            ? { classic: classicPicks.get(normalizeCharacterLookupName(recruitName))! }
+            : {}),
+          terms: {
+            ...(input.mrpg?.level ? { level: input.mrpg.level } : {}),
+            ...(growths ? { growths } : {}),
+            ...(stats ? { stats } : {}),
+          },
+        }),
+      };
     }
 
     // Merge this recruit into the freshest committed party/cards/setup-config from inside the
@@ -10125,9 +10654,14 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
   });
 
   // ── POST /game/dice/roll ──
-  app.post("/dice/roll", async (req) => {
-    const { notation } = diceRollSchema.parse(req.body);
-    const result = rollDice(notation);
+  app.post("/dice/roll", async (req, reply) => {
+    const { chatId, notation } = diceRollSchema.parse(req.body);
+    if (isRollableDiceNotation(notation)) return { result: rollDice(notation) };
+    // Anything else may name a symbol-pool game's own dice: "2 ability 1 proficiency vs 2 difficulty".
+    const chat = chatId ? await createChatsStorage(app.db).getById(chatId) : null;
+    const resolution = chat?.mode === "game" ? await symbolDiceResolution(parseMeta(chat.metadata), app.db) : null;
+    const result = rollSymbolDiceNotation(resolution, notation, rollDieSecurely);
+    if (!result) return reply.status(400).send({ error: "Invalid dice notation" });
     return { result };
   });
 
@@ -10148,6 +10682,8 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
        *  fallback asks the ruleset the same question generation would have. Each is ignored where the
        *  ruleset does not take it. */
       withAbility: z.string().trim().min(1).max(100).optional(),
+      /** `for=` (1.752): what the check is made for, "climb" or "swim". */
+      purpose: z.string().trim().min(1).max(40).optional(),
       threshold: z.number().int().min(1).max(1000).optional(),
       bonusDice: z.number().int().min(-20).max(20).optional(),
       difficulty: z.string().trim().min(1).max(80).optional(),
@@ -10177,6 +10713,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
         preRolledD20: input.preRolledD20,
         who: input.who,
         withAbility: input.withAbility,
+        ...(input.purpose ? { purpose: input.purpose } : {}),
         threshold: input.threshold,
         bonusDice: input.bonusDice,
         difficulty: input.difficulty,
@@ -10192,6 +10729,9 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
       // A check the character cannot attempt untrained is not there to roll.
       if (err instanceof SkillCheckUntrainedError) {
         return reply.status(400).send({ error: err.message, code: "skill_check_untrained" });
+      }
+      if (err instanceof SkillCheckRollerError) {
+        return reply.status(400).send({ error: err.message, code: "skill_check_unknown_roller" });
       }
       throw err;
     }
@@ -10297,7 +10837,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
    */
   const askWorldModel = async <T>(args: {
     reply: FastifyReply;
-    connectionId: string;
+    connectionId?: string;
     debugMode?: boolean;
     /** The route, for the log: "world-kit". */
     route: string;
@@ -10309,13 +10849,20 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     repair: (issues: string[]) => string;
     /** Room for the reply; a brief with its name lists needs more than a kit. */
     maxTokens?: number;
+    /** The game's own generation settings, over the connection's (`worldKitWriteSchema`). */
+    generationParameters?: unknown;
   }): Promise<{ ok: true; value: T } | { ok: false; status: number; error?: string; issues: string[] }> => {
     const debugLog = (message: string, ...rest: any[]) => logDebugOverride(args.debugMode === true, message, ...rest);
     const connections = createConnectionsStorage(app.db);
-    const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(
-      connections,
-      args.connectionId,
-      null,
+    const {
+      conn,
+      baseUrl,
+      defaultGenerationParameters: connectionParameters,
+    } = await resolveConnection(connections, args.connectionId, null);
+    // The setup's reasoning effort, not the connection's, as world setup itself sends it.
+    const defaultGenerationParameters = mergeStoredGenerationParameters(
+      connectionParameters,
+      args.generationParameters,
     );
     const provider = await createGameMainProvider(connections, conn, baseUrl);
     const messages: ChatMessage[] = [
@@ -10385,6 +10932,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
       reply,
       connectionId: input.connectionId,
       debugMode: input.debugMode,
+      generationParameters: input.generationParameters,
       route: "world-kit",
       title: "Setting kit",
       prompt: buildWorldKitWritingPrompt(input),
@@ -10414,6 +10962,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
       reply,
       connectionId: input.connectionId,
       debugMode: input.debugMode,
+      generationParameters: input.generationParameters,
       route: "world-brief",
       title: "World brief",
       maxTokens: GAME_SETUP_DEFAULT_OUTPUT_TOKENS,
@@ -10466,6 +11015,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
         reply,
         connectionId: input.connectionId,
         debugMode: input.debugMode,
+        generationParameters: input.generationParameters,
         route: "world-canon",
         title: `Lore reading ${index + 1}`,
         prompt: buildWorldCanonPrompt(input.kit, batch),
@@ -10502,11 +11052,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     const chat = await chats.getById(chatId);
     if (!chat) throw new Error("Chat not found");
 
-    const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(
-      connections,
-      connectionId,
-      chat.connectionId,
-    );
+    const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(connections, connectionId, chat);
     const provider = await createGameMainProvider(connections, conn, baseUrl);
 
     const messages: ChatMessage[] = [
@@ -10717,7 +11263,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
           side: z.enum(["player", "enemy"]).optional(),
           tactics: combatTacticsSchema.optional(),
           controller: z.enum(["manual", "ai"]).optional(),
-          skillCooldowns: z.record(z.number().int().min(0).max(10000)).optional(),
+          skillCooldowns: z.record(z.string(), z.number().int().min(0).max(10000)).optional(),
           skills: z
             .array(
               z.object({
@@ -10765,8 +11311,8 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
           itemEffect: z
             .object({
               name: generatedRequiredStringSchema,
-              target: z.enum(["self", "ally", "enemy", "any"]),
-              type: z.enum(["heal", "damage", "buff", "debuff", "status", "utility"]),
+              target: z.enum(["self", "ally", "enemy", "any"]).catch("any"),
+              type: z.enum(["heal", "damage", "buff", "debuff", "status", "utility"]).catch("utility"),
               description: generatedRequiredStringSchema,
               power: z.number().optional(),
               element: generatedOptionalStringSchema,
@@ -10776,7 +11322,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
                   emoji: generatedRequiredStringSchema,
                   duration: z.number(),
                   modifier: z.number().optional(),
-                  stat: z.enum(["attack", "defense", "speed", "hp"]).optional(),
+                  stat: z.enum(["attack", "defense", "speed", "hp"]).optional().catch(undefined),
                 })
                 .optional(),
               consumes: z.boolean().optional(),
@@ -10790,13 +11336,15 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
             name: generatedRequiredStringSchema,
             description: generatedRequiredStringSchema,
             ownerName: generatedOptionalStringSchema,
-            trigger: z.enum(["round_interval", "hp_threshold", "on_hit", "on_attack", "passive"]),
+            // A word the Engine has none of ("charge") goes off as an attack does (laptop playtest 2026-10-25).
+            trigger: z.enum(["round_interval", "hp_threshold", "on_hit", "on_attack", "passive"]).catch("on_attack"),
             interval: z.number().optional(),
             hpThreshold: z.number().optional(),
             counterplay: generatedOptionalStringSchema,
             effectType: z
               .enum(["damage_all", "damage_one", "buff_self", "debuff_party", "status_party", "status_enemy"])
-              .optional(),
+              .optional()
+              .catch(undefined),
             power: z.number().optional(),
             element: generatedOptionalStringSchema,
             status: z
@@ -10805,7 +11353,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
                 emoji: generatedRequiredStringSchema,
                 duration: z.number(),
                 modifier: z.number().optional(),
-                stat: z.enum(["attack", "defense", "speed", "hp"]).optional(),
+                stat: z.enum(["attack", "defense", "speed", "hp"]).optional().catch(undefined),
               })
               .optional(),
           }),
@@ -11021,7 +11569,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
       round: z.number().int().min(1).max(10000),
       seed: tacticalBattlefieldSeedSchema,
       actionCounter: z.number().int().min(0).max(1_000_000),
-      log: z.array(z.record(z.unknown())).max(2000),
+      log: z.array(z.record(z.string(), z.unknown())).max(2000),
       difficulty: z.string(),
       outcome: z.enum(["victory", "defeat", "fled"]).optional(),
       // The order a fight by initiative takes turns in (combat C6c): ids, at most one a unit.
@@ -11220,6 +11768,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     // a World Maps definition revision bump, which then permanently fails movement validation as
     // spatial_transition_stale_definition. patchMetadata re-reads and merges under the per-chat queue.
     let newTime: GameTime | undefined;
+    let passed = 0;
     const updated = await chats.patchMetadata(chatId, (freshMeta) => {
       const currentTime = (freshMeta.gameTime as GameTime) ?? createInitialTime();
       newTime =
@@ -11228,9 +11777,12 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
           : isTimeOfDayLabel(body.action)
             ? setTimeOfDay(currentTime, body.action)
             : advanceTime(currentTime, body.action);
+      passed = gameTimeMinutes(newTime) - gameTimeMinutes(currentTime);
       return { gameTime: newTime };
     });
     if (!updated || !newTime) throw new Error("Chat not found");
+    // What waits on game time counts it (1.556).
+    await passGameInventoryTime(app.db, chatId, passed);
 
     // Also update the game state snapshot so WeatherEffects picks it up
     const gameStateStore = createGameStateStorage(app.db);
@@ -11363,7 +11915,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     const schema = z.object({
       chatId: z.string().min(1),
       type: z.enum(["location", "npc", "combat", "quest", "item", "event", "note"]),
-      data: z.record(z.unknown()),
+      data: z.record(z.string(), z.unknown()),
     });
     const { chatId, type, data } = schema.parse(req.body);
     const chats = createChatsStorage(app.db);
@@ -11601,6 +12153,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     await updateLatestGameStateWithTrackerLocks(createGameStateStorage(app.db), chatId, {
       time: formatGameTime(time),
     });
+    await passGameInventoryTime(app.db, chatId, minutes);
     return { visit, at: to, path, minutes, time, formatted: formatGameTime(time) };
   });
 
@@ -11670,6 +12223,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     await updateLatestGameStateWithTrackerLocks(createGameStateStorage(app.db), chatId, {
       time: formatGameTime(time),
     });
+    await passGameInventoryTime(app.db, chatId, minutes);
     return { map, walk, path, minutes, time, formatted: formatGameTime(time) };
   });
 
@@ -12172,7 +12726,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
         return reply.status(409).send({ error: "This game's Experience decides its world." });
       }
       if (meta.gameStyle === "classic") {
-        return reply.status(409).send({ error: "A Classic game has no world." });
+        return reply.status(409).send({ error: "A VN game has no world." });
       }
       const read = readNewGameWorld(body.data);
       if (!read.ok) return reply.status(400).send({ error: read.error, code: read.code });
@@ -12304,6 +12858,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     await updateLatestGameStateWithTrackerLocks(createGameStateStorage(app.db), chatId, {
       time: formatGameTime(time),
     });
+    await passGameInventoryTime(app.db, chatId, Math.round(route.days * 24 * 60));
     return { walk: walked, route, time, formatted: formatGameTime(time) };
   });
 
@@ -12548,7 +13103,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     async (req, reply) => {
       const body = z
         .object({
-          state: z.unknown(),
+          state: z.unknown().optional(),
           schemaVersion: z.number().int().min(1).max(1_000_000).default(1),
           // Experience saves are player-confirmed world state, not mid-turn
           // provisional snapshots, so they default to committed (regen fallback
@@ -12756,7 +13311,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
         /** "" is the live anchor the PUT uses before the first assistant message exists. */
         messageId: z.string().max(200),
         swipeIndex: z.number().int().min(0).max(1_000_000),
-        state: z.unknown(),
+        state: z.unknown().optional(),
         schemaVersion: z.number().int().min(1).max(1_000_000).default(1),
         committed: z.boolean().default(true),
         /** Accepted so an export round-trips without stripping fields, but never stored —
@@ -13049,7 +13604,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
       const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(
         connections,
         input.connectionId,
-        chat.connectionId,
+        chat,
       );
       const gameGenerationParameters = resolveStoredGameGenerationParameters(meta, defaultGenerationParameters);
       const modelAccessPolicy = resolveGameModelAccessPolicy({
@@ -13595,7 +14150,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(
       connections,
       input.connectionId,
-      chat.connectionId,
+      chat,
     );
     const gameGenerationParameters = resolveStoredGameGenerationParameters(meta, defaultGenerationParameters);
 
@@ -13828,7 +14383,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     chatId: z.string().min(1),
     narration: z.string().max(50000).optional().default(""),
     playerAction: z.string().max(5000).optional(),
-    context: z.record(z.unknown()).optional().default({}),
+    context: z.record(z.string(), z.unknown()).prefault({}),
     limit: z.number().min(1).max(50).optional().default(50),
   });
 
@@ -13944,7 +14499,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
     const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(
       connections,
       requestedSceneConnId,
-      chat.connectionId,
+      chat,
     );
     const gameGenerationParameters = resolveStoredGameGenerationParameters(meta, defaultGenerationParameters, {
       includeChatParameters: inheritsChatGenerationParameters({
@@ -14270,7 +14825,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
       }
 
       if (debugLogsEnabled) {
-        debugLog("[debug/game/scene-analysis:connection] final result:\n%s", JSON.stringify(parsed, null, 2));
+        debugLog("[debug/game/scene-analysis:connection] final result:\n%s", debugJson(parsed));
       }
 
       return { result: parsed };
@@ -14643,11 +15198,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
           ? readTrimmedString(meta.gameSceneConnectionId) ||
             readTrimmedString((meta.gameSetupConfig as Record<string, unknown> | null)?.sceneConnectionId)
           : null);
-      const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(
-        connections,
-        sceneConnId,
-        chat.connectionId,
-      );
+      const { conn, baseUrl, defaultGenerationParameters } = await resolveConnection(connections, sceneConnId, chat);
       const includeChatParameters = inheritsChatGenerationParameters({
         requestedConnectionId: sceneConnId,
         resolvedConnectionId: conn.id,
@@ -14673,6 +15224,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
           .catch(() => null));
       const charStore = createCharactersStorage(app.db);
       const storyboardCharacterContext = await buildStoryboardCharacterContext({
+        db: app.db,
         characters: charStore,
         characterGallery,
         personaGallery,
@@ -14749,11 +15301,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
           useNovelAiCharacterPrompts,
           providerSupportsStructuredCharacterPrompts,
         );
-        debugLog(
-          "[debug/%s/storyboard-planner] messages:\n%s",
-          ownerMode,
-          JSON.stringify(illustratorMessages.messages, null, 2),
-        );
+        debugLog("[debug/%s/storyboard-planner] messages:\n%s", ownerMode, debugJson(illustratorMessages.messages));
       }
 
       let illustratorErrorMessage: string | null = null;
@@ -15131,7 +15679,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
               "[debug/game/storyboard-image-assets] frame=%d nativeCharacterPrompts=%d prompts:\n%s",
               frame.index + 1,
               characterPrompts.length,
-              JSON.stringify(characterPrompts, null, 2),
+              debugJson(characterPrompts),
             );
           }
         }
@@ -15212,7 +15760,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
             try {
               const galleryImagePath = resolveGalleryImagePath(galleryImage);
               if (!galleryImagePath) throw new Error("Storyboard keyframe image file could not be found.");
-              const referenceImage = readOmniReferenceImage(
+              const referenceImage = await readOmniReferenceImage(
                 galleryImagePath,
                 sourceGalleryImagePathForMetadata(galleryImage),
               );
@@ -15247,7 +15795,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
                       "[debug/%s/storyboard-animation-refinement] frame=%d messages:\n%s",
                       ownerMode,
                       frame.index + 1,
-                      JSON.stringify(redactStoryboardAnimationRefinementMessages(refinementMessages), null, 2),
+                      debugJson(redactStoryboardAnimationRefinementMessages(refinementMessages)),
                     );
                   }
                   const refinementResult = await runGameChatComplete(
@@ -15346,6 +15894,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
                       resolution: videoRuntime.resolution,
                       comfyWorkflow: videoRuntime.comfyWorkflow,
                       comfyLoras: videoRuntime.comfyLoras,
+                      customHeaders: videoRuntime.customHeaders,
                       fps: videoRuntime.comfyFps,
                       atlasModelOptions: videoRuntime.atlasModelOptions,
                       referenceImage: exactReferenceImage,
@@ -15618,7 +16167,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
       }
       try {
         sourceIllustrationPath = sourceGalleryImagePathForMetadata(galleryImage);
-        referenceImage = readOmniReferenceImage(galleryImagePath, sourceIllustrationPath);
+        referenceImage = await readOmniReferenceImage(galleryImagePath, sourceIllustrationPath);
       } catch (err) {
         const message = err instanceof Error ? err.message : "The selected gallery illustration cannot be used.";
         return reply.status(400).send({ error: message });
@@ -15639,7 +16188,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
       }
       try {
         sourceIllustrationPath = sourceIllustrationPathForMetadata(sourceIllustrationAssetPath);
-        referenceImage = readOmniReferenceImage(sourceIllustrationAssetPath, sourceIllustrationPath);
+        referenceImage = await readOmniReferenceImage(sourceIllustrationAssetPath, sourceIllustrationPath);
       } catch (err) {
         const message = err instanceof Error ? err.message : "The current scene illustration cannot be used.";
         return reply.status(400).send({ error: message });
@@ -15662,6 +16211,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
       comfyWorkflow,
       comfyLoras,
       comfyFps,
+      customHeaders,
       atlasModelOptions,
       activeDefaults: activeVideoDefaults,
       hasStoredDefaults,
@@ -15769,6 +16319,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
         resolution,
         comfyWorkflow,
         comfyLoras,
+        customHeaders,
         fps: comfyFps,
         atlasModelOptions,
         referenceImage,
@@ -15964,7 +16515,19 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
         const charStore = createCharactersStorage(app.db);
         const allChars = await charStore.list();
         const illustrationCharacterAssets = emptyIllustrationCharacterAssetMaps();
-        await addCharacterRowsIllustrationAssets(illustrationCharacterAssets, allChars, characterGallery);
+        const resolveAppearance = createIllustrationAppearanceResolver({
+          db: app.db,
+          chat,
+          meta,
+          setupConfig: setupCfg,
+          worldState: latestImageState,
+        });
+        await addCharacterRowsIllustrationAssets(
+          illustrationCharacterAssets,
+          allChars,
+          characterGallery,
+          resolveAppearance,
+        );
         // #7053: the preview route previews the same prompt the real route sends,
         // so it must resolve the persona identically or the preview understates
         // the appearance a frame will actually carry.
@@ -15974,6 +16537,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
           personaGallery,
           chat,
           setupConfig: setupCfg,
+          resolveAppearance,
         });
         const { charReferenceByName, charReferenceSourceByName, charAvatarByName, charDescriptionByName } =
           illustrationCharacterAssets;
@@ -16211,22 +16775,18 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
       if (debugLogsEnabled) {
         debugLog(
           "[debug/game/generate-assets] request payload:\n%s",
-          JSON.stringify(
-            {
-              chatId: input.chatId,
-              backgroundTag: input.backgroundTag ?? null,
-              backgroundDescriptionChars: input.backgroundDescription?.length ?? 0,
-              forceBackground: input.forceBackground === true,
-              npcsNeedingAvatars: input.npcsNeedingAvatars ?? [],
-              illustration: input.illustration ?? null,
-              illustrationNarrationChars: input.illustrationNarration?.length ?? 0,
-              useAvatarReferences: input.useAvatarReferences ?? null,
-              includeCharacterAppearance: input.includeCharacterAppearance ?? null,
-              queueImageGenerationRequests: input.queueImageGenerationRequests,
-            },
-            null,
-            2,
-          ),
+          debugJson({
+            chatId: input.chatId,
+            backgroundTag: input.backgroundTag ?? null,
+            backgroundDescriptionChars: input.backgroundDescription?.length ?? 0,
+            forceBackground: input.forceBackground === true,
+            npcsNeedingAvatars: input.npcsNeedingAvatars ?? [],
+            illustration: input.illustration ?? null,
+            illustrationNarrationChars: input.illustrationNarration?.length ?? 0,
+            useAvatarReferences: input.useAvatarReferences ?? null,
+            includeCharacterAppearance: input.includeCharacterAppearance ?? null,
+            queueImageGenerationRequests: input.queueImageGenerationRequests,
+          }),
         );
       }
 
@@ -16397,7 +16957,19 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
           const charStore = createCharactersStorage(app.db);
           const allChars = await charStore.list();
           const illustrationCharacterAssets = emptyIllustrationCharacterAssetMaps();
-          await addCharacterRowsIllustrationAssets(illustrationCharacterAssets, allChars, characterGallery);
+          const resolveAppearance = createIllustrationAppearanceResolver({
+            db: app.db,
+            chat,
+            meta,
+            setupConfig: setupCfg,
+            worldState: latestImageState,
+          });
+          await addCharacterRowsIllustrationAssets(
+            illustrationCharacterAssets,
+            allChars,
+            characterGallery,
+            resolveAppearance,
+          );
           // #7053: the chat persona is a visible participant like any character,
           // but only character rows were loaded here, so the persona never reached
           // `charDescriptionByName` and produced no appearance line at all.
@@ -16407,6 +16979,7 @@ export async function gameRoutes(app: FastifyInstance, options: GameRouteOptions
             personaGallery,
             chat,
             setupConfig: setupCfg,
+            resolveAppearance,
           });
           const { charReferenceByName, charReferenceSourceByName, charAvatarByName, charDescriptionByName } =
             illustrationCharacterAssets;

@@ -109,6 +109,7 @@ try {
       "builtin-extensions",
       "builtin-home-widgets",
       "builtin-lorebook",
+      "builtin-mrpg",
       "builtin-onboarding",
       "builtin-presets",
       "builtin-repair",
@@ -147,6 +148,7 @@ try {
       "builtin:builtin-extensions",
       "builtin:builtin-home-widgets",
       "builtin:builtin-lorebook",
+      "builtin:builtin-mrpg",
       "builtin:builtin-onboarding",
       "builtin:builtin-presets",
       "builtin:builtin-repair",
@@ -202,6 +204,7 @@ try {
     "builtin-extensions",
     "builtin-home-widgets",
     "builtin-lorebook",
+    "builtin-mrpg",
     "builtin-onboarding",
     "builtin-presets",
     "builtin-repair",
@@ -234,7 +237,10 @@ try {
     "a Home widget create is held for Accept even when the handbook was not read",
   );
   const piPrompt = piRuntimePrompt();
-  assert.ok(piPrompt.includes("never wrap them in tags"), "the pi prompt forbids pseudo-XML tags in visible text");
+  assert.ok(
+    piPrompt.includes("Keep the answer itself in plain assistant text."),
+    "the pi prompt keeps UI calls separate from visible text",
+  );
   // Only a small output limit asks for split writes; a strong model told to fragment wastes calls.
   assert.match(
     piRuntimePrompt(1024),

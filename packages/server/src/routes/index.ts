@@ -9,6 +9,7 @@ import { charactersRoutes } from "./characters.routes.js";
 import { lorebooksRoutes } from "./lorebooks.routes.js";
 import { promptsRoutes } from "./prompts.routes.js";
 import { connectionsRoutes } from "./connections.routes.js";
+import { connectionAccountsRoutes } from "./connection-accounts.routes.js";
 import { agentsRoutes } from "./agents.routes.js";
 import { customToolsRoutes } from "./custom-tools.routes.js";
 import { generateRoutes, type GenerationRunner } from "./generate.routes.js";
@@ -54,7 +55,7 @@ import { themesRoutes } from "./themes.routes.js";
 import { appSettingsRoutes } from "./app-settings.routes.js";
 import { achievementsRoutes } from "./achievements.routes.js";
 import { gameRoutes } from "./game.routes.js";
-import { combatDirectorRoutes } from "./combat-director.routes.js";
+import { combatDirectorRoutes, type RoomFightBridge } from "./combat-director.routes.js";
 import { gameInventoryRoutes } from "./game-inventory.routes.js";
 import { gameAssetsRoutes } from "./game-assets.routes.js";
 import { gameRulesetsRoutes } from "./game-rulesets.routes.js";
@@ -114,6 +115,7 @@ export async function registerRoutes(app: FastifyInstance) {
   await app.register(lorebooksRoutes, { prefix: "/api/lorebooks" });
   await app.register(promptsRoutes, { prefix: "/api/prompts" });
   await app.register(connectionsRoutes, { prefix: "/api/connections" });
+  await app.register(connectionAccountsRoutes, { prefix: "/api/connection-accounts" });
   await app.register(decisionRoutes, { prefix: "/api/decision" });
   await app.register(connectionFoldersRoutes, { prefix: "/api/connection-folders" });
   await app.register(libraryFoldersRoutes, { prefix: "/api/library-folders" });
@@ -165,7 +167,14 @@ export async function registerRoutes(app: FastifyInstance) {
     onRoomRuntimeReady: (runtime: MultiplayerGameRuntime) => multiplayer.setGameRuntime(runtime),
   });
   await app.register(multiplayerRoutes, { prefix: "/api/multiplayer", service: multiplayer });
-  await app.register(combatDirectorRoutes, { prefix: "/api/game/combat/director" });
+  await app.register(combatDirectorRoutes, {
+    prefix: "/api/game/combat/director",
+    room: {
+      absent: (chatId: string) => multiplayer.fightAbsent(chatId),
+      changed: (chatId: string) => multiplayer.fightChanged(chatId),
+      ready: (bridge: RoomFightBridge) => multiplayer.setFightBridge(bridge),
+    },
+  });
   await app.register(gameInventoryRoutes, { prefix: "/api/game/inventory" });
   await app.register(gameAssetsRoutes, { prefix: "/api/game-assets" });
   await app.register(gameRulesetsRoutes, { prefix: "/api/game-rulesets" });

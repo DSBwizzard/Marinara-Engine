@@ -1,13 +1,20 @@
-import { DEFAULT_GENERATION_PARAMS, type AgentContext } from "@marinara-engine/shared";
+import {
+  DEFAULT_GENERATION_PARAMS,
+  getAgentContextSources,
+  type AgentContext,
+  type CustomAgentContextSources,
+} from "@marinara-engine/shared";
 import {
   buildCharacterAppearanceReferenceBlock,
   NOVELAI_V5_MAX_CHARACTER_PROMPTS,
   personaEntityId,
   readIllustratorImageAppearanceOverride,
 } from "../image/character-prompts.js";
-import { logger } from "../../lib/logger.js";
+import { debugJson, logger } from "../../lib/logger.js";
 import {
   agentRequestOptions,
+  buildAgentCurrentLocationBlock,
+  buildAgentReferenceContextBlock,
   gateAgentTemperature,
   normalizeAgentContextSize,
   renderAgentPromptTemplate,
@@ -100,12 +107,12 @@ function normalizeAspectRatio(value: unknown): ManualIllustratorPromptPlan["aspe
 
 export function parseManualIllustratorPromptPlan(value: unknown): ManualIllustratorPromptPlan | null {
   const record = parseRecord(value);
-  const prompt = readTrimmedString(record.prompt ?? record.imagePrompt ?? record.description).slice(0, 7_000);
+  const prompt = readTrimmedString(record.prompt ?? record.imagePrompt ?? record.description);
   if (!prompt) return null;
   return {
     prompt,
-    negativePrompt: readTrimmedString(record.negativePrompt ?? record.negative_prompt).slice(0, 5_000),
-    style: readTrimmedString(record.style ?? record.artStyle).slice(0, 1_000),
+    negativePrompt: readTrimmedString(record.negativePrompt ?? record.negative_prompt),
+    style: readTrimmedString(record.style ?? record.artStyle),
     characters: normalizeCharacterNames(record.characters ?? record.visibleCharacters),
     aspectRatio: normalizeAspectRatio(record.aspectRatio ?? record.aspect_ratio),
     reason: readTrimmedString(record.reason).slice(0, 500),
@@ -227,10 +234,16 @@ export function buildManualIllustratorPromptMessages(args: {
   request?: string;
   /** Generated Videos: the clip offer the Illustrator agent gets, so a manual illustration can become a clip too. */
   videoOffer?: Parameters<typeof formatOptionalVideoOffer>[0] | null;
+  /** The Illustrator agent's Context Sources; omitted means the built-in defaults. */
+  contextSources?: CustomAgentContextSources;
 }): ChatMessage[] {
   // Custom prompts may mix visual instructions with schemas or generation conditions.
   // Preserve them intact; the manual contract below overrides only when/how to return the prompt.
   const promptModeInstruction = args.selectedPromptTemplate?.trim();
+  // The current location, lorebook entries, summary and author notes follow the Illustrator's
+  // Context Sources, exactly as in an automatic Illustrator run (#8246, #8251).
+  const currentLocation = buildAgentCurrentLocationBlock(args.context, args.contextSources);
+  const referenceContext = buildAgentReferenceContextBlock(args.context, args.contextSources);
   const systemPrompt = [
     promptModeInstruction
       ? [
@@ -246,6 +259,8 @@ export function buildManualIllustratorPromptMessages(args: {
       : "No visual style profile is selected. Infer only the visual treatment supported by the scene context.",
     args.characterPromptInstruction?.trim() ?? "",
     buildCharacterPersonaContext(args.context),
+    ...(currentLocation ? [currentLocation] : []),
+    ...(referenceContext ? [referenceContext] : []),
   ].join("\n\n");
   const messages: ChatMessage[] = [
     {
@@ -305,6 +320,7 @@ export async function writeManualIllustratorPromptPlan(args: {
     imagePromptInstructions: args.imagePromptInstructions,
     request: args.request,
     videoOffer: args.videoOffer,
+    contextSources: getAgentContextSources(args.illustratorAgent),
   });
   args.debugLog?.(
     "[debug/illustrator/manual-illustration-prompt] messages:\n%s",
@@ -323,7 +339,7 @@ export async function writeManualIllustratorPromptPlan(args: {
     );
     if (!measureContextBudget(requestMessages, { maxContext, maxTokens }).fits) {
       throw new Error(
-        "Manual Illustrator request exceeds the connection context limit. Shorten the selected prompt or reduce Illustrator context size, or increase the connection context limit.",
+        "Manual Illustrator request exceeds the connection context limit. Shorten the selected prompt, reduce the Illustrator context size or Context Sources, or increase the connection context limit.",
       );
     }
     return args.illustratorAgent.provider.chatComplete(requestMessages, {
@@ -362,6 +378,6 @@ export async function writeManualIllustratorPromptPlan(args: {
     plan = parseManualIllustratorPromptPlan(raw);
   }
   if (!plan) throw new Error("Illustrator returned an invalid manual illustration prompt.");
-  args.debugLog?.("[debug/illustrator/manual-illustration-prompt] plan:\n%s", JSON.stringify(plan, null, 2));
+  args.debugLog?.("[debug/illustrator/manual-illustration-prompt] plan:\n%s", debugJson(plan));
   return { plan, tokensUsed };
 }

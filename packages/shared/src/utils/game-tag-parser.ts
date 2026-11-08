@@ -15,6 +15,7 @@ import {
   stripMapUpdateTag,
   stripDanglingTagClosers,
   stripEngineResultBlocks,
+  renderOocNotes,
 } from "./game-narration-text.js";
 import { stripGameBranchDelimiters } from "./dice-branch.js";
 import { stripClockCommandTags } from "./clock-command-tag.js";
@@ -66,6 +67,24 @@ export interface SegmentInventoryUpdate {
 export interface PartyChangeTag {
   characterName: string;
   change: "add" | "remove";
+  /** Joins as a copy of this party member (5e's Simulacrum). */
+  copyOf?: string;
+  /** A condition of the game's ruleset the copy holds from the start. */
+  condition?: string;
+  /** MRPG games (owner 2026-11-06): the level the Game Master has a late joiner come in at. */
+  level?: number;
+  /** MRPG games: their growths and stats off the norm, as written ("strength+30, speed+20"). */
+  growths?: string;
+  stats?: string;
+}
+
+export interface MrpgJoinTag {
+  characterName: string;
+  level?: number;
+  growths?: string;
+  stats?: string;
+  /** The sister tree the GM chose for them: a tree, or a temperament that opens one. */
+  sister?: string;
 }
 
 export interface ReadableTag {
@@ -116,6 +135,9 @@ export interface ParsedGmTags {
   inventoryUpdates: InventoryTag[];
   /** Characters joining or leaving the party */
   partyChanges: PartyChangeTag[];
+  /** MRPG games: a room player's newly joined character brought in at the Game Master's level
+   *  (owner 2026-11-06), as [mrpg_join: character="Name" level="N" sister="tree" growths="…" stats="…"]. */
+  mrpgJoins: MrpgJoinTag[];
   /** Note or book content for reading display */
   readables: ReadableTag[];
 }
@@ -344,7 +366,7 @@ function parsePartyCharacterName(body: string): string {
   const unquoted = quoted ? null : /(?:character|name)\s*=\s*([^,\]]+)/i.exec(body);
   const rawName = quoted?.[1] ?? unquoted?.[1] ?? body;
   return rawName
-    .replace(/\s+change\s*=\s*"?(?:add|remove)"?.*$/i, "")
+    .replace(/\s+(?:change|copy_of|condition|level|growths|stats|sister)\s*=.*$/i, "")
     .trim()
     .replace(/^["']|["']$/g, "");
 }
@@ -354,7 +376,25 @@ function parsePartyChangeTagBody(body: string, fallbackChange?: "add" | "remove"
   const change = (changeMatch?.[1]?.toLowerCase() as "add" | "remove" | undefined) ?? fallbackChange;
   if (!change) return null;
   const characterName = parsePartyCharacterName(body);
-  return characterName ? { characterName, change } : null;
+  if (!characterName) return null;
+  const attribute = (name: string) =>
+    (new RegExp(`${name}\\s*=\\s*"([^"]+)"`, "i").exec(body)?.[1] ?? "").trim() || undefined;
+  const copyOf = change === "add" ? attribute("copy_of") : undefined;
+  const condition = copyOf ? attribute("condition") : undefined;
+  // A joiner's MRPG terms: a quoted or bare level, and quoted growths and stats.
+  const levelText = change === "add" && !copyOf ? /\blevel\s*=\s*"?(\d{1,2})"?/i.exec(body)?.[1] : undefined;
+  const level = levelText ? Number(levelText) : undefined;
+  const growths = change === "add" && !copyOf ? attribute("growths") : undefined;
+  const stats = change === "add" && !copyOf ? attribute("stats") : undefined;
+  return {
+    characterName,
+    change,
+    ...(copyOf ? { copyOf } : {}),
+    ...(condition ? { condition } : {}),
+    ...(level ? { level } : {}),
+    ...(growths ? { growths } : {}),
+    ...(stats ? { stats } : {}),
+  };
 }
 
 /** Match a legacy flat-tag body with one forward scan, including malformed input. */
@@ -407,6 +447,7 @@ export function parseSegmentInventoryUpdates(content: string): SegmentInventoryU
   source = extractFlatTags(source, /\[element_attack:/gi).remaining;
   source = extractFlatTags(source, /\[party_change:/gi).remaining;
   source = extractFlatTags(source, /\[party_add:/gi).remaining;
+  source = extractFlatTags(source, /\[mrpg_join:/gi).remaining;
   source = source.replace(/\[party-turn\]/gi, "");
   source = source.replace(/\[party-chat\]/gi, "");
   source = extractFlatTags(source, /\[dice:/gi).remaining;
@@ -541,7 +582,8 @@ export function parseSegmentInventoryUpdates(content: string): SegmentInventoryU
 
 /** Extract all command tags from GM narration and return clean content. */
 export function parseGmTags(content: string): ParsedGmTags {
-  let text = content;
+  // An OOC answer is shown, not stripped as an unknown tag.
+  let text = renderOocNotes(content);
   const result: ParsedGmTags = {
     cleanContent: "",
     music: null,
@@ -560,6 +602,7 @@ export function parseGmTags(content: string): ParsedGmTags {
     combatStatuses: [],
     inventoryUpdates: [],
     partyChanges: [],
+    mrpgJoins: [],
     readables: [],
   };
 
@@ -717,7 +760,8 @@ export function parseGmTags(content: string): ParsedGmTags {
         const v = pair.slice(colonIdx + 1).trim();
         const stripped = v.replace(/^["']|["']$/g, "");
         if (k === "value") {
-          const parsed = parseFloat(stripped);
+          // A number only when that is all it is: "44/44" keeps its maximum (laptop 2026-10-25).
+          const parsed = /^[-+]?\d+(?:\.\d+)?%?$/.test(stripped) ? parseFloat(stripped) : NaN;
           changes.value = isNaN(parsed) ? stripped : parsed;
         } else if (k === "stat") changes.statName = stripped;
         else if (k === "add") changes.add = stripped;
@@ -800,6 +844,27 @@ export function parseGmTags(content: string): ParsedGmTags {
   }
   text = partyAddTags.remaining;
 
+  // [mrpg_join: character="Name" level="N" growths="…" stats="…"] — a room player's new character
+  const mrpgJoinTags = extractFlatTags(text, /\[mrpg_join:/gi);
+  for (const { body } of mrpgJoinTags.matches) {
+    const characterName = parsePartyCharacterName(body);
+    if (!characterName) continue;
+    const attribute = (name: string) =>
+      (new RegExp(`${name}\\s*=\\s*"([^"]+)"`, "i").exec(body)?.[1] ?? "").trim() || undefined;
+    const levelText = /\blevel\s*=\s*"?(\d{1,2})"?/i.exec(body)?.[1];
+    const growths = attribute("growths");
+    const stats = attribute("stats");
+    const sister = (/\bsister\s*=\s*"?([A-Za-z]+)"?/i.exec(body)?.[1] ?? "").trim() || undefined;
+    result.mrpgJoins.push({
+      characterName,
+      ...(levelText ? { level: Number(levelText) } : {}),
+      ...(growths ? { growths } : {}),
+      ...(stats ? { stats } : {}),
+      ...(sister ? { sister } : {}),
+    });
+  }
+  text = mrpgJoinTags.remaining;
+
   // [Note: content] or [Book: content] — readable documents (balanced brackets)
   {
     const { contents: noteContents, remaining: afterNotes } = extractBalancedTags(text, "[Note:");
@@ -830,7 +895,7 @@ export function parseGmTags(content: string): ParsedGmTags {
 
 /** Strip all GM command tags from text, returning clean display content. */
 export function stripGmTags(content: string): string {
-  let text = stripEngineResultBlocks(content);
+  let text = renderOocNotes(stripEngineResultBlocks(content));
   text = extractFlatTags(text, /\[music:/gi).remaining;
   text = extractFlatTags(text, /\[sfx:/gi).remaining;
   text = extractFlatTags(text, /\[bg:/gi).remaining;
@@ -850,6 +915,7 @@ export function stripGmTags(content: string): string {
   text = extractFlatTags(text, /\[inventory:/gi).remaining;
   text = extractFlatTags(text, /\[party_change:/gi).remaining;
   text = extractFlatTags(text, /\[party_add:/gi).remaining;
+  text = extractFlatTags(text, /\[mrpg_join:/gi).remaining;
   text = text.replace(/\[party-turn\]/gi, "");
   text = text.replace(/\[party-chat\]/gi, "");
   text = extractFlatTags(text, /\[dice:/gi).remaining;

@@ -6,6 +6,7 @@
 // engine.ts and are intentionally not re-exported here.
 
 export * from "./types.js";
+export * from "./board-outline.js";
 export { TACTICAL_ENVIRONMENTS, TACTICAL_TERRAINS } from "./environments.js";
 
 export {
@@ -14,6 +15,7 @@ export {
   rollTacticalInitiative,
   getUnit,
   getMovementRange,
+  canTraverseTile,
   getTargetsInRange,
   forecastAttack,
   forecastFrom as forecastTacticalAttack,
@@ -27,6 +29,7 @@ export {
   tickRound as tickTacticalRound,
 } from "./engine.js";
 export { decideTacticalAction, runEnemyPhase, runInitiativeTurns, applyTacticalTurn } from "./ai.js";
+export { decideProfileAction } from "./profile-ai.js";
 
 export { summarizeTacticalBattlefield } from "./battlefield-summary.js";
 
@@ -47,11 +50,16 @@ export {
   TACTICAL_BATTLEFIELD_GENERATOR_VERSION,
   generateTacticalBattlefield,
   gridDimensions,
+  MARINARA_BOARD_NARROWING,
   madeTacticalBattlefield,
   foothillElevation,
   tacticalMadeBoardIssues,
   placeSpawns,
+  defaultBattlefieldSize,
+  tacticalArena,
+  tacticalEngagement,
   validateTacticalBattlefieldBrief,
+  salvageTacticalBattlefieldBrief,
   type GenerateTacticalBattlefieldResult,
   type TacticalBattlefieldBriefValidation,
   type TacticalPlaceable,

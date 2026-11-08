@@ -1,3 +1,4 @@
+import { chooseConnection } from "./connection-picker.js";
 import { prepareViteFixtureDependencies } from "./vite-fixture-dependencies.js";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -88,6 +89,10 @@ async function mountWizard(page: Page, testInfo: TestInfo, options: WizardMountO
       const { default: ReactDOM } = await import(dependencyUrl("react-dom_client"));
       const { QueryClient, QueryClientProvider } = await import(dependencyUrl("@tanstack_react-query"));
       const container = document.createElement("div");
+      // In the app the wizard's z-[10001] layers stay inside the shell, under the body-level pickers
+      // (z-[10000]). Mounted straight on <body> they would cover the "Model for …" picker, so the
+      // container holds them just under it and over the Home page.
+      container.style.cssText = "position: fixed; inset: 0; z-index: 9999";
       document.body.append(container);
       const result = document.createElement("output");
       result.dataset.testid = "wizard-result";
@@ -134,6 +139,9 @@ async function mountWizard(page: Page, testInfo: TestInfo, options: WizardMountO
   );
   const wizard = page.locator('[data-component="GameSetupWizard"]');
   await expect(wizard).toBeVisible();
+  // A setup file sent before the lists it resolves against have loaded is refused ("still loading"), and a
+  // busy machine can take a while; Import setup turns on once they have.
+  await expect(wizard.getByRole("button", { name: "Import setup", exact: true })).toBeEnabled();
   return wizard;
 }
 
@@ -196,11 +204,7 @@ for (const hosted of [false, true]) {
       ),
     ).toBeVisible();
     await expect(wizard.getByRole("switch", { name: "Setup fixture", exact: true })).toHaveCount(0);
-    await wizard
-      .locator("select")
-      .filter({ has: page.locator('option[value="wizard-connection"]') })
-      .first()
-      .selectOption("wizard-connection");
+    await chooseConnection(page, wizard.locator("[data-connection-value]").first(), "wizard-connection");
     const { next } = stepNavigation(wizard);
     await next();
     await next();
@@ -317,11 +321,8 @@ for (const theme of ["dark", "light"] as const) {
       registeredStyles: [{ id: "hex-board", label: customLabel }, { id: "duel" }],
     });
     await wizard.getByPlaceholder("Name your adventure...", { exact: true }).fill("Registered style proof");
-    await wizard
-      .locator("select")
-      .filter({ has: page.locator('option[value="wizard-connection"]') })
-      .first()
-      .selectOption("wizard-connection");
+    // The GM model <select> became a ConnectionSelect and its picker in #8456.
+    await chooseConnection(page, wizard.locator("[data-connection-value]").first(), "wizard-connection");
     const { next } = stepNavigation(wizard);
     await next();
     await expect(wizard.getByRole("button", { name: "duel", exact: true })).toBeVisible();
@@ -331,7 +332,7 @@ for (const theme of ["dark", "light"] as const) {
     const custom = wizard.getByRole("button", { name: customLabel, exact: true });
     await expect(custom).toBeVisible();
     await expect(custom).toHaveAttribute("aria-pressed", "true");
-    await expect(wizard.getByRole("button", { name: /^Classic/ })).toHaveCount(0);
+    await expect(wizard.getByRole("button", { name: /^Turn-Based/ })).toHaveCount(0);
     await expect(wizard.getByRole("button", { name: "duel", exact: true })).toHaveCount(0);
     await wizard
       .getByRole("button", { name: /^Tactical Grid battles/ })
@@ -356,11 +357,11 @@ for (const theme of ["dark", "light"] as const) {
     );
     await wizard.getByRole("button", { name: /^Unregistered battles/ }).click();
     await expect(wizard.getByRole("button", { name: "missing-board", exact: true })).toHaveCount(0);
-    await expect(wizard.getByRole("button", { name: /^Classic/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(wizard.getByRole("button", { name: /^Turn-Based/ })).toHaveAttribute("aria-pressed", "true");
     await wizard.getByRole("button", { name: /^Registered battles/ }).click();
     await expect(custom).toHaveAttribute("aria-pressed", "true");
     for (let step = 1; step < 6; step++) await next();
-    await wizard.getByRole("button", { name: /Start/u }).click();
+    await wizard.getByRole("button", { name: "Create world", exact: true }).click();
     const result = JSON.parse((await page.getByTestId("wizard-result").textContent()) ?? "{}");
     expect(result.config.combatStyle).toBe("hex-board");
     expect(result.config.ruleset.id).toBe("registered-fixture");
@@ -432,6 +433,10 @@ for (const isNewGame of [true, false]) {
       }),
     );
     await page.route("**/api/connections", (route) => route.fulfill({ json: wizardConnections }));
+    // The Party step's CharacterSelect (#8763) names the party from the library, not the `characters` prop.
+    await page.route("**/api/characters", (route) =>
+      route.fulfill({ json: [{ id: "party-fixture", data: { name: "Companion fixture" } }] }),
+    );
     await page.route("**/api/lorebooks", (route) => route.fulfill({ json: books }));
     await page.route("**/api/lorebooks/keeper-book/entries", (route) => route.fulfill({ json: [] }));
     let failEntryFetch = true;
@@ -592,7 +597,7 @@ for (const isNewGame of [true, false]) {
     await expect(wizard.getByRole("alert")).toContainText("Could not load the entries.");
     await next();
     await next();
-    await expect(wizard.getByRole("button", { name: /Start/u })).toBeDisabled();
+    await expect(wizard.getByRole("button", { name: "Create world", exact: true })).toBeDisabled();
     await back();
     await expect(wizard.getByRole("heading", { name: "Features", exact: true })).toBeVisible();
     await back();
@@ -621,7 +626,7 @@ for (const isNewGame of [true, false]) {
     }
     await next();
     await expect(wizard.getByRole("heading", { name: "GM", exact: true })).toBeVisible();
-    await wizard.getByRole("button", { name: /Start/u }).click();
+    await wizard.getByRole("button", { name: "Create world", exact: true }).click();
     const result = JSON.parse((await page.getByTestId("wizard-result").textContent()) ?? "{}");
     expect(result.config.partyCharacterIds).toEqual(["party-fixture"]);
     expect(result.config.playerGoals).toBe("Find the missing keeper");
@@ -639,7 +644,7 @@ for (const isNewGame of [true, false]) {
       ).toBeVisible();
       await wizard.getByRole("spinbutton", { name: "World seed" }).fill("");
       for (let step = 0; step < 6; step++) await next();
-      await expect(wizard.getByRole("button", { name: /Start/u })).toBeDisabled();
+      await expect(wizard.getByRole("button", { name: "Create world", exact: true })).toBeDisabled();
     } else {
       expect(result.config).not.toHaveProperty("gameExperienceId");
       expect(result.config).not.toHaveProperty("experienceConfig");
@@ -762,7 +767,9 @@ test("an ordinary setup import keeps the prefilled seed", async ({ page }, testI
   await expect(wizard.getByRole("alert")).toHaveCount(0);
 });
 
-test("Tactical setup keeps size and retires battlefield seed and terrain guidance", async ({ page }, testInfo) => {
+test("Tactical setup leaves the board size to the Game Master and retires battlefield seed and terrain guidance", async ({
+  page,
+}, testInfo) => {
   test.setTimeout(90_000);
   await page.route("**/api/capability-packages/installed", (route) => route.fulfill({ json: [] }));
   await page.route("**/api/capability-packages/agents", (route) => route.fulfill({ json: [] }));
@@ -801,27 +808,24 @@ test("Tactical setup keeps size and retires battlefield seed and terrain guidanc
   await expect(wizard.getByPlaceholder("Name your adventure...", { exact: true })).toHaveValue("River crossing");
   const { next } = stepNavigation(wizard);
   await next();
-  await expect(wizard.getByLabel("Battlefield seed", { exact: true })).toHaveCount(0);
-  const size = wizard.getByLabel("Battlefield size", { exact: true });
-  await expect(size).toHaveValue("large");
-  await expect(wizard.getByLabel("Terrain guidance", { exact: true })).toHaveCount(0);
+  // The board's size is the Game Master's, by the place (2026-10-24): the wizard asks for no size, seed or
+  // terrain guidance, whatever a setup file carries.
+  for (const field of ["Battlefield seed", "Battlefield size", "Terrain guidance"]) {
+    await expect(wizard.getByLabel(field, { exact: true })).toHaveCount(0);
+  }
   await expect(wizard.getByText(/Fire Emblem|current style/)).toHaveCount(0);
-  await wizard.getByRole("button", { name: /^Classic/ }).click();
-  await expect(size).toHaveCount(0);
+  await wizard.getByRole("button", { name: /^Turn-Based/ }).click();
   await expect(wizard.getByText("Cinematic menu battles", { exact: true })).toBeVisible();
   await wizard.getByRole("button", { name: /^Tactical/ }).click();
-  await expect(size).toHaveValue("large");
-  await size.scrollIntoViewIfNeeded();
+  await expect(wizard.getByLabel("Battlefield size", { exact: true })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("hybrid-terrain-setup.png") });
   for (let step = 0; step < 5; step++) await next();
   await expect(wizard.getByRole("button", { name: "Download setup", exact: true })).toBeEnabled();
-  await wizard.getByRole("button", { name: /Start/u }).click();
+  await wizard.getByRole("button", { name: "Create world", exact: true }).click();
   const result = JSON.parse((await page.getByTestId("wizard-result").textContent()) ?? "{}");
   expect(result.config.combatStyle).toBe("tactical");
   expect(result.config.difficulty).toBe("normal");
-  expect(result.config.tacticalBattlefield).toEqual({
-    size: "large",
-  });
+  expect(result.config.tacticalBattlefield).toBeUndefined();
 });
 
 test("A setting kit is off by default, can be picked, written for the setting, edited and carried", async ({
@@ -854,11 +858,7 @@ test("A setting kit is off by default, can be picked, written for the setting, e
   });
 
   const wizard = await mountWizard(page, testInfo, { isNewGame: true });
-  await wizard
-    .locator("select")
-    .filter({ has: page.locator('option[value="wizard-connection"]') })
-    .first()
-    .selectOption("wizard-connection");
+  await chooseConnection(page, wizard.locator("[data-connection-value]").first(), "wizard-connection");
   const { next, back } = stepNavigation(wizard);
   await next();
   // A new game is on the Overworld RPG, whose world needs a kit: the genre's own until another is picked,
@@ -955,7 +955,7 @@ test("A setting kit is off by default, can be picked, written for the setting, e
   await wizard.getByLabel("Name", { exact: true }).fill("");
   await expect(wizard.getByText("This kit cannot be used yet:", { exact: true })).toBeVisible();
   for (let step = 0; step < 5; step++) await next();
-  await expect(wizard.getByRole("button", { name: /Start/u })).toBeDisabled();
+  await expect(wizard.getByRole("button", { name: "Create world", exact: true })).toBeDisabled();
   await expect(wizard.getByRole("button", { name: "Download setup", exact: true })).toBeDisabled();
   await expect(
     wizard.getByText("Fix the setting kit on the World step before starting.", { exact: true }),
@@ -969,7 +969,7 @@ test("A setting kit is off by default, can be picked, written for the setting, e
 
   for (let step = 0; step < 5; step++) await next();
   await expect(wizard.getByRole("button", { name: "Download setup", exact: true })).toBeEnabled();
-  await wizard.getByRole("button", { name: /Start/u }).click();
+  await wizard.getByRole("button", { name: "Create world", exact: true }).click();
   const result = JSON.parse((await page.getByTestId("wizard-result").textContent()) ?? "{}");
   expect(result.config.worldKit.label).toBe("Harbor town life");
   // A word renamed in place keeps the id of the word it replaced, so a world that refers to it still
@@ -1033,14 +1033,10 @@ test("The wizard suggests settings from across settings, and a picked kit brings
   const wizard = await mountWizard(page, testInfo, { isNewGame: true });
   const suggested = async () =>
     (await wizard.getByRole("button").allInnerTexts()).map((text) => text.trim()).filter((text) => settingOf.has(text));
-  await wizard
-    .locator("select")
-    .filter({ has: page.locator('option[value="wizard-connection"]') })
-    .first()
-    .selectOption("wizard-connection");
+  await chooseConnection(page, wizard.locator("[data-connection-value]").first(), "wizard-connection");
   // A Classic game has no kit, so its ideas come from across the settings.
   const styles = wizard.getByTestId("game-style-chooser");
-  await styles.getByRole("radio", { name: /Classic/ }).click();
+  await styles.getByRole("radio", { name: /^VN/ }).click();
   const { next, back } = stepNavigation(wizard);
   await next();
 
@@ -1051,7 +1047,7 @@ test("The wizard suggests settings from across settings, and a picked kit brings
   await expect(wizard.getByRole("button", { name: "Surprise me!", exact: true }).first()).toBeVisible();
   await expect(wizard.getByRole("button", { name: "Fantasy", exact: true })).toHaveAttribute("aria-pressed", "true");
   await back();
-  await styles.getByRole("radio", { name: /Overworld RPG/ }).click();
+  await styles.getByRole("radio", { name: /^Overworld/ }).click();
   await next();
 
   // A picked cyberpunk kit brings its own two ideas first, and its genre while none was chosen.
@@ -1127,7 +1123,7 @@ test("A shared setup brings its setting kit to a new game and refuses one that d
   await next();
   await expect(wizard.getByRole("button", { name: /^Wuxia and xianxia/u })).toHaveAttribute("aria-pressed", "true");
   for (let step = 0; step < 5; step++) await next();
-  await wizard.getByRole("button", { name: /Start/u }).click();
+  await wizard.getByRole("button", { name: "Create world", exact: true }).click();
   const result = JSON.parse((await page.getByTestId("wizard-result").textContent()) ?? "{}");
   expect(result.config.worldKit.id).toBe("wuxia_xianxia");
 });
@@ -1193,11 +1189,7 @@ test("A world is made from a seed in the kit's words: the lore's places kept, th
   });
 
   const wizard = await mountWizard(page, testInfo, { isNewGame: true });
-  await wizard
-    .locator("select")
-    .filter({ has: page.locator('option[value="wizard-connection"]') })
-    .first()
-    .selectOption("wizard-connection");
+  await chooseConnection(page, wizard.locator("[data-connection-value]").first(), "wizard-connection");
   const { next, back } = stepNavigation(wizard);
   await next();
   // The Overworld RPG always has a world: one is rolled for the kit, with no switch to leave it out.
@@ -1277,13 +1269,13 @@ test("A world is made from a seed in the kit's words: the lore's places kept, th
   await expect(wizard.getByText("A seed is a whole number from 0 to 4294967295.", { exact: true })).toBeVisible();
   await expect(wizard.getByTestId("world-preview")).toHaveCount(0);
   for (let step = 0; step < 5; step++) await next();
-  await expect(wizard.getByRole("button", { name: /Start/u })).toBeDisabled();
+  await expect(wizard.getByRole("button", { name: "Create world", exact: true })).toBeDisabled();
   await expect(wizard.getByRole("button", { name: "Download setup", exact: true })).toBeDisabled();
   await expect(wizard.getByText("Fix the world on the World step before starting.", { exact: true })).toBeVisible();
   for (let step = 0; step < 5; step++) await back();
   await wizard.getByLabel("World seed", { exact: true }).fill("12345");
   for (let step = 0; step < 5; step++) await next();
-  await wizard.getByRole("button", { name: /Start/u }).click();
+  await wizard.getByRole("button", { name: "Create world", exact: true }).click();
   const result = JSON.parse((await page.getByTestId("wizard-result").textContent()) ?? "{}");
   expect(result.config.world).toMatchObject({
     seed: 12345,
@@ -1321,11 +1313,7 @@ test("A game that makes a world can lay it out as its World Maps map, exactly th
   await page.route("**/api/connections", (route) => route.fulfill({ json: wizardConnections }));
   await page.route("**/api/lorebooks", (route) => route.fulfill({ json: [] }));
   const wizard = await mountWizard(page, testInfo, { isNewGame: true });
-  await wizard
-    .locator("select")
-    .filter({ has: page.locator('option[value="wizard-connection"]') })
-    .first()
-    .selectOption("wizard-connection");
+  await chooseConnection(page, wizard.locator("[data-connection-value]").first(), "wizard-connection");
   const { next } = stepNavigation(wizard);
   await next();
   await wizard.getByRole("button", { name: /^High fantasy/u }).click();
@@ -1337,7 +1325,7 @@ test("A game that makes a world can lay it out as its World Maps map, exactly th
   await fromTheWorld.click();
   await expect(fromTheWorld).toHaveAttribute("aria-pressed", "true");
   await next();
-  await wizard.getByRole("button", { name: /Start/u }).click();
+  await wizard.getByRole("button", { name: "Create world", exact: true }).click();
 
   const result = JSON.parse((await page.getByTestId("wizard-result").textContent()) ?? "{}");
   expect(result.config.gameWorldMapMode).toBe("hierarchical");
@@ -1397,7 +1385,7 @@ test("A shared setup brings its world to a new game", async ({ page }, testInfo)
   await expect(wizard.getByText("Your world", { exact: true })).toBeVisible();
   await expect(wizard.getByLabel("World seed", { exact: true })).toHaveValue("7");
   for (let step = 0; step < 5; step++) await next();
-  await wizard.getByRole("button", { name: /Start/u }).click();
+  await wizard.getByRole("button", { name: "Create world", exact: true }).click();
   const result = JSON.parse((await page.getByTestId("wizard-result").textContent()) ?? "{}");
   expect(result.config.world).toMatchObject({ seed: 7, brief: { premise: "Rivers and lakes stir." } });
 });

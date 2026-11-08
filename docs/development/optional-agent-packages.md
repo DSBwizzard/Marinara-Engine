@@ -24,6 +24,21 @@ Client capability elements receive the Engine's selected UI locale through their
 English; the Engine does not translate package prompts or package-authored machine values. Locale changes reuse the
 existing `marinara-capability-props` event so an installed interface can rerender without an Engine restart.
 
+### Shared connection picker
+
+Client capability elements also receive `capabilityProps.ui.pickConnection(options)`. It opens the
+Engine's searchable saved-model picker, filtered by `chat`, `image`, `video`, `audio`, `decision`, or
+`all`. Models stay grouped by their account, and unavailable choices explain their state.
+
+The result distinguishes an explicit selection (`{ status: "selected", value }`, where `null` means
+the caller's inherited/default choice) from cancellation (`{ status: "cancelled" }`). Opening or using
+the picker does not save package settings, change a chat, or change global defaults. The package owns
+those actions after selection. Older Engines may lack this optional UI method: feature-detect it.
+
+See the [shared picker API and package example](../../packages/shared/CONNECTION_PICKER.md) for the
+public TypeScript types, filter meanings, lifecycle, and Engine component usage. Packages must not
+import private Engine React components or build another picker merely to list Connections.
+
 ### Delivery and caching
 
 Installed package files are served with strong validators derived from the manifest's per-file
@@ -82,22 +97,28 @@ update, for example), each package shows its existing load error and the rest of
 TypeScript type is `MarinaraHostV1` in `packages/client/src/lib/marinara-host-contract.ts`, together with the lists on
 this page. Package builds declare matching structural types instead of importing Engine source.
 
-| Member              | Value                                                                                                                                                                         |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version`           | `1`. It changes only when the shape breaks.                                                                                                                                   |
-| `capabilityApi`     | The Engine's `supportedCapabilityApi`, for example `{ major: 1, minor: 341 }`.                                                                                                |
-| `stores`            | The live zustand stores `ui`, `chat`, `agent`, `sidecar`, `dialog`, `gallery`, `encounter`, `gameState` and `backfill`. `chat` includes the pending spatial transition slice. |
-| `services.tts`      | The `lib/tts-service.ts` module (`ttsService`, `playWhenAvailable`, ...).                                                                                                     |
-| `services.audio`    | From capability API 1.381, the `lib/audio-service.ts` module: independent music/SFX players, the shared asset manifest and default music selection. See [Package audio](#package-audio). |
-| `services.dialogs`  | The `lib/app-dialogs.ts` module (`showAlertDialog`, `showConfirmDialog`, `showPromptDialog`, `showChoiceDialog`).                                                             |
-| `modules`           | Library modules, keyed by bare specifier (below).                                                                                                                             |
-| `queryClient`       | The one React Query `QueryClient` the Engine renders with.                                                                                                                    |
-| `components.Modal`  | The Engine's `Modal`, with its overlay order, Escape and back-button handling.                                                                                                |
-| `data.emojiCatalog` | The `lib/emoji-catalog.generated.ts` module.                                                                                                                                  |
-| `api`               | The `lib/api-client.ts` module (`api`, `ApiError`, `getApiErrorMessage`, ...).                                                                                                |
+| Member                    | Value                                                                                                                                                                                    |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`                 | `1`. It changes only when the shape breaks.                                                                                                                                              |
+| `capabilityApi`           | The Engine's `supportedCapabilityApi`, for example `{ major: 1, minor: 341 }`.                                                                                                           |
+| `stores`                  | The live zustand stores `ui`, `chat`, `agent`, `sidecar`, `dialog`, `gallery`, `encounter`, `gameState` and `backfill`. `chat` includes the pending spatial transition slice.            |
+| `services.tts`            | The `lib/tts-service.ts` module (`ttsService`, `playWhenAvailable`, ...).                                                                                                                |
+| `services.audio`          | From capability API 1.381, the `lib/audio-service.ts` module: independent music/SFX players, the shared asset manifest and default music selection. See [Package audio](#package-audio). |
+| `services.dialogs`        | The `lib/app-dialogs.ts` module (`showAlertDialog`, `showConfirmDialog`, `showPromptDialog`, `showChoiceDialog`).                                                                        |
+| `services.imageDownloads` | From capability API 1.385, the gallery's existing `downloadUrlToDevice`, `shouldUseIosImageShare`, `prepareImageSave` and `savePreparedImageToDevice` helpers.                           |
+| `modules`                 | Library modules, keyed by bare specifier (below).                                                                                                                                        |
+| `queryClient`             | The one React Query `QueryClient` the Engine renders with.                                                                                                                               |
+| `components.Modal`        | The Engine's `Modal`, with its overlay order, Escape and back-button handling.                                                                                                           |
+| `data.emojiCatalog`       | The `lib/emoji-catalog.generated.ts` module.                                                                                                                                             |
+| `api`                     | The `lib/api-client.ts` module (`api`, `ApiError`, `getApiErrorMessage`, ...).                                                                                                           |
 
 A package reads a member only after checking it, for example
 `const host = globalThis.__MARINARA_HOST__; if (host?.version === 1 && typeof host.stores?.ui?.getState === "function")`.
+For image downloads, use `shouldUseIosImageShare()` to follow the gallery's platform policy. On iPhone,
+prepare the image with `prepareImageSave(url, filename)` before the user's save gesture, then call
+`savePreparedImageToDevice(prepared)` directly from that gesture. It handles cancelled sharing silently and
+does not replace a failed share with a WebKit download preview. Other platforms use `downloadUrlToDevice`.
+These helpers save to the client device, including when the Engine server runs in Docker.
 The namespace only grows: a new member comes with a capability API minor, and a package that needs it requires that
 minor. Packages built for the namespace require the capability API version that added it, so an older Engine never
 installs them and keeps the version it has. When a member is missing anyway, the package never falls back to a bundled
@@ -124,6 +145,12 @@ read the namespace, so the package renders with the Engine's one React and share
   `tailwind-merge` 3 and `clsx` 2. Replacing the major behind an existing public slot requires a capability API **major**.
   Adding a distinct slot is additive: capability API 1.377 adds `motion/react` without changing `framer-motion`.
   `scripts/regressions/marinara-host-namespace.regression.ts` pins each slot's mapped dependency and major.
+- The Engine validates its own data with native Zod 4. Existing packages keep Zod 3 through the explicit
+  `zod-v3` compatibility dependency, both in the client `zod` slot and in package-server imports. This preserves
+  their existing records, defaults and module exports. The alias carries the reviewed bounded-collection security
+  backport in `patches/zod@3.25.76.patch`; it is not stock Zod 3. These legacy package validators retain Zod 3
+  behavior apart from that documented security repair. The core upgrade does not apply Zod 4's other validation
+  changes to them.
 - Existing installed packages keep their full Motion 13 namespace and do not need rebuilding. A package choosing
   Motion 14 imports `motion/react` through the host shim and declares capability API 1.377 or newer. Older hosts
   reject that declaration rather than silently substituting Motion 13. Keep each animation tree on one version:
@@ -577,7 +604,7 @@ events and spatial snapshots. `chat-read` gates chat, message, game-state and sp
 The same checks apply inside persistence transactions and chat locks; a write permission does not
 implicitly grant read permission. Engine-owned persistence calls remain trusted.
 
-The Download Agents detail view shows the installed version's declared permissions after installation.
+The Agent Organizer detail view shows the installed version's declared permissions after installation.
 When the catalog version requests different permissions, it shows those separately. Installing or
 updating code still requires the existing approval bound to that exact version and checksum; model
 commands do not request separate approval on every turn.
@@ -736,7 +763,7 @@ Design every use for a user with no Decision model. A statement with no answer r
 
 ### A note for Game Mode Experience developers
 
-Engine combat decides what ordinary enemies do on its own. Every non-boss enemy on the GM's side of a fight gets a role from its skills and class (bruiser, bulwark, skirmisher, marksman, spellcaster, supporter or controller), a proficiency from its level unless the enemy sets one (novice, trained, veteran or master), and a temperament such as reckless, cautious, opportunistic or protective. Beasts and monstrosities are always mindless. Engine code picks these from a seed with no model call, and the game's difficulty changes how consistently enemies play to type. Only authored bosses are directed by the GM through a model call. See [Game Mode combat AI](game-combat-ai-design.md).
+Engine combat decides what ordinary enemies do on its own. Every non-boss enemy on the GM's side of a fight gets a role from its skills and class (bruiser, bulwark, skirmisher, marksman, spellcaster, supporter or controller), a proficiency from its level unless the enemy sets one (novice, trained, veteran or master), and a temperament such as reckless, cautious, opportunistic or protective. Beasts and monstrosities are always mindless. Engine code picks these from a seed with no model call, and the game's difficulty changes how consistently enemies play to type. Only authored bosses are directed by the GM through a model call. See [Game Mode combat AI](game-combat-ai.md).
 
 More combat improvements are on the way. Before involving a decision model anywhere in the combat pipeline, check that vanilla Engine combat does not already do what you need. If an enemy needs a particular personality, give it the matching proficiency and temperament first. A decision per enemy turn would add model work and a time limit; a hosted backend would also add network requests and charges. The fight would then depend on answers from a model the user may not have set up, so it would need a sensible no-answer fallback.
 
@@ -756,9 +783,9 @@ The base keeps the package manager, catalog client, generic agent pipeline contr
 
 ## Trust and installation
 
-The official catalog is a schema-validated, versioned JSON document fetched over HTTPS. Each release entry includes immutable artifact URLs, SHA-256 digests, byte sizes, engine compatibility, permissions, and whether its runtime requires a restart.
+The official catalog is a schema-validated, versioned JSON document fetched over HTTPS. Each release entry includes immutable artifact URLs, SHA-256 digests, byte sizes, engine compatibility, permissions, and whether its runtime requires a restart. A ruleset entry may also list `locales`, its language packs by language (Capability API 1.811), each with its own URL, SHA-256 digest and byte size and the store card's translated name and description. The Engine fetches only the pack in its current language after installing the ruleset, and again when its language changes (`POST /api/capability-packages/rulesets/language`, sent by the page as it opens and on each change), keeping it with the installed version and removing the others; see [Writing Rulesets](../extending/writing-rulesets.md).
 
-Updates need the user's consent: apart from one-time migrations that keep an upgraded install's former built-ins (see [Compatibility migration](#compatibility-migration)), startup never downloads or installs a package. `GET /api/capability-packages/updates/pending` lists each installed official package whose catalog version is newer and compatible with the running Engine and capability API, leaving out a version the user already declined. The client shows them in one **Agent updates available** prompt. **Update all** installs each through the normal installation pipeline, pinned to the offered version and artifact SHA-256. **Not now** records the declined versions in `DATA_DIR/capability-packages/update-decisions-v1.json` (`POST /api/capability-packages/updates/decline`), so that version is not offered again, while a newer one is. **Update** stays available in **Download Agents** either way. Failures are isolated per package. Existing files and registry state remain usable when the catalog is offline or verification fails, and server-runtime readiness failures use the previous-version rollback path.
+Updates need the user's consent: apart from one-time migrations that keep an upgraded install's former built-ins (see [Compatibility migration](#compatibility-migration)), startup never downloads or installs a package. `GET /api/capability-packages/updates/pending` lists each installed official package whose catalog version is newer and compatible with the running Engine and capability API, leaving out a version the user already declined. The client shows them in one **Agent updates available** prompt. The prompt installs each selected update through the normal installation pipeline, pinned to the offered version and artifact SHA-256. Updates the user leaves unselected are declined the same way as **Not now**. **Not now** records the declined versions in `DATA_DIR/capability-packages/update-decisions-v1.json` (`POST /api/capability-packages/updates/decline`), so that version is not offered again, while a newer one is. **Update** stays available in **Agent Organizer** either way. Failures are isolated per package. Existing files and registry state remain usable when the catalog is offline or verification fails, and server-runtime readiness failures use the previous-version rollback path.
 
 Release notes are published as `notes.json` beside the `catalog.json` they describe, never inside a catalog entry or a manifest: an older Engine drops a catalog entry with a key it does not know. Each pending update carries, as `releaseNotes`, the notes of every version after the installed one up to the offered one, newest first, and `releaseHighlight` is true when any of them is marked as a change the user will notice. Notes are plain text and are never rendered as Markdown or HTML.
 
@@ -814,9 +841,9 @@ Every uninstall requires confirmation. Affected chats fall back to their ordinar
 
 ## Catalog interface
 
-The Agents panel contains a `Download Agents` control matching the `Download` button in the Characters and Personas panels, which opens the Card Browser. It opens a full-screen responsive library with search, package kinds, compatibility information, install/update state, permissions, storage cost, documentation, and uninstall controls.
+The Agents panel contains an `Agent Organizer` control matching the `Download` button in the Characters and Personas panels, which opens the Card Browser. It opens a full-screen responsive library with search, package kinds, compatibility information, install/update state, permissions, storage cost, documentation, and uninstall controls.
 
-Desktop uses a browse list with an adjacent detail region. Mobile uses one pane with explicit back navigation and touch-sized actions. Empty, offline, incompatible, corrupt-download, interrupted-install, update, rollback, and restart-required states are first-class.
+Desktop shows a sidebar with search, mode filter and sections next to the store pages. Mobile shows search, mode filter and section chips above the page; an agent page replaces the list, with explicit back navigation and touch-sized actions. Empty, offline, incompatible, corrupt-download, interrupted-install, update, rollback, and restart-required states are first-class.
 
 ## Extraction gate
 
@@ -1155,9 +1182,9 @@ A ruleset package needs no permission, no server or client entrypoint and no age
 asset go together: a package of kind `ruleset` must list `ruleset.json`, and a package that lists
 `ruleset.json` must declare the kind, so a ruleset cannot ride in under another kind. Nothing in the
 file is executed: there are no expression strings, and a mechanic that no resolution kind expresses
-is an Engine change that adds a kind, not something a ruleset can do. The format, the first-party 5e
-file and the reasons behind its shape are in
-[`game-rulesets-and-sheets-implementation.md`](game-rulesets-and-sheets-implementation.md).
+is an Engine change that adds a kind, not something a ruleset can do. The format is documented in the
+author guide, [`writing-rulesets.md`](../extending/writing-rulesets.md), and the code that reads it in
+[Game Mode architecture](game-mode-architecture.md).
 
 This is not a soft seam. A ruleset package does nothing on an Engine that cannot read it, so a
 manifest that lists `ruleset.json` must declare Capability API 1.20, and an older Engine refuses the
@@ -1775,6 +1802,258 @@ exit button available on every package screen and use `aria-pressed` to reflect 
 must update the button without replacing unfinished forms. Packages depending on this control
 declare capability API 1.376 or newer; older packages can keep their existing layouts.
 
+### Capability API 1.814: cache the stable part of a package prompt
+
+A package that writes with `api.runtime.languageModels` can mark where the part of its prompt that is
+the same on every call ends: set `cacheBreakpoint: true` on a message passed to `chatComplete`. The
+prompt up to and including that message is cached, so later calls that start with the same text pay
+less for it. Put the instructions, character sheets and story so far first, keep them byte for byte
+the same from call to call, and put what changes after the marked message.
+
+- Anthropic: the Engine puts a cache breakpoint on each marked message, system messages included, even
+  when the connection's prompt caching is off, and adds none of its own. The cache lasts 5 minutes, or
+  1 hour when the connection asks for the longer cache time. A cache write costs more than the input
+  price, once, and a read costs a fraction of it; the exact rates depend on the model, so see
+  Anthropic's model pricing. Anthropic takes at most four breakpoints:
+  with more marked messages, the last four count. A marked message with no text marks the message
+  before it instead. A prefix shorter than the model's minimum is not cached and costs as usual.
+- OpenAI, Gemini, xAI and DeepSeek cache identical prefixes on their own: the marker changes nothing.
+- OpenRouter and custom OpenAI-compatible endpoints do not take the marker yet: the call goes out as
+  without it, so a Claude model reached that way is not cached.
+- Claude (Subscription): the Agent SDK caches on its own and the marker is not sent; the connection's
+  cache time applies.
+
+`usage` reports `cachedPromptTokens` (read from the cache) and `cacheWritePromptTokens` (written to it)
+when the provider reports them. `promptTokens` stays counted the provider's way. On Anthropic and Claude
+(Subscription) it is only the input neither read from nor written to the cache, so the whole prompt is
+`promptTokens + cachedPromptTokens + cacheWritePromptTokens`, and `promptTokens` drops to the uncached
+tail once a package marks a prefix. OpenAI-compatible routes (OpenRouter included) and Gemini already
+count the cached tokens in `promptTokens`, so adding them again counts them twice. A call without a
+marked message is unchanged.
+
+Older Engines ignore the field, so a package can always set it. Declare 1.814 when the package relies
+on the caching or on the cache usage.
+
+```ts
+const model = await api.runtime.languageModels.resolveForRequest({ connectionId });
+const result = await model.chatComplete([
+  // Marking the instructions too keeps them read from the cache when the story so far changes.
+  { role: "system", content: instructions, cacheBreakpoint: true },
+  { role: "system", content: storySoFar, cacheBreakpoint: true },
+  { role: "user", content: nextTurn },
+]);
+const cacheRead = result.usage?.cachedPromptTokens ?? 0;
+```
+
+### Capability API 1.815: choose how long a marked prompt stays cached
+
+`chatComplete` takes `cacheTtl: "5m" | "1h"`: how long the prompt up to the call's `cacheBreakpoint`
+messages (1.814) stays cached on Anthropic. Left out, the connection's own cache time applies, as before. Ask
+for `"1h"` when the same prefix comes back more than five minutes apart, for example a story's context that
+each scene reuses while the player reads. A 1-hour cache write costs more than a 5-minute one, so it pays only
+when the prefix is read again in that hour. A call with no marked message ignores the option, and so do
+providers that cache on their own (OpenAI, Gemini, xAI, DeepSeek) and Claude (Subscription), where the
+connection's cache time applies.
+
+Older Engines ignore the option, so a package can always pass it. Declare 1.815 when the package relies on it.
+
+### Capability API 1.816: animated GIF images
+
+`images.generate` takes `animation: { frameCount?, frameDurationMs? }` on the request and then returns one looping GIF: `mimeType: "image/gif"`, `ext: "gif"`, which `images.save` stores as a `.gif` file. `{}` uses the Engine defaults, 9 frames of 200 ms. The Engine clamps `frameCount` to 2 to 12 and `frameDurationMs` to 20 to 2000 in steps of 10, and chooses the frame size itself: the smallest valid frame in the shape of `width` and `height`, such as 816x816 for a square or 608x1088 for 9:16. Twelve frames of that size stay under OpenAI's documented 8,294,400 pixels.
+
+Only GPT Image 2.6 Flare or Sunburst (`gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`) on an OpenAI connection makes GIFs. A GIF is drawn from the prompt alone: OpenAI makes GIFs on `/v1/images/generations` only, which takes no picture. The Engine refuses these requests before any queue slot or paid call, with an error whose `code` is `"animation-unsupported"`:
+
+- A connection that can't make GIFs (ChatGPT (Codex login), OpenRouter, NanoGPT, ToAPIs, or any other service or model): "This image connection can't make GIFs. Use GPT Image 2.6 Flare or Sunburst on an OpenAI connection."
+- A picture, meaning a non-empty `referenceImage` or `referenceImages` entry, or `referenceIsCanvas: true`: "A GIF is drawn from the prompt alone, so it can't start from a picture."
+
+An empty `referenceImages` array or an empty string is no picture. `POST /api/characters/avatar-generation` takes the same `animation` in its body and answers these refusals with 400 `{ error, code: "animation-unsupported" }`. Otherwise its `image` is a `data:image/gif;base64,…` URL.
+
+A service that answers a GIF request with a still fails with "The image service sent back a still picture instead of a GIF." That answer was already paid for, so it counts as a failed attempt, and the request's fallback connection is tried once when it can make GIFs. A fallback connection that can't make GIFs is skipped. The connection's custom parameters can add options such as `complexity` and set `quality`, as on stills, but they can't change the model, size or frames, or add `background`, `output_compression`, `stream`, `partial_images`, `response_format` or `prompt_rewriter`. A GIF request sends `quality` only when it is `low`, `medium`, `high`, `xhigh` or `max`; with the default (Auto) it leaves the field out, so OpenAI's default applies.
+
+This is a soft seam: an older Engine ignores `animation` and paints a still, which costs a picture. Check the Engine before asking, so an older Engine doesn't charge for a still you didn't want:
+
+- A client bundle reads `__MARINARA_HOST__.capabilityApi`.
+- A server package reads `api.runtime.capabilityApi`, new in 1.816. Older Engines leave it out, so a missing value means an older Engine.
+
+```ts
+const host = context.api.runtime.capabilityApi;
+const makesGifs = !!host && (host.major > 1 || (host.major === 1 && host.minor >= 816));
+const result = await context.api.runtime.integrations!.images.generate(source, baseUrl, apiKey, serviceHint, {
+  prompt,
+  width: 1024,
+  height: 1024,
+  ...(makesGifs ? { animation: {} } : {}),
+});
+const isGif = result.mimeType === "image/gif";
+```
+
+On a 1.816 Engine, catch `code === "animation-unsupported"` to paint a still instead. Declare 1.816 only when the package can't work without GIFs. No permission is needed.
+
+### Capability API 1.817: telling a package that a chat was branched
+
+The `long-term-memory:runtime` service can add an optional `chatBranched({ chatId, parentChatId })` method.
+The Engine awaits it once when a chat is branched, after the branch route has finished copying (messages,
+metadata and snapshots) and before it returns the new chat, so the branch's messages and `branchParentChatId`
+metadata are already readable inside the call. A package can use it to fix up the copy before anyone reads it.
+
+Errors and calls slower than a few seconds are logged and ignored; the branch is returned either way. Without
+the method nothing changes. It is a soft seam: older Engines never call it, so the package must still cope when
+it is missing. No permission is needed.
+
+### Capability API 1.818: embeddings from a connection the package chooses
+
+`api.runtime.embeddingsFor(connectionId)` resolves embeddings from a source the package's own setting names, instead of the agent connection that `resolveEmbeddings()` follows. Unlike `resolveEmbeddings()`, it never falls back to the app-wide **Embeddings** default.
+
+| `connectionId` | Resolves |
+| --- | --- |
+| `null` | The built-in local MiniLM embedder. |
+| A connection id | That connection's own embedding source: its **Embedding provider**, **Embedding endpoint URL** and embedding model, as **Test embedding** resolves them. |
+| An id that names no connection, or a connection without a usable embedding source | `null`. It logs and resolves; it does not throw. |
+
+The returned host is the same shape as `resolveEmbeddings()`: `spaceId`, `label` and `embed(texts, signal?, inputType?)`, with the same limits (128 texts, 200,000 combined characters) and the 1.68 input type. `embed` resolves `null` when the call fails. Each source has its own `spaceId`, so re-embed stored vectors when the setting changes.
+
+```ts
+const runtime = api.runtime;
+const chosen = settings.embeddingConnectionId ?? null; // null: the built-in local model
+const embeddings =
+  typeof runtime.embeddingsFor === "function"
+    ? ((await runtime.embeddingsFor(chosen)) ?? (await runtime.embeddingsFor(null)))
+    : await runtime.resolveEmbeddings();
+const [queryVector] = (await embeddings?.embed([query], signal, "query")) ?? [];
+```
+
+It is a soft seam: older Engines leave the method out, so check that it exists before calling it, and fall back as the example does. Declare 1.818 only when the package cannot work without it. No permission is needed.
+
+### Capability API 1.391: Advanced Memory scene summaries and the memory block
+
+`persistence.listChatSummaries(chatId)` also returns `advancedMemory`: the chat's enabled, completed
+Advanced Memory scene summaries, in the order they were written; a scene summarized again moves to the end,
+so use `startMessageId` for story order. Each one has its `id`, `sceneId`, `kind` (`"scene"`), `title`,
+`content`, `timeline`, `startMessageId`, `endMessageId`, `audienceCharacterIds`, `sourceFingerprint`,
+`updatedAt` and `memory`. Older chats can hold several copies of one scene with the same `sceneId`.
+Constant, temporary, excerpt and recollection records are not listed.
+
+The `long-term-memory:runtime` service can add an optional `summaryMemoryInstruction()` method that
+returns one paragraph, or `null`. When the chat lists Long-Term Memory as an active agent, the Engine
+appends that paragraph to each first-pass request of a scene summary (every part of a scene split into
+several) and asks for a `"memory"` string in the same JSON reply. It stores that string untouched and returns it as `memory`; the Engine never parses
+it, so the package owns its format. A scene summarized in several parts gets each part's block, joined
+by a blank line; the combining requests never see the blocks. The paragraph is capped at 4,000
+characters.
+
+`memory` is `null` when the reply had no block, after the user edits the summary by hand, and on records
+written before 1.391. Without the method, or in a chat that does not list Long-Term Memory, the summary
+request is unchanged.
+
+The block is one flat string written from the whole scene, including messages some participants never
+saw; unlike the recap, it has no per-reader sections. A package that shows memories to a character must
+scope the record by `audienceCharacterIds` itself.
+
+Older Engines do not return `advancedMemory`: check that it exists, or declare 1.391.
+
+```ts
+const scenes = (await api.runtime.persistence.listChatSummaries?.(chatId))?.advancedMemory ?? [];
+```
+
+### Capability API 1.390: the Engine draws an agent page header
+
+A package with `contributions.agentDetail` can set `"header": "engine"`. The Engine then draws the
+same header as on every other agent page: Back, the store banner and logo, the name, the Active
+toggle for the open chat and Manage package. The `detail` view gets two extra props:
+`engineHeader: true` and `headerSlot`, an element in the header actions. Hide your own header when
+`engineHeader` is set, and render extra header buttons (for example "Add memories" or help) into
+`headerSlot`, with a React portal or `appendChild`. `headerSlot` is `null` on the first render, so
+wait for the next props update. Without the flag, the package keeps the full page as before.
+Declare capability API 1.390 when you set it.
+
+### Capability API 1.389: hide or show messages from the AI
+
+`persistence.setMessagesHiddenFromAI(chatId, messageIds, hidden)` hides messages of one chat from the AI,
+or shows them again, as the Engine's summary does with **Hide summarised messages**. It needs the
+`chat-write` permission and changes the message and every swipe. A chat that is not found rejects.
+
+- Ids that are not messages of this chat are ignored.
+- A message whose visibility the user set by hand is never changed.
+- It resolves the ids whose flag this call changed. A message that was already hidden (by the summary,
+  for example) is not returned, so record the returned ids and show only those again later.
+
+Older Engines do not have the method: check that it exists, or declare 1.389.
+
+```ts
+const hidden = (await api.runtime.persistence.setMessagesHiddenFromAI?.(chatId, messageIds, true)) ?? [];
+```
+
+### Capability API 1.388: a service only the Engine can read
+
+Every service a package registers is readable by every other package through `runtime.services.get(key)`. A
+service meant for the Engine alone, such as a runtime the Engine calls during generation, takes a third argument:
+
+```ts
+api.registerService("my-package:runtime", service, { hostOnly: true });
+```
+
+The Engine's own lookup still returns it. `runtime.services.get` returns `null` for it to every package, the owner
+included. Releasing the service clears the flag, so the key can be registered again without it. An Engine older than
+1.388 ignores the argument, so the service stays readable there; do not rely on `hostOnly` for secrecy on older
+Engines.
+
+### Capability API 1.387: read a chat's summaries
+
+`persistence.listChatSummaries(chatId)` returns the summaries the Engine keeps for a chat, so a package
+does not parse the chat's metadata for them. It needs the `chat-read` permission, like `listMessages`,
+and returns copies:
+
+- `day` and `week`: Conversation summaries by date (`"DD.MM.YYYY"`, a week by its Monday), each
+  `{ summary, keyDetails }`.
+- `rolling`: the rolling summary entries in the chat's order, disabled ones included (check `enabled`).
+  A chat that only has the older single summary reads it as one entry with `origin: "legacy"`, dated
+  with the chat's last update time.
+- `gameSessions`: a Game's summary of each previous session. Every entry is complete: a missing text
+  field reads `""`, a missing list `[]`, an older `revelations` list joins `keyDiscoveries`, and a missing
+  `sessionNumber` is the entry's position (from 1). An entry without a date takes the chat's last update time.
+
+A chat without summaries, or one that is not found, gets empty values. Older Engines do not have the
+method: check that it exists, or declare 1.387.
+
+```ts
+const { day, week, rolling, gameSessions } = (await api.runtime.persistence.listChatSummaries?.(chatId)) ?? {};
+```
+
+### Capability API 1.386: open a connection, and raw generation for packages
+
+The browser view gets `openConnection(connectionId)`. It opens the connection editor on that saved
+connection, so a package that lets the user pick a connection can offer "Edit connection" instead of
+its own provider settings. When the editor closes, Home comes back to the package's tab; leaving the
+editor another way, such as opening a chat, does not. The desktop layout unmounts Home, and the
+package view with it, while the editor is open: save what the user typed first. Older Engines do not
+have it: check that `openConnection` exists before you show the button.
+
+```ts
+if (typeof props.openConnection === "function") props.openConnection(connectionId);
+```
+
+A browser package can also write text with a saved connection, without a server part of its own:
+`POST /api/generate/raw` through the host api client, which adds the CSRF and admin headers.
+
+- `connectionId`: the saved connection. Its saved parameters apply, and `parameters` (`temperature`,
+  `maxTokens`, `maxContext`, `topP`, `topK`, `minP`, `frequencyPenalty`, `presencePenalty`,
+  `reasoningEffort`, `verbosity`, `serviceTier`, `customParameters`, `enabledParameters`) overrides
+  them one field at a time.
+- `messages`: 1 to 200 `{ role: "system" | "user" | "assistant", content }`. Adjacent messages of one
+  role are merged and the prompt is fitted to the model's context, as for the Engine's own generations.
+- `streaming`: `true` answers with server-sent events; otherwise the answer is `{ content, runId }`, or
+  `{ aborted: true, runId }`.
+- `runId`: your id for the run. `POST /api/generate/raw/abort` with `{ runId }` stops it, and so does
+  closing the request.
+- `debugMode` (1.386): pass the browser view's `debugMode`. When it is true, or the server runs with
+  `DEBUG_AGENTS`, the server logs the final messages sent to the provider and the reply. The body is
+  strict, so an older Engine refuses the field: send it only when it is true, from a package that
+  declares 1.386.
+
+The events are `raw_started` (`{ runId }`), `token` (the next piece of text), `result` (`{ content }`,
+the whole text), `aborted`, `error` (the message), `fallback_used` when the Engine's fallback connection
+answered instead, and `done`, always last.
+
 ### Capability API 1.50: Professor Mari actions
 
 A package holding the new `mari-actions` permission can offer named actions to Professor Mari. It
@@ -2013,7 +2292,7 @@ Server packages can call `api.runtime.integrations` to use the current Engine's 
 - `llm.createProvider(...)` accepts the same connection settings as Engine's provider factory, including custom request parameters and headers. The returned provider supports `chat`, `chatComplete`, `embed`, `maxContextValue` and `maxTokensOverrideValue`. It exposes no credential properties.
 - `llm.localSidecar()` returns the host's local sidecar provider through the same facade.
 - `llm.withFallback(...)` wraps a provider created by the same package host. It preserves Engine's admission, fallback notifications and provider selection behavior.
-- `images.generate(...)` and `videos.generate(...)` use the live Engine implementations, including cancellation, request logging, network checks and media queues. Forward the caller's `signal` and UI `debugMode` when present.
+- `images.generate(...)` and `videos.generate(...)` use the live Engine implementations, including cancellation, request logging, network checks and media queues. Forward the caller's `signal` and UI `debugMode` when present. From 1.816, an image request's `animation` asks for a looping GIF (see [Capability API 1.816](#capability-api-1816-animated-gif-images)).
 - `images.save`, `images.remove`, `images.stage` and `images.sweepStaged` reuse the gallery's safe writes and staged-file lifecycle. `videos.save` and `videos.remove` reuse the video storage path. `images.resolveNovelAiRequestSize` reuses the host's NovelAI size normalization. Video duration and public reference-upload normalization are also available through `videos.resolveDuration` and `videos.resolveReferenceUpload`.
 - `speech.transcribe(audio, { filename, mimeType, signal })` sends recorded audio to the speech-to-text server the user set in **Connections → Speech to Text** and resolves the transcript, or `null` while that server is off, so the package keeps its own transcription. It applies the host's URL policy (`STT_LOCAL_URLS_ENABLED`), size and time limits, and never exposes the saved key. `speech` is optional and needs no newer capability API: check `typeof api.runtime.integrations?.speech?.transcribe === "function"` and fall back on older Engines.
 
@@ -2067,7 +2346,8 @@ servers take a few libraries from the Engine instead of bundling them. Every new
 
 - `runtime.services.get(key)` returns a service a package registered with `api.registerService`, or `null` while it is
   absent or during a shared-room generation. It reads the Engine's own registry, so every package sees it.
-  `agent-runtime:` and `mari-actions:` keys always return `null`; only the Engine reads those.
+  `agent-runtime:` and `mari-actions:` keys always return `null`; only the Engine reads those. So does a service
+  registered with `hostOnly` (Capability API 1.388), for every package including its owner.
 - `runtime.commands.parse(content)`, `strip(content)` and `instructions()` read conversation commands with the
   Engine's grammar and every package's registered tags.
 - `runtime.logger.isLevelEnabled(level)` says whether the Engine logger writes that level now.
@@ -2112,15 +2392,26 @@ copy splits state the Engine keeps in one place. Pure helpers and types may stil
 
 **Shared server libraries.** A package server may leave `zod`, `adm-zip`, `dotenv`, `nanoid` and `jsonrepair` out of
 its bundle and import them by name, as it already may for `@huggingface/transformers`, `onnxruntime-node`,
-`onnxruntime-web`, `sharp`, `pino`, `pino-pretty` and `undici`. Node resolves them from the package's runtime copy
-through two links, `<runtime copy>/node_modules` to `DATA_DIR/capability-packages/node_modules` to the Engine's
-`packages/server/node_modules`, so the package gets the very module instance the Engine uses. pnpm keeps only the
-server's direct dependencies there, so only those names resolve; a dependency of a dependency, such as `ws`, does not.
-The Engine keeps the names above as direct production dependencies of `packages/server`, and every install keeps that
-layout: source and launcher installs, Windows (where the data link is a junction), Android and Termux, and both
-Docker images. When it starts or activates a package, the Engine rebuilds a data link that points anywhere else,
-including one left dangling by a data folder moved from another install path. Anything there that is not a link is
-left alone.
+`onnxruntime-web`, `sharp`, `pino`, `pino-pretty` and `undici`. The Engine builds managed links in each package's
+host-managed runtime copy by resolving its server's declared dependencies with Node's package resolver. This works
+with direct, hoisted and partially hoisted dependencies, including when `DATA_DIR` is outside the Engine checkout.
+Zod is the compatibility exception: a package's `zod` import resolves to the full `zod-v3` dependency, including its
+default, named, CommonJS and subpath exports. Other libraries keep the very module instance the Engine uses. The
+Engine's own `zod` imports continue to resolve to native Zod 4. The names above remain direct production dependencies
+of `packages/server`. Managed snapshots link declared dependencies; undeclared transitives such as `ws` are not part
+of the shared-library contract. Missing optional libraries are skipped, and installed development tools remain
+available. A missing or incompatible Zod 3 alias fails activation explicitly instead of letting a package silently
+load native Zod 4. Host dependency setup failures preserve the requested package version and rollback metadata;
+after the Engine dependency is repaired, activation can retry without reinstalling the package.
+Windows uses junctions for these links; source and launcher installs, Android and Termux, and both Docker images use
+the same dependency-resolution contract. Legacy shared data links are refreshed when the physical server dependency
+directory is available. Existing real directories are left alone, and fresh runtime copies resolve their dependencies
+independently of that legacy data link. A package's own declared bundled dependency tree remains intact.
+
+At startup, legacy API-1 packages disabled by the known Zod migration errors are retried through the normal
+compatibility and file-integrity checks. This lets a repaired Engine recover an already failed installation without
+deleting its maps or other package data. Other error messages remain disabled. Historical registry entries
+record only error messages, so recovery recognizes the exact legacy `innerType` and nested `curve` failures.
 
 **Declaring it.** A package that uses any of this declares `schemaVersion: 2`, `capabilityApi: { major: 1, minor: 341 }`
 and `builtAgainst`, and keeps its `engine` range. A `schemaVersion: 1` manifest is never checked against the

@@ -1,6 +1,8 @@
+import { partialInput } from "@marinara-engine/shared";
 // ──────────────────────────────────────────────
 // Professor Mari DB service
 // ──────────────────────────────────────────────
+import { applyChatModelOverride, readChatModelOverride } from "../generation/connection-resolution.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -92,6 +94,12 @@ import {
   MARI_PERMISSIONS_MODE_SETTINGS_KEY,
   MARI_RUNTIME_SETTINGS_KEY,
   MARI_SKILL_GATE_SETTINGS_KEY,
+  SPEECH_TO_TEXT_SETTINGS_KEY,
+  TTS_SETTINGS_KEY,
+  CHAT_METADATA_LOCAL_DESTINATION_KEYS,
+  addsMusicDjFolderPath,
+  TRANSLATOR_DEFAULTS_SETTINGS_KEY,
+  createCustomToolSchema,
   createLorebookEntrySchema,
   lorebookDecisionModeSchema,
   parseLorebookDecisionActivation,
@@ -103,6 +111,10 @@ import {
   diagnoseReply,
   GENERATION_PARAMETER_SEND_KEYS,
   type CharacterData,
+  MARINARA_ARCHETYPES,
+  MARINARA_CLASSIC_STRONG_PICKS,
+  MARINARA_STATS,
+  readMarinaraCardClassic,
   type ReplyCheckupCode,
   type ReplyCheckupInput,
 } from "@marinara-engine/shared";
@@ -218,6 +230,8 @@ type MariCliEnvelope = {
   command?: string;
   cwd?: string;
   sessionId?: string;
+  // Set by Professor Mari's direct runtime (never by the HTTP route): checks a file path before mari images reads it.
+  resolveReadPath?: (path: string) => string;
 };
 
 type MariAppDataActionEnvelope = Row & {
@@ -1037,6 +1051,16 @@ function hasFlag(flags: Map<string, string | boolean>, name: string): boolean {
   return flags.has(name) && flags.get(name) !== false;
 }
 
+/**
+ * Whether `mari code <args>` answers with its help text. Professor Mari's shell asks the same question to decide
+ * whether `mari code check` goes to the sandbox, so the two can never read the arguments differently.
+ */
+export function isMariCodeHelpArgs(args: string[]) {
+  const sub = args[0];
+  if (!sub || sub === "help" || sub === "--help" || sub === "-h") return true;
+  return hasFlag(parseArgs(args.slice(1)).flags, "help");
+}
+
 // An on/off flag: bare means on, `--flag=true|false` sets it, anything else is refused. Before, any
 // value counted as on, so `--skip-wrap=false` turned the switch on.
 function switchFlag(flags: Map<string, string | boolean>, name: string): boolean | undefined {
@@ -1574,7 +1598,8 @@ function selectiveKeysNotice(entry: Row, label: string): string | null {
   const howTo =
     'To need two words, put one in keys, the other in secondaryKeys, and set selective: true; with several secondary keys, "and_all" needs every one and "and" needs any one.';
   if (selective && secondary.length === 0) {
-    return `${label}: selective is on but secondaryKeys is empty, so selectiveLogic does nothing and the entry fires on any one of keys ${keys}. ${howTo}`;
+    // Usually a leftover flag on an imported book, so the turn-off comes before the two-word how-to.
+    return `${label}: selective is on but secondaryKeys is empty, so selectiveLogic does nothing and the entry fires on any one of keys ${keys}. If one keyword is enough (common on imported books), set selective: false. ${howTo}`;
   }
   if (!selective && secondary.length > 0) {
     return `${label}: secondaryKeys are set but selective is off, so they are ignored and the entry fires on any one of keys ${keys}. ${howTo}`;
@@ -1788,6 +1813,7 @@ function normalizeAgentActionData(input: Row, existing?: Row | null): Row {
   delete row.resultType;
   delete row.result_type;
   delete row.prompt;
+  delete row.prompt_template;
   return row;
 }
 
@@ -2248,6 +2274,19 @@ function assignStringField(target: Row, source: Row, sourceKeys: string[], targe
   if (value === undefined) return false;
   target[targetKey] = value;
   return true;
+}
+
+// Like assignStringField, but "" and whitespace are a real value (a clear), as summary and the
+// character card fields already treat them; non-strings are still dropped.
+function assignClearableStringField(target: Row, source: Row, sourceKeys: string[], targetKey: string): boolean {
+  for (const key of sourceKeys) {
+    const value = source[key];
+    if (typeof value === "string") {
+      target[targetKey] = value.trim();
+      return true;
+    }
+  }
+  return false;
 }
 
 function assignNumberField(target: Row, source: Row, sourceKeys: string[], targetKey: string): boolean {
@@ -3070,7 +3109,12 @@ export class MariDbService {
         return await this.executeThemeCommand(argv.slice(1), { command, sessionId, cwd: envelope.cwd });
       }
       if (group === "image" || group === "images" || group === "media") {
-        return await getMariImagesService(this.db).execute(argv.slice(1), { command, sessionId, cwd: envelope.cwd });
+        return await getMariImagesService(this.db).execute(argv.slice(1), {
+          command,
+          sessionId,
+          cwd: envelope.cwd,
+          resolveReadPath: envelope.resolveReadPath,
+        });
       }
       if (group === "wiki" || group === "fandom") {
         return await executeWikiCli(argv.slice(1), { command });
@@ -3514,6 +3558,9 @@ export class MariDbService {
       case "rulesetsheet.get":
       case "rulesetsheet.update":
         return this.executeRulesetSheetAction("character", sub, args, context);
+      case "mrpg.get":
+      case "mrpg.update":
+        return this.executeMrpgPicksAction("character", sub, args, context);
       default:
         return {
           ok: false,
@@ -3652,27 +3699,27 @@ export class MariDbService {
         assignStringField(patch, data, ["name"], "name");
         if (typeof data.summary === "string") patch.summary = data.summary.trim();
         if (typeof data.mes_example === "string") patch.mes_example = data.mes_example.trim();
-        assignStringField(patch, data, ["description"], "description");
-        assignStringField(patch, data, ["personality"], "personality");
-        assignStringField(patch, data, ["scenario"], "scenario");
-        assignStringField(patch, data, ["backstory"], "backstory");
-        assignStringField(patch, data, ["appearance"], "appearance");
-        assignStringField(patch, data, ["imageAppearance", "image_appearance"], "imageAppearance");
+        assignClearableStringField(patch, data, ["description"], "description");
+        assignClearableStringField(patch, data, ["personality"], "personality");
+        assignClearableStringField(patch, data, ["scenario"], "scenario");
+        assignClearableStringField(patch, data, ["backstory"], "backstory");
+        assignClearableStringField(patch, data, ["appearance"], "appearance");
+        assignClearableStringField(patch, data, ["imageAppearance", "image_appearance"], "imageAppearance");
         if (data.imageAppearanceEnabled !== undefined || data.image_appearance_enabled !== undefined) {
           const flag = data.imageAppearanceEnabled ?? data.image_appearance_enabled;
           patch.imageAppearanceEnabled = flag === true || flag === "true" ? "true" : "false";
         }
-        assignStringField(patch, data, ["comment"], "comment");
-        assignStringField(patch, data, ["creator"], "creator");
-        assignStringField(patch, data, ["creatorNotes", "creator_notes", "creator-notes"], "creatorNotes");
-        assignStringField(patch, data, ["phoneticName", "phonetic_name", "phonetic-name"], "phoneticName");
-        assignStringField(
+        assignClearableStringField(patch, data, ["comment"], "comment");
+        assignClearableStringField(patch, data, ["creator"], "creator");
+        assignClearableStringField(patch, data, ["creatorNotes", "creator_notes", "creator-notes"], "creatorNotes");
+        assignClearableStringField(patch, data, ["phoneticName", "phonetic_name", "phonetic-name"], "phoneticName");
+        assignClearableStringField(
           patch,
           data,
           ["convoDisplayName", "convo_display_name", "convo-display-name"],
           "convoDisplayName",
         );
-        assignStringField(patch, data, ["aboutMe", "about_me", "about-me"], "aboutMe");
+        assignClearableStringField(patch, data, ["aboutMe", "about_me", "about-me"], "aboutMe");
         if (
           data.convoBehavior !== undefined ||
           data.convo_behavior !== undefined ||
@@ -3706,6 +3753,9 @@ export class MariDbService {
       case "rulesetsheet.get":
       case "rulesetsheet.update":
         return this.executeRulesetSheetAction("persona", sub, args, context);
+      case "mrpg.get":
+      case "mrpg.update":
+        return this.executeMrpgPicksAction("persona", sub, args, context);
       default:
         return {
           ok: false,
@@ -3813,6 +3863,110 @@ export class MariDbService {
         { ...holder, extensions: { ...extensions, rulesetSheets: next.sheets } },
         new Map(),
       ),
+      comment: typeof existing.comment === "string" ? existing.comment : "",
+      avatarPath: existing.avatarPath ?? null,
+      spriteFolderPath: existing.spriteFolderPath ?? null,
+      createdAt: existing.createdAt,
+      updatedAt: now(),
+    };
+    return this.executeMutation({ kind: "replace", table, id, row, ...mutation }, context.command, context.sessionId);
+  }
+
+  /**
+   * `character.mrpg.get|update` and `persona.mrpg.get|update`: the MRPG picks of a card's or persona's
+   * Game Mode section (`data.extensions.classic`, `personaStats.classic`): the starting tree, up to two
+   * stats it is strong in and one it is weak in. The update replaces only the fields it sends (`null`
+   * clears one back to Auto), refuses anything the card's builder would refuse, and marks the builder
+   * finished so the card shows the picks. Everything else on the card or in personaStats is kept.
+   */
+  private async executeMrpgPicksAction(
+    owner: "character" | "persona",
+    sub: string,
+    args: Row,
+    context: { command: string; sessionId: string; cwd?: string },
+  ): Promise<MariDbCommandResult> {
+    const table = owner === "character" ? "characters" : "personas";
+    const id =
+      owner === "character"
+        ? requiredString(args, ["characterId", "id"], "character id")
+        : requiredString(args, ["personaId", "id"], "persona id");
+    const existing = await this.getRawById(getMeta(table), id);
+    if (!existing) throw new Error(`${owner === "character" ? "Character" : "Persona"} ${id} not found`);
+    const column = owner === "character" ? "data" : "personaStats";
+    const rawColumn = existing[column];
+    const parsedColumn = tryParseJsonColumn(existing, column);
+    if (parsedColumn === undefined && typeof rawColumn === "string" && rawColumn.trim() !== "") {
+      throw new Error(`The ${owner}'s ${column} cannot be read, so its MRPG picks are left as they are.`);
+    }
+    const holder = isRecord(parsedColumn) ? parsedColumn : {};
+    const extensions = owner === "character" && isRecord(holder.extensions) ? holder.extensions : {};
+    const stored = readMarinaraCardClassic(owner === "character" ? extensions.classic : holder.classic) ?? {};
+    const ownerKey = owner === "character" ? "characterId" : "personaId";
+    const describe = (picks: Row) => ({
+      [ownerKey]: id,
+      tree: picks.tree ?? "auto",
+      strong: picks.strong ?? [],
+      weak: picks.weak ?? null,
+      trees: MARINARA_ARCHETYPES,
+      stats: MARINARA_STATS,
+    });
+    if (sub === "mrpg.get")
+      return { ok: true, mode: "read", command: context.command, output: describe({ ...stored }) };
+
+    const patch = isRecord(args.patch) ? args.patch : isRecord(args.data) ? args.data : {};
+    const issues: string[] = [];
+    const next: Row = { ...stored };
+    const isStat = (value: unknown) =>
+      typeof value === "string" && (MARINARA_STATS as readonly string[]).includes(value);
+    if ("tree" in patch) {
+      const tree = typeof patch.tree === "string" ? patch.tree.trim().toLowerCase() : patch.tree;
+      if (tree === null || tree === "" || tree === "auto") delete next.tree;
+      else if (typeof tree === "string" && (MARINARA_ARCHETYPES as readonly string[]).includes(tree)) next.tree = tree;
+      else issues.push(`tree must be one of ${MARINARA_ARCHETYPES.join(", ")}, or null for Auto`);
+    }
+    if ("strong" in patch) {
+      const strong = patch.strong === null ? [] : patch.strong;
+      if (!Array.isArray(strong) || !strong.every(isStat) || new Set(strong).size !== strong.length) {
+        issues.push(`strong must be a list of different stats from ${MARINARA_STATS.join(", ")}`);
+      } else if (strong.length > MARINARA_CLASSIC_STRONG_PICKS) {
+        issues.push(`strong takes at most ${MARINARA_CLASSIC_STRONG_PICKS} stats`);
+      } else if (strong.length) next.strong = strong;
+      else delete next.strong;
+    }
+    if ("weak" in patch) {
+      if (patch.weak === null || patch.weak === "") delete next.weak;
+      else if (isStat(patch.weak)) next.weak = patch.weak;
+      else issues.push(`weak must be one stat from ${MARINARA_STATS.join(", ")}, or null`);
+    }
+    if (!("tree" in patch) && !("strong" in patch) && !("weak" in patch)) {
+      issues.push("send at least one of tree, strong or weak in patch");
+    }
+    if (typeof next.weak === "string" && Array.isArray(next.strong) && next.strong.includes(next.weak)) {
+      issues.push(`${next.weak} can't be both strong and weak`);
+    }
+    if (issues.length) {
+      return {
+        ok: false,
+        mode: "read",
+        command: context.command,
+        error: `The MRPG picks were not changed. Fix these and resend:\n- ${issues.join("\n- ")}`,
+      };
+    }
+    const classic = readMarinaraCardClassic({ ...next, built: true })!;
+    const mutation = {
+      apply: firstBoolean(args, ["apply"]) === true,
+      cascade: false,
+      reason: firstString(args, ["reason"]) ?? null,
+      cwd: context.cwd,
+    };
+    if (owner === "persona") {
+      const row: Row = { ...parseRow("personas", existing), personaStats: { ...holder, classic }, updatedAt: now() };
+      return this.executeMutation({ kind: "replace", table, id, row, ...mutation }, context.command, context.sessionId);
+    }
+    const name = typeof holder.name === "string" ? holder.name : "";
+    const row: Row = {
+      id,
+      data: buildMinimalCharacterData(name, { ...holder, extensions: { ...extensions, classic } }, new Map()),
       comment: typeof existing.comment === "string" ? existing.comment : "",
       avatarPath: existing.avatarPath ?? null,
       spriteFolderPath: existing.spriteFolderPath ?? null,
@@ -5046,9 +5200,9 @@ export class MariDbService {
         const id = requiredString(args, ["id", "widgetId"], "Home widget id");
         const index = catalog.widgets.findIndex((candidate) => candidate.id === id);
         if (index < 0) throw missingRecord("home widget", id, "home_widget.list");
-        const patch = homeCustomWidgetDraftSchema
-          .partial()
-          .parse(actionDataWithTopLevel(args, ["patch", "data", "widget"], ["title", "description", "accent", "icon"]));
+        const patch = partialInput(homeCustomWidgetDraftSchema).parse(
+          actionDataWithTopLevel(args, ["patch", "data", "widget"], ["title", "description", "accent", "icon"]),
+        );
         if (Object.keys(patch).length === 0)
           throw new Error(
             'home_widget.update needs a non-empty patch. Send at least one of title, description, accent, icon, top-level or inside "patch" or "data".',
@@ -5515,6 +5669,7 @@ export class MariDbService {
               "imagePath",
               "promptTemplate",
               "prompt",
+              "prompt_template",
               "settings",
               "resultType",
             ],
@@ -5647,6 +5802,8 @@ export class MariDbService {
             "wrapFormat",
             "scopedRegexMode",
             "scoped_regex_mode",
+            "conversation_prompt",
+            "game_prompt",
             "defaultChoices",
             "isDefault",
             "author",
@@ -6620,7 +6777,8 @@ export class MariDbService {
           this.validateAgentConfigRow(row, id, issues, change?.beforeRaw);
         }
         if (tableName === "custom_tools") {
-          this.validateCustomToolRow(row, id, issues);
+          const change = changes?.find((entry) => entry.table === tableName && entry.id === id);
+          this.validateCustomToolRow(row, id, issues, change?.beforeRaw);
         }
       }
     }
@@ -6758,10 +6916,16 @@ export class MariDbService {
     }
   }
 
-  private validateCustomToolRow(row: Row, idValue: unknown, issues: MariDbValidationIssue[]) {
+  private validateCustomToolRow(row: Row, idValue: unknown, issues: MariDbValidationIssue[], previousRow?: Row | null) {
     const id = idValue == null ? null : String(idValue);
+    // The editor's own limits (#8516) apply to values this change sets: a row Mari writes past them could not be saved
+    // again from the editor, but a stored value already past them (an import, an older write) must not block an
+    // unrelated edit such as `enabled`, which the editor itself now saves.
+    const sets = (field: string) => !previousRow || row[field] !== previousRow[field];
     if (typeof row.name !== "string" || !/^[a-z][a-z0-9_]*$/.test(row.name)) {
       issues.push({ level: "error", table: "custom_tools", id, message: "Tool name must be lowercase snake_case" });
+    } else if (sets("name") && !createCustomToolSchema.shape.name.safeParse(row.name).success) {
+      issues.push({ level: "error", table: "custom_tools", id, message: "Tool name must be at most 100 characters" });
     }
     if (typeof row.description !== "string" || row.description.trim().length === 0) {
       issues.push({
@@ -6769,6 +6933,13 @@ export class MariDbService {
         table: "custom_tools",
         id,
         message: "Tool description must be a non-empty string",
+      });
+    } else if (sets("description") && !createCustomToolSchema.shape.description.safeParse(row.description).success) {
+      issues.push({
+        level: "error",
+        table: "custom_tools",
+        id,
+        message: "Tool description must be at most 500 characters",
       });
     }
     if (typeof row.executionType !== "string" || !TOOL_EXECUTION_TYPES.has(row.executionType)) {
@@ -6860,12 +7031,10 @@ export class MariDbService {
 
   private async executeCodeCommand(args: string[], context: CodeCommandContext): Promise<MariDbCommandResult> {
     const sub = args[0];
-    if (!sub || sub === "help" || sub === "--help" || sub === "-h") {
+    if (isMariCodeHelpArgs(args)) {
       return { ok: true, mode: "read", command: context.command, output: this.codeHelpText() };
     }
     const parsed = parseArgs(args.slice(1));
-    if (hasFlag(parsed.flags, "help"))
-      return { ok: true, mode: "read", command: context.command, output: this.codeHelpText() };
 
     switch (sub) {
       case "status":
@@ -8339,7 +8508,11 @@ export class MariDbService {
         "Token Budget": (row as unknown as Lorebook).tokenBudget,
       }));
 
-    const connection = chat.connectionId ? await createConnectionsStorage(this.db).getById(chat.connectionId) : null;
+    const connectionsStorage = createConnectionsStorage(this.db);
+    const storedConnection = chat.connectionId
+      ? await connectionsStorage.getById(chat.connectionId)
+      : await connectionsStorage.getDefault();
+    const connection = storedConnection ? applyChatModelOverride(storedConnection, readChatModelOverride(chat)) : null;
     const presetCandidates = buildGenerationPromptPresetCandidates({
       chatMode: chat.mode,
       chatPromptPresetId: chat.promptPresetId,
@@ -9086,6 +9259,60 @@ export class MariDbService {
         message:
           "Professor Mari cannot mutate memories through raw DB actions. Use instruction.remember, instruction.update, or instruction.forget so length limits and flag rules apply.",
       });
+    }
+
+    // Models, Connections and the speech server settings keep a stored key next to the address it is sent to.
+    // Raw writes apply before the Keep/Restore review, so an edited address could receive the key before the user
+    // sees the change, without the checks the Connections editor and profile import make. Mari has no actions for
+    // them, so deny every change (change-level, so transforms are covered too).
+    const credentialChange = changes.find(
+      (change) =>
+        change.table === "api_connections" ||
+        change.table === "connection_accounts" ||
+        (change.table === "app_settings" &&
+          (change.id === TTS_SETTINGS_KEY || change.id === SPEECH_TO_TEXT_SETTINGS_KEY)),
+    );
+    if (credentialChange) {
+      issues.push({
+        level: "error",
+        table: credentialChange.table,
+        id: credentialChange.id,
+        message:
+          "Professor Mari cannot change Models, Connections or the speech server settings, because they hold stored keys. The user edits them in Connections and Settings.",
+      });
+    }
+    // Same reason for the chat settings that send chat text to an address outside the app, hold its key, or
+    // name a folder on the server device (CHAT_METADATA_LOCAL_DESTINATION_KEYS). They live where profile import
+    // strips them: chat metadata, a settings profile's metadata and the translator defaults for new chats. Per key,
+    // so her other chat-settings edits still apply; clearing one is allowed, since that sends nothing. The Music DJ's
+    // default and character folders sit in its agent settings and get the same check (#8901).
+    const localDestinations = (change: PlanChange, row: Row | null | undefined): Row => {
+      if (!row) return {};
+      if (change.table === "chats") return parseJsonRecordValue(row.metadata);
+      if (change.table === "chat_presets") return parseJsonRecordValue(parseJsonRecordValue(row.settings).metadata);
+      if (change.table === "app_settings" && change.id === TRANSLATOR_DEFAULTS_SETTINGS_KEY) {
+        return parseJsonRecordValue(row.value);
+      }
+      return {};
+    };
+    for (const change of changes) {
+      const after = localDestinations(change, change.afterRaw);
+      const before = localDestinations(change, change.beforeRaw);
+      if (
+        CHAT_METADATA_LOCAL_DESTINATION_KEYS.some(
+          (key) => after[key] && stableJson(after[key]) !== stableJson(before[key]),
+        ) ||
+        (change.table === "agent_configs" &&
+          addsMusicDjFolderPath(change.beforeRaw?.settings, change.afterRaw?.settings))
+      ) {
+        issues.push({
+          level: "error",
+          table: change.table,
+          id: change.id,
+          message:
+            "Professor Mari cannot set the Discord mirror, translator or haptics addresses and keys, or a music folder. The user enters them in Chat Settings.",
+        });
+      }
     }
 
     const validation = await this.validateTouchedRows(changes, issues);
@@ -9866,7 +10093,7 @@ export class MariDbService {
       }
       addCharacterDataShapeIssues(change.table, row, change.id, issues);
       if (change.table === "agent_configs") this.validateAgentConfigRow(row, change.id, issues, change.beforeRaw);
-      if (change.table === "custom_tools") this.validateCustomToolRow(row, change.id, issues);
+      if (change.table === "custom_tools") this.validateCustomToolRow(row, change.id, issues, change.beforeRaw);
     }
 
     for (const change of changes) {

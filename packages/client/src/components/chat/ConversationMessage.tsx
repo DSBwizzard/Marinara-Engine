@@ -22,6 +22,7 @@ import { useUIStore, type ConversationMessageStyle } from "../../stores/ui.store
 import { cn, copyToClipboard, getAvatarCropStyle } from "../../lib/utils";
 import { normalizeAvatarCrop } from "@marinara-engine/shared";
 import { resolveMessageMacros } from "../../lib/chat-macros";
+import { readChatVariables } from "../../lib/state-editor/chat-variables-editor-source";
 import { useTranslate } from "../../hooks/use-translate";
 import { useApplyRegex } from "../../hooks/use-apply-regex";
 import { api } from "../../lib/api-client";
@@ -114,7 +115,7 @@ interface ConversationMessageProps {
   replyCheckup?: ReactNode;
   onSetActiveSwipe?: (messageId: string, index: number) => void;
   onToggleHiddenFromAI?: (messageId: string, current: boolean) => void;
-  onPeekPrompt?: () => void;
+  onPeekPrompt?: (messageId: string) => void;
   onBranch?: (messageId: string) => void;
   isLastAssistantMessage?: boolean;
   characterMap?: CharacterMap;
@@ -208,6 +209,7 @@ export const ConversationMessage = memo(function ConversationMessage({
   const activeChatMetadata = useChatStore((s) => s.activeChat?.metadata);
   const presetVariables = useMessagePresetVariables(`${message.id}:${message.activeSwipeIndex ?? 0}`);
   const scopedRegexMode = useMemo(() => parseChatMetadata(activeChatMetadata).scopedRegexMode, [activeChatMetadata]);
+  const chatVariables = useMemo(() => readChatVariables(activeChatMetadata), [activeChatMetadata]);
   const { applyToAIOutput } = useApplyRegex();
 
   // ── Translation ──
@@ -361,6 +363,7 @@ export const ConversationMessage = memo(function ConversationMessage({
   const macroContext = useMemo(
     () => ({
       variables: presetVariables,
+      chatVariables,
       userName: macroUserName,
       persona: {
         name: macroUserName,
@@ -372,12 +375,15 @@ export const ConversationMessage = memo(function ConversationMessage({
       },
       primaryCharacter: primaryCharInfo ?? { name: displayName },
       characters: scopedCharacterMap
-        ? Array.from(scopedCharacterMap.values())
+        ? Array.from(scopedCharacterMap, ([id, character]) => ({ ...character, id }))
         : displayName
           ? [{ name: displayName }]
           : [],
+      inactiveCharacterIds: parseChatMetadata(activeChatMetadata).inactiveCharacterIds,
     }),
     [
+      activeChatMetadata,
+      chatVariables,
       displayName,
       macroUserName,
       presetVariables,
@@ -959,7 +965,7 @@ export const ConversationMessage = memo(function ConversationMessage({
     onSetActiveSwipe: handleSetActiveSwipe,
     onRegenerate,
     onToggleHiddenFromAI,
-    onPeekPrompt,
+    onPeekPrompt: onPeekPrompt ? () => onPeekPrompt(message.id) : undefined,
     onDelete,
     onShowGenerationReplay: () => setShowGenerationReplay(true),
     onShowThinking: () => setShowThinking(true),
@@ -1264,7 +1270,7 @@ export const ConversationMessage = memo(function ConversationMessage({
               onToggleHiddenFromAI={
                 onToggleHiddenFromAI ? () => onToggleHiddenFromAI(message.id, isHiddenFromAI) : undefined
               }
-              onPeekPrompt={onPeekPrompt}
+              onPeekPrompt={onPeekPrompt ? () => onPeekPrompt(message.id) : undefined}
               onDelete={onDelete ? () => onDelete(message.id) : undefined}
               onShowGenerationReplay={() => setShowGenerationReplay(true)}
               onShowThinking={() => setShowThinking(true)}

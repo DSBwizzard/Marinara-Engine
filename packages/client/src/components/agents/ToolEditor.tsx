@@ -13,7 +13,6 @@ import {
   type CustomToolRow,
 } from "../../hooks/use-custom-tools";
 import {
-  ArrowLeft,
   Save,
   Wrench,
   Check,
@@ -30,11 +29,15 @@ import {
   KeyRound,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { formatFirstApiValidationIssue } from "../../lib/api-client";
+import { buildCustomToolPatch } from "../../lib/custom-tool-transfer";
 import { downloadJsonFile, sanitizeExportFilenamePart } from "../../lib/download-json";
 import { HelpTooltip } from "../ui/HelpTooltip";
 import { SettingsSwitch } from "../panels/settings/SettingControls";
 import { createFolderEntry } from "@marinara-engine/shared";
 import { useTranslation as useUiTranslation } from "react-i18next";
+import { SurfaceBackButton } from "../ui/SurfaceBackButton";
+import { SurfaceCloseButton } from "../ui/SurfaceCloseButton";
 
 const EXEC_TYPES = [
   { value: "static", label: "Static Result", icon: FileText, description: "Returns a fixed string when called." },
@@ -167,31 +170,6 @@ export function ToolEditor() {
     if (!toolDetailId) return false;
     setSaveError(null);
 
-    if (!localName.trim()) {
-      setSaveError("Tool name is required.");
-      return false;
-    }
-    if (!/^[a-z][a-z0-9_]*$/.test(localName)) {
-      setSaveError("Tool name must be lowercase snake_case (e.g. my_tool).");
-      return false;
-    }
-    if (!localDesc.trim()) {
-      setSaveError("Description is required.");
-      return false;
-    }
-    if (localExecType === "script" && !scriptToolsEnabled) {
-      setSaveError(scriptToolsDisabledMessage);
-      return false;
-    }
-    if (localExecType === "webhook" && !localWebhookUrl.trim()) {
-      setSaveError("Webhook URL is required.");
-      return false;
-    }
-    if (localExecType === "script" && !localScriptBody.trim()) {
-      setSaveError("Script body is required.");
-      return false;
-    }
-
     const payload = {
       name: localName,
       description: localDesc,
@@ -203,10 +181,39 @@ export function ToolEditor() {
       includeHiddenContext: localIncludeHiddenContext,
       enabled: currentEnabled,
     };
+    // An existing tool saves only what changed, and only that is checked: a value stored by an import or by Professor
+    // Mari that the editor would reject never blocks an unrelated edit, such as a toggle.
+    const body = dbTool ? buildCustomToolPatch(dbTool, payload) : payload;
+    const sends = (field: keyof typeof payload) => field in body;
+
+    if (sends("name") && !localName.trim()) {
+      setSaveError("Tool name is required.");
+      return false;
+    }
+    if (sends("name") && !/^[a-z][a-z0-9_]*$/.test(localName)) {
+      setSaveError("Tool name must be lowercase snake_case (e.g. my_tool).");
+      return false;
+    }
+    if (sends("description") && !localDesc.trim()) {
+      setSaveError("Description is required.");
+      return false;
+    }
+    if (localExecType === "script" && !scriptToolsEnabled) {
+      setSaveError(scriptToolsDisabledMessage);
+      return false;
+    }
+    if (localExecType === "webhook" && (sends("webhookUrl") || sends("executionType")) && !localWebhookUrl.trim()) {
+      setSaveError("Webhook URL is required.");
+      return false;
+    }
+    if (localExecType === "script" && (sends("scriptBody") || sends("executionType")) && !localScriptBody.trim()) {
+      setSaveError("Script body is required.");
+      return false;
+    }
 
     try {
       if (dbTool) {
-        await updateTool.mutateAsync({ id: dbTool.id, ...payload });
+        await updateTool.mutateAsync({ id: dbTool.id, ...body });
       } else {
         const created = (await createTool.mutateAsync(payload)) as { id?: string } | undefined;
         if (created?.id) openToolDetail(created.id);
@@ -216,7 +223,7 @@ export function ToolEditor() {
       setTimeout(() => setSavedFlash(false), 1500);
       return true;
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "Failed to save tool");
+      setSaveError(formatFirstApiValidationIssue(err, "Failed to save tool"));
       return false;
     }
   }, [
@@ -328,14 +335,7 @@ export function ToolEditor() {
     <div className="mari-editor-shell mari-editor-legacy-bridge flex flex-1 flex-col overflow-hidden">
       {/* ── Header ── */}
       <div className="mari-editor-header">
-        <button
-          type="button"
-          onClick={handleClose}
-          aria-label={localizeUi("ui.agents.tooleditor.backToTools")}
-          className="mari-editor-action inline-flex"
-        >
-          <ArrowLeft size="1.125rem" />
-        </button>
+        <SurfaceBackButton onClick={handleClose} />
         <div className="mari-editor-icon-tile">
           <Wrench size="1.125rem" className="max-md:!h-[0.875rem] max-md:!w-[0.875rem]" />
         </div>
@@ -348,7 +348,7 @@ export function ToolEditor() {
           className="mari-editor-title-input min-w-0 flex-1 font-mono placeholder:text-[var(--marinara-editor-muted)]"
           placeholder={localizeUi("ui.agents.tooleditor.toolName")}
         />
-        <div className="mari-editor-actions flex max-md:w-full max-md:justify-end max-md:border-t max-md:border-[var(--marinara-editor-divider)] max-md:pt-2">
+        <div className="mari-editor-actions flex max-md:order-2 max-md:w-full max-md:justify-end max-md:border-t max-md:border-[var(--marinara-editor-divider)] max-md:pt-2">
           {saveError && (
             <span className="mari-editor-status mr-2 text-red-400">
               <AlertCircle size="0.6875rem" /> {localizeUi("ui.agents.tooleditor.error")}
@@ -394,6 +394,7 @@ export function ToolEditor() {
             </button>
           )}
         </div>
+        <SurfaceCloseButton dividerClassName="max-md:hidden" />
       </div>
 
       {/* Unsaved warning */}

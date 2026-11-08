@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { LOCAL_SIDECAR_CONNECTION_ID } from "@marinara-engine/shared";
 import { mockLoopbackAccess, seedUIState } from "./ui-state-fixture.js";
 import { SETTINGS_SEARCHABLE_CONTROLS } from "../packages/client/src/lib/settings-registry.js";
 
@@ -49,11 +50,14 @@ test.beforeEach(async ({ page }) => {
     rightPanelOpen: true,
     rightPanel: "settings",
     settingsTab: "general",
-    commandCenterMariEnabled: true,
     omnibarAsideEnabled: false,
   });
   await page.addInitScript((value) => localStorage.setItem("marinara:whats-new:seen-version", value), version);
   await page.route("**/api/app-settings/ui", (route) => route.fulfill({ json: { value: "" } }));
+  await page.route("**/api/connection-accounts", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/app-settings/feature-model-connections", (route) =>
+    route.fulfill({ json: { mariConnectionId: "language", omnibarAsideConnectionId: LOCAL_SIDECAR_CONNECTION_ID } }),
+  );
   await page.route("**/api/connections", (route) =>
     route.fulfill({
       json: [
@@ -116,12 +120,14 @@ test("Edits are shared through General, Search and Mari and inline Tab leaves th
   await closeSheet(page);
   const quick = inline.locator("#settings-control-quick-answers input");
   await quick.setChecked(true);
-  const model = inline.locator("#settings-control-quick-answer-model select");
-  await expect(model.locator("option")).toHaveText([
-    "Same as Prof. Mari (Language fixture)",
-    "Local model (not set up)",
-    "Language fixture",
-  ]);
+  const model = inline.locator("#settings-control-quick-answer-model button[aria-haspopup='dialog']");
+  await expect(model).toBeEnabled();
+  await model.click();
+  const picker = page.getByRole("dialog", { name: "Model for Search", exact: true });
+  await expect(picker).toBeVisible();
+  await expect(picker.getByText("Same as Prof. Mari (Language fixture)", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
   await quick.setChecked(false);
   await page.getByRole("button", { name: "All settings", exact: true }).focus();
   await page.keyboard.press("Tab");

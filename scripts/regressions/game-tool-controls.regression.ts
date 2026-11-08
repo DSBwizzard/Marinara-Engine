@@ -150,10 +150,10 @@ async function* narrator(messages: ChatMessage[], options: ChatOptions): AsyncGe
     "a separately planned narrator cannot emit textual tool calls",
   );
   if (expectedPrefill) {
-    assert.equal(messages.at(-1)?.role, "assistant");
+    assert.equal(messages.at(-1)?.role, "user");
     assert.equal(
       messages.at(-1)?.content,
-      expectedPrefill.trimEnd(),
+      (singleUser ? "[USER]\n" : "") + expectedPrefill.trimEnd(),
       "tool results precede the original assistant prefill",
     );
     assert.match(messages.at(-2)!.content, /separate tool-planning pass/);
@@ -352,7 +352,12 @@ try {
       connectionId: connection.id,
       promptPresetId: null,
     }))!;
-    await chats.patchMetadata(chat.id, { enableAgents: false, enableTools: false, gameGmToolConnectionId: planner.id });
+    await chats.patchMetadata(chat.id, {
+      enableAgents: false,
+      enableTools: false,
+      gameGmToolConnectionId: planner.id,
+      gameOneRequestDice: false,
+    });
     for (const noCalls of [false, true]) {
       emptyPlan = noCalls;
       expectPlan = true;
@@ -464,7 +469,7 @@ try {
     maxContext: 32768,
     treatAsLocalEndpoint: true,
   });
-  for (const variant of ["prefill", "single", "no-finish", "empty", "continue"] as const) {
+  for (const variant of ["prefill", "single-prefill", "single", "no-finish", "empty", "continue"] as const) {
     const chat = (await chats.create({
       name: variant,
       mode: "game",
@@ -472,14 +477,15 @@ try {
       connectionId: dedicatedNarrator.id,
       promptPresetId: null,
     }))!;
-    expectedPrefill = variant === "prefill" ? "The gate: " : "";
-    singleUser = variant === "single";
+    expectedPrefill = variant === "prefill" || variant === "single-prefill" ? "The gate: " : "";
+    singleUser = variant === "single" || variant === "single-prefill";
     continueTurn = variant === "continue";
     omitFinishReason = variant === "no-finish" || variant === "empty";
     emptyNarrator = variant === "empty";
     expectPlan = !continueTurn;
     emptyPlan = false;
     await chats.patchMetadata(chat.id, {
+      gameOneRequestDice: false,
       enableAgents: false,
       enableTools: false,
       gameGmToolConnectionId: planner.id,
@@ -537,6 +543,16 @@ try {
     'The attack is resolved. [skill_check: skill="Coincidence" dc="2" dice="2d2"] [dice: d1]',
   ]) {
     Math.random = nativeDraft.includes("Coincidence") ? () => 0 : originalRandom;
+    // The check's dice come from the shared secure roller (#8489): pin that draw to its lowest face too.
+    if (nativeDraft.includes("Coincidence")) {
+      Object.defineProperty(globalThis.crypto, "getRandomValues", {
+        value: <T extends ArrayBufferView>(array: T) => ((array as unknown as Uint32Array).fill(0), array),
+        configurable: true,
+        writable: true,
+      });
+    } else {
+      Reflect.deleteProperty(globalThis.crypto, "getRandomValues");
+    }
     const chat = (await chats.create({
       name: "Native and text rolls",
       mode: "game",
@@ -544,7 +560,7 @@ try {
       connectionId: nativeConnection.id,
       promptPresetId: null,
     }))!;
-    await chats.patchMetadata(chat.id, { enableAgents: false, enableTools: false });
+    await chats.patchMetadata(chat.id, { enableAgents: false, enableTools: false, gameOneRequestDice: false });
     await chats.createMessage({ chatId: chat.id, role: "user", content: "Attack and roll damage." });
     order.length = 0;
     const response = await app.inject({ method: "POST", url: "/api/generate/", payload: { chatId: chat.id } });
@@ -563,6 +579,7 @@ try {
     );
   }
   Math.random = originalRandom;
+  Reflect.deleteProperty(globalThis.crypto, "getRandomValues");
   nativeDraft = "";
 
   // A tool round's thinking is not the final reply's: an empty, finished reply after it must not
@@ -581,7 +598,7 @@ try {
     connectionId: thinkingConnection.id,
     promptPresetId: null,
   }))!;
-  await chats.patchMetadata(thinkingChat.id, { enableAgents: false, enableTools: false });
+  await chats.patchMetadata(thinkingChat.id, { enableAgents: false, enableTools: false, gameOneRequestDice: false });
   await chats.createMessage({ chatId: thinkingChat.id, role: "user", content: "Pick the lock." });
   order.length = 0;
   const thinkingResponse = await app.inject({
@@ -635,6 +652,7 @@ try {
   // Use a normal text-only connection; the package table is the only boundary stub.
   await connections.update(dedicatedNarrator.id, { treatAsLocalEndpoint: false });
   await chats.patchMetadata(refusalChat.id, {
+    gameOneRequestDice: false,
     enableAgents: false,
     enableTools: false,
     gameExperienceId: "pixelforge",

@@ -17,7 +17,6 @@ import type { FastifyRequest, FastifyReply } from "fastify";
 import { readFileSync } from "node:fs";
 import os, { networkInterfaces } from "node:os";
 import {
-  getAdminSecret,
   getDockerBypassMode,
   getIpAllowlist,
   getTailscaleBypassMode,
@@ -30,7 +29,7 @@ import {
   isUnauthenticatedRemoteAllowed,
 } from "../config/runtime-config.js";
 import { logger } from "../lib/logger.js";
-import { getLoginConfig, setProxyLogsVisitorsIn } from "../config/login-credential.js";
+import { getAdminSecretSource, getLoginConfig, setProxyLogsVisitorsIn } from "../config/login-credential.js";
 import { evaluateAccessPolicy, isForwardedLoopbackPeer, type AccessFacts, type AccessPolicy } from "./access-policy.js";
 import { firstHeader, parseRequestHostname } from "./host-validation.js";
 import { recordRefusal } from "./refused-devices.js";
@@ -688,7 +687,7 @@ function getAccessConfig(): AccessFacts["config"] {
     basicAuthConfigured: getLoginConfig() !== null,
     ipAllowlistConfigured: getIpAllowlist() !== null,
     trustedAuthProxyConfigured: getTrustedAuthProxies().length > 0,
-    adminSecretConfigured: Boolean(getAdminSecret()),
+    adminSecretConfigured: getAdminSecretSource() !== null,
     loopbackProxyAuthRequired: isLoopbackProxyAuthRequired(),
     dockerProxyAuthRequired: isDockerProxyAuthRequired(),
     tailscaleMode: getTailscaleBypassMode(),
@@ -699,6 +698,20 @@ function getAccessConfig(): AccessFacts["config"] {
 }
 
 export type PasswordlessPeer = "internet" | "privateNetwork" | "allowlist" | "tailscale" | "docker" | "proxy";
+
+/** Startup warning for Docker gateway trust: the server cannot see how the host publishes the port. */
+export function dockerTrustWarning(peers: PasswordlessPeer[]): string | null {
+  if (!peers.includes("docker")) return null;
+  // BYPASS_AUTH_DOCKER=true keeps the trust even with a login, so "set a login" would be wrong advice.
+  if (getDockerBypassMode() === "enabled") {
+    // Without a login, auto mode keeps the trust after the flag is gone, so both steps are needed.
+    const remedy = getAccessConfig().basicAuthConfigured
+      ? "remove BYPASS_AUTH_DOCKER=true"
+      : "remove BYPASS_AUTH_DOCKER=true and set a login";
+    return `[access] BYPASS_AUTH_DOCKER=true makes Marinara trust the Docker gateway, even after you set a login. On Docker Desktop, OrbStack and rootless Docker, every device that reaches a published port arrives from that gateway. Keep the port on 127.0.0.1 or ${remedy} before you publish it to your network.`;
+  }
+  return "[access] Marinara trusts the Docker gateway without a login. On Docker Desktop, OrbStack and rootless Docker, every device that reaches a published port arrives from that gateway. Keep the port on 127.0.0.1 (the default Compose setup) or set a login before you publish it to your network.";
+}
 
 /** True when a bind address is loopback only, so other devices reach it only through a local proxy. */
 export function isLoopbackBind(host: string): boolean {

@@ -11,10 +11,27 @@ import { createConnectionsStorage } from "../storage/connections.storage.js";
 
 const SERVICE_KEY = "long-term-memory:runtime";
 const MAX_RECALL_CHARACTERS = 100_000;
+// ponytail: a fixed cap keeps a long package instruction from crowding out the scene; size it from the summary
+// request's input budget if packages need more.
+const MAX_SUMMARY_INSTRUCTION_CHARACTERS = 4_000;
+// ponytail: a fixed few-second cap keeps a slow package from holding the branch response; make it a setting if a
+// package legitimately needs longer.
+const CHAT_BRANCHED_TIMEOUT_MS = 3_000;
 
 export type LongTermMemoryRecallReceipt = unknown;
 
 export interface LongTermMemoryRuntimeService {
+  /**
+   * Optional (Capability API 1.391). One paragraph the Engine appends to Advanced Memory's scene summary request;
+   * the reply's "memory" string is stored untouched. No method or `null` leaves the request unchanged.
+   */
+  summaryMemoryInstruction?(): string | null;
+  /**
+   * Optional (Capability API 1.817). Awaited once after a chat branch has been fully copied (messages, metadata and
+   * snapshots) and before the branch is returned, so a package can fix up the copy before the first read. Errors
+   * and a call slower than a few seconds are logged and ignored; the branch is returned either way.
+   */
+  chatBranched?(input: { chatId: string; parentChatId: string }): Promise<void>;
   /** Optional for older packages. The package owns freshness checks, locking and rebuilding. */
   refresh?(input: { signal: AbortSignal }): Promise<{ status: "refreshed" | "deferred" }>;
   recall(input: {
@@ -34,6 +51,22 @@ export interface LongTermMemoryRuntimeService {
 
 function runtimeService() {
   return getCapabilityService<LongTermMemoryRuntimeService>(SERVICE_KEY);
+}
+
+/** A chat can still list the package after it is uninstalled; built-in recall then stays in charge. */
+export function longTermMemoryRuntimeAvailable(): boolean {
+  return runtimeService() !== null;
+}
+
+/** The package's instruction for Advanced Memory's scene summary block, or null when it offers none. */
+export function longTermMemorySummaryInstruction(): string | null {
+  try {
+    const text = runtimeService()?.summaryMemoryInstruction?.();
+    return typeof text === "string" && text.trim() ? text.trim().slice(0, MAX_SUMMARY_INSTRUCTION_CHARACTERS) : null;
+  } catch (error) {
+    logger.warn(error, "Long-term memory summary instruction failed; Advanced Memory summarizes without it");
+    return null;
+  }
 }
 
 async function embeddingConfiguration(db: DB): Promise<string | null> {
@@ -144,5 +177,18 @@ export async function recordLongTermMemoryPromptAccepted(
     await withLongTermMemoryRuntimeTimeout(getAgentCallTimeoutMs(), () => service.recordPromptAccepted(input));
   } catch (error) {
     logger.warn(error, "Long-term memory prompt accounting failed");
+  }
+}
+
+/** Tell the package a branch now exists. Never throws and never holds the branch response past the cap. */
+export async function notifyLongTermMemoryChatBranched(
+  input: Parameters<NonNullable<LongTermMemoryRuntimeService["chatBranched"]>>[0],
+): Promise<void> {
+  try {
+    const service = runtimeService();
+    if (typeof service?.chatBranched !== "function") return;
+    await withLongTermMemoryRuntimeTimeout(CHAT_BRANCHED_TIMEOUT_MS, () => service.chatBranched!(input));
+  } catch (error) {
+    logger.warn(error, "Long-term memory chat-branched notice failed; the branch is returned anyway");
   }
 }

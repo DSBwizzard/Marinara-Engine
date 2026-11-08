@@ -1,4 +1,5 @@
 import { allowsDefaultChatModel } from "../../services/llm/local-context-limit.js";
+import { applyChatModelOverride, readChatModelOverride } from "../../services/generation/connection-resolution.js";
 import type { FastifyInstance } from "fastify";
 import { randomUUID } from "crypto";
 import { logger, logDebugOverride } from "../../lib/logger.js";
@@ -188,6 +189,7 @@ import { storedContentForTextlessScanEntries } from "../../services/lorebook/lor
 import { createCustomToolsStorage } from "../../services/storage/custom-tools.storage.js";
 import { syncGameMapMetaPartyPosition } from "../../services/game/map-position.service.js";
 import {
+  agentCurrentLocationFromProjection,
   formatOwnerSpatialBreadcrumb,
   omitAuthoritativeGameLocation,
   projectGameSnapshotLocation,
@@ -205,6 +207,7 @@ import {
   isMessageHiddenFromAI,
   parseExtra,
   parseGameStateRow,
+  parseJsonField,
   parseSnapshotPlayerStats,
   preserveTrackerCharacterUiFields,
   resolveActiveCharacterIds,
@@ -1050,7 +1053,6 @@ async function buildRetryAgentContext(args: {
       description: cardPromptText(charData.description),
       personality: cardPromptText(charData.personality) || undefined,
       scenario: cardPromptText(charData.scenario) || undefined,
-      creatorNotes: cardPromptText(charData.creator_notes) || undefined,
       systemPrompt: cardPromptText(charData.system_prompt) || undefined,
       backstory: cardPromptText(extensions.backstory ?? charData.backstory) || undefined,
       appearance: cardPromptText(extensions.appearance ?? charData.appearance) || undefined,
@@ -1076,8 +1078,21 @@ async function buildRetryAgentContext(args: {
       : characterIds;
   const initialMacroVariables = normalizeChatMacroVariables(chatMeta.macroVariables);
   const retryMacroVariables = { ...initialMacroVariables };
+  const promptWorldState = historicalGameStateAnchor
+    ? await gameStateStore.getByChatAndMessage(
+        chatId,
+        historicalGameStateAnchor.messageId,
+        historicalGameStateAnchor.swipeIndex,
+      )
+    : useLatestGameStateFallback
+      ? await gameStateStore.getForGeneration(chatId, {
+          preferLatestVisible: true,
+          visibleAnchor: lastAssistant ? resolveVisibleGameStateAnchor([lastAssistant]) : null,
+        })
+      : null;
   const promptMacroContext = await buildPromptMacroContext({
     db,
+    worldState: promptWorldState,
     characterIds,
     personaName: personaContext.personaName,
     personaDescription: personaContext.personaDescription,
@@ -1111,7 +1126,6 @@ async function buildRetryAgentContext(args: {
     character.description = resolveCharacterPromptText(character.description) ?? "";
     character.personality = resolveCharacterPromptText(character.personality);
     character.scenario = resolveCharacterPromptText(character.scenario);
-    character.creatorNotes = resolveCharacterPromptText(character.creatorNotes);
     character.systemPrompt = resolveCharacterPromptText(character.systemPrompt);
     character.backstory = resolveCharacterPromptText(character.backstory);
     character.appearance = resolveCharacterPromptText(character.appearance);
@@ -1327,7 +1341,12 @@ async function buildRetryAgentContext(args: {
         typeof lastAssistant?.id === "string" ? lastAssistant.id : undefined,
       ),
     gameState: null,
+    currentLocation: agentCurrentLocationFromProjection(retryOwnerSpatialProjection),
     characters: charInfo,
+    chatCharacters: allCharacterIds.flatMap((id) => {
+      const profile = historyMacroProfilesById.get(id);
+      return profile ? [{ id, name: profile.name, active: characterIds.includes(id) }] : [];
+    }),
     characterTrackerHistory: characterTrackerHistory as unknown as AgentContext["characterTrackerHistory"],
     persona: buildRetryAgentPersona(
       {
@@ -1810,6 +1829,7 @@ export async function resolveRetryAgents(args: {
   const { agentTypes, chat, conns, agentsStore, agentPromptTemplateIds, activeMusicPlayerSource, onFallback } = args;
   const chatMode = ((chat as { mode?: ChatMode }).mode ?? "conversation") as ChatMode;
   const chatMeta = parseExtra((chat as { metadata?: unknown }).metadata);
+  const chatCharacterIds = parseJsonField<string[]>((chat as { characterIds?: unknown }).characterIds, []);
   const agentPromptTemplateSelections = {
     ...normalizeAgentPromptTemplateSelectionMap(chatMeta.agentPromptTemplateIds),
     ...normalizeAgentPromptTemplateSelectionMap(agentPromptTemplateIds),
@@ -1968,7 +1988,11 @@ export async function resolveRetryAgents(args: {
     let connId =
       typeof chat.connectionId === "string" && chat.connectionId.trim()
         ? chat.connectionId.trim()
-        : gameSceneConnectionId || setupSceneConnectionId || defaultAgentConn?.id || null;
+        : gameSceneConnectionId ||
+          setupSceneConnectionId ||
+          defaultAgentConn?.id ||
+          (await conns.getDefault())?.id ||
+          null;
 
     if (!connId) {
       return {
@@ -1994,7 +2018,11 @@ export async function resolveRetryAgents(args: {
       return { entry: null, unavailableReason: "the configured fallback connection was deleted" };
     }
 
-    return resolveStoredRetryConnection(null, fallbackConn);
+    // Agents on the chat's own Model use the chat's catalog pick, as in generation.
+    return resolveStoredRetryConnection(
+      null,
+      connId === chat.connectionId ? applyChatModelOverride(fallbackConn, readChatModelOverride(chat)) : fallbackConn,
+    );
   };
   const fallbackConnection = await resolveFallbackRetryConnection();
   const retryAgentConnectionCache = new Map<string, RetryAgentConnectionResolution>();
@@ -2162,6 +2190,7 @@ export async function resolveRetryAgents(args: {
       settings: cfg.settings,
       activeMusicPlayerSource,
       chatMetadata: chatMeta,
+      chatCharacterIds,
     });
     const selectedPromptTemplate = resolveAgentPromptTemplate({
       promptTemplate: normalizeProseGuardianPromptTemplate(cfg.type as string, cfg.promptTemplate),
@@ -2254,6 +2283,7 @@ export async function resolveRetryAgents(args: {
       settings: undefined,
       activeMusicPlayerSource,
       chatMetadata: chatMeta,
+      chatCharacterIds,
     });
     const selectedPromptTemplate = resolveAgentPromptTemplate({
       promptTemplate: "",
@@ -4458,8 +4488,9 @@ async function applyRetryResultEffects(args: {
                 agentType: result.agentType,
                 agentName: illustratorFailureName,
                 retryTarget: "illustration",
+                code: "image_connection_missing",
                 error:
-                  "No image generation connection is set on this agent or under Settings -> Connections -> Defaults -> Images. Choose one there, or assign one in the agent's settings.",
+                  "No image model is set for this agent or as the Images default in the Connections sidebar. Pick one there or in the agent's settings.",
               },
             });
           }

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { SeasonalThemeId } from "../../lib/seasonal-themes";
 import { useUIStore } from "../../stores/ui.store";
 import { Modal } from "../ui/Modal";
+import { SHEET_BUTTON_PRIMARY, SHEET_BUTTON_SECONDARY } from "../ui/neutral-surface-styles";
 
 const GREETINGS: Record<SeasonalThemeId, { title: string; intro: string; details: string; art: string; bat: string }> =
   {
@@ -12,6 +13,20 @@ const GREETINGS: Record<SeasonalThemeId, { title: string; intro: string; details
       details: "seasonalThemes.halloween.greetingDetails",
       art: "/seasonal/halloween/pumpkin.webp",
       bat: "/seasonal/halloween/bat.webp",
+    },
+    newyearseve: {
+      title: "seasonalThemes.newyearseve.greetingTitle",
+      intro: "seasonalThemes.newyearseve.greetingIntro",
+      details: "seasonalThemes.newyearseve.greetingDetails",
+      art: "/seasonal/newyearseve/greeting.webp",
+      bat: "/seasonal/newyearseve/sky.webp",
+    },
+    newyearsday: {
+      title: "seasonalThemes.newyearsday.greetingTitle",
+      intro: "seasonalThemes.newyearsday.greetingIntro",
+      details: "seasonalThemes.newyearsday.greetingDetails",
+      art: "/seasonal/newyearsday/greeting.webp",
+      bat: "/seasonal/newyearsday/sky.webp",
     },
   };
 
@@ -37,18 +52,21 @@ export function SeasonalGreetingModal({
   const settingsSyncReady = useUIStore((state) => state.settingsSyncReady);
   const [open, setOpen] = useState(false);
   const keepRef = useRef<HTMLButtonElement>(null);
+  const openedFor = useRef<SeasonalThemeId | null>(null);
   const greeting = themeId ? GREETINGS[themeId] : null;
 
   useEffect(() => {
     if (!themeId || !pending || open || !presentationAllowed || !hasCompletedOnboarding || !settingsSyncReady) return;
     // Recorded on presentation, so closing the app without a choice cannot bring it back this year.
     onShown();
+    openedFor.current = themeId;
     setOpen(true);
   }, [hasCompletedOnboarding, onShown, open, pending, presentationAllowed, settingsSyncReady, themeId]);
 
-  // Turning seasonal themes off in Settings while this is open closes it too.
+  // Turning seasonal themes off in Settings, or the next theme starting (the party ends at 04:00), closes it too,
+  // so it never shows or turns off a theme it did not open for. A new theme then gets its own greeting.
   useEffect(() => {
-    if (!themeId) setOpen(false);
+    if (themeId !== openedFor.current) setOpen(false);
   }, [themeId]);
 
   useEffect(() => {
@@ -63,7 +81,22 @@ export function SeasonalGreetingModal({
   };
 
   return (
-    <Modal open={open} onClose={() => setOpen(false)} title={t(greeting.title)} initialFocusRef={keepRef}>
+    <Modal
+      open={open}
+      onClose={() => setOpen(false)}
+      title={t(greeting.title)}
+      initialFocusRef={keepRef}
+      footer={
+        <>
+          <button ref={keepRef} type="button" onClick={() => setOpen(false)} className={SHEET_BUTTON_PRIMARY}>
+            {t("seasonalThemes.greeting.keep")}
+          </button>
+          <button type="button" onClick={turnOff} className={SHEET_BUTTON_SECONDARY}>
+            {t("seasonalThemes.greeting.turnOffThemes")}
+          </button>
+        </>
+      }
+    >
       <div data-component="SeasonalGreetingModal" data-seasonal-greeting={themeId} className="space-y-4">
         <div aria-hidden="true" className="relative mx-auto h-28 w-full max-w-xs">
           <img
@@ -76,23 +109,6 @@ export function SeasonalGreetingModal({
         </div>
         <p className="text-sm leading-6 text-[var(--marinara-chat-chrome-panel-title)]">{t(greeting.intro)}</p>
         <p className="text-sm leading-6 text-[var(--marinara-chat-chrome-panel-text)]">{t(greeting.details)}</p>
-        <div className="flex flex-col-reverse gap-2 border-t border-[var(--marinara-chat-chrome-panel-divider)] pt-3 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            onClick={turnOff}
-            className="mari-chrome-control min-h-10 justify-center px-4 py-2 text-sm"
-          >
-            {t("seasonalThemes.greeting.turnOff")}
-          </button>
-          <button
-            ref={keepRef}
-            type="button"
-            onClick={() => setOpen(false)}
-            className="mari-chrome-control mari-chrome-control--primary min-h-10 justify-center px-5 py-2 text-sm"
-          >
-            {t("seasonalThemes.greeting.keep")}
-          </button>
-        </div>
       </div>
     </Modal>
   );

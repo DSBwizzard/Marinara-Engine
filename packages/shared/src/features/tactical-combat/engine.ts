@@ -133,6 +133,8 @@ export function createTacticalCombat(
     made?: TacticalMadeBattlefield;
     /** One unit at a time in a rolled order (combat C6c); by side when absent. */
     turnOrder?: TacticalTurnOrder;
+    /** Columns off a generated small/medium/large board (Classic Marinara: MARINARA_BOARD_NARROWING). */
+    narrow?: number;
   },
 ): TacticalCombatState {
   const difficulty = normalizeGameDifficulty(opts.difficulty);
@@ -161,7 +163,7 @@ export function createTacticalCombat(
   const setupRng = deterministicRng(seed, 0);
   const generated = opts.made
     ? madeTacticalBattlefield(opts.made)
-    : generateTacticalBattlefield(units.length, setupRng, environment, opts.battlefield);
+    : generateTacticalBattlefield(units.length, setupRng, environment, opts.battlefield, opts.narrow ?? 0);
   if (!generated.ok) throw new Error(generated.error);
   const { grid } = generated;
   if (!placeSpawns(grid, units, formation, setupRng, generated.protectedTiles)) {
@@ -583,6 +585,8 @@ function canCounter(state: TacticalCombatState, attacker: TacticalUnit, defender
 }
 
 function skillReady(unit: TacticalUnit, skill: CombatSkill): boolean {
+  // A Classic Marinara skill says itself when it can't be used (stamina, cooldown, once a fight).
+  if (skill.unavailable) return false;
   const cd = unit.skillCooldowns[skill.name] ?? 0;
   return cd <= 0 && (skill.slotLevel ? (unit.spellSlots?.[String(skill.slotLevel)] ?? 0) > 0 : unit.mp >= skill.mpCost);
 }
@@ -962,7 +966,10 @@ export function validateTacticalUnitAction(
         // A unit aiming at itself is where it will stand, not where it stood.
         const at = target.id === unit.id ? fromTile : target;
         const d = manhattan(fromTile, at);
-        if (d > (skill.range ?? 2)) return { ok: false, error: `${target.name} is out of support range.` };
+        // A debuff reaches as far as the unit's attacks (Sonnet panel r6: a Marksman's Mark Prey and Tame
+        // stopped at 2 tiles while its bow reached 3); help for friends stays at 2.
+        const reach = skill.range ?? (wantAlly ? 2 : Math.max(unit.attackRange.max, 2));
+        if (d > reach) return { ok: false, error: `${target.name} is out of ${wantAlly ? "support" : "skill"} range.` };
         if (!hasLineOfSight(next.grid, fromTile, at)) return { ok: false, error: `${target.name} is out of sight.` };
       }
       break;
@@ -1019,6 +1026,14 @@ export function applyAction(state: TacticalCombatState, action: TacticalAction):
   if (!unit) return { ok: false, error: `Unknown unit: ${action.unitId}` };
   if (unit.hp <= 0) return { ok: false, error: `${unit.name} is defeated.` };
   if (unit.side !== "party") return { ok: false, error: "You can only command party units." };
+  if (action.type === "orders") {
+    const charge = action.orders?.protectId ? next.units.find((one) => one.id === action.orders!.protectId) : undefined;
+    if (action.orders?.protectId && (!charge || charge.side !== "party" || charge.id === unit.id))
+      return { ok: false, error: "A companion protects somebody else of the party." };
+    if (action.orders) unit.orders = action.orders;
+    else delete unit.orders;
+    return { ok: true, state: next, events };
+  }
   if (unit.hasActed) return { ok: false, error: `${unit.name} has already acted this turn.` };
   if (next.initiative && action.type !== "control") {
     const current = currentTacticalActor(next);

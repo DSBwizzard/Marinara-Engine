@@ -4,11 +4,17 @@ import {
   gameStoryFromMetadata,
   gameWorldKitFromMetadata,
   gameWorldBattlefields,
+  MARINARA_CLASSES,
+  marinaraClass,
   normalizeAgentPromptTemplateOptions,
+  readMarinaraCardProgression,
   normalizeTextForMatch,
   resolveGameSetupArtStylePrompt,
+  rulesetBestiaryNamedIn,
   rulesetCombatStyle,
   summarizeTacticalBattlefield,
+  type RulesetCatalogEntriesById,
+  type RulesetDefinition,
   type GameActiveState,
   type GameCampaignPlan,
   type GameMap,
@@ -24,6 +30,55 @@ import { sidecarModelService } from "../sidecar/sidecar-model.service.js";
 import { isInferenceAvailable as isSidecarInferenceAvailable } from "../sidecar/sidecar-inference.service.js";
 import { cardPromptText } from "../prompt/card-text.js";
 import { buildPartyNpcId, isPartyNpcId } from "./game-party-utils.js";
+import { loadRulesetCatalogEntries } from "../game/ruleset-catalog.service.js";
+import { logger } from "../../lib/logger.js";
+
+/** The bestiaries read for a turn's hint, by ruleset and package, the latest few kept. */
+const turnBestiaries = new Map<string, Promise<RulesetCatalogEntriesById>>();
+
+/**
+ * The bestiary creatures some words of the story name (laptop 2026-10-26: a player's "the Giant
+ * Crocodile from the river, the real beast itself" met an "Enraged River Queen" the Game Master made
+ * up). Only for a ruleset that resolves its own fights and holds a bestiary; empty on any failure.
+ */
+export async function gameBestiaryNamed(
+  definition: RulesetDefinition | undefined,
+  packageId: string | null | undefined,
+  texts: ReadonlyArray<string | undefined>,
+): Promise<string[]> {
+  const catalogs = definition?.combat ? (definition.catalogs ?? []).filter((one) => one.holds === "creatures") : [];
+  if (!definition || catalogs.length === 0 || !texts.some((text) => text?.trim())) return [];
+  const key = `${packageId ?? ""}|${definition.id}@${definition.version}`;
+  let read = turnBestiaries.get(key);
+  if (!read) {
+    read = (async () => {
+      const entries: RulesetCatalogEntriesById = {};
+      for (const catalog of catalogs) {
+        const loaded = await loadRulesetCatalogEntries(packageId ?? null, definition, catalog);
+        if (loaded.ok) entries[catalog.id] = loaded.entries;
+      }
+      return entries;
+    })();
+    turnBestiaries.set(key, read);
+    while (turnBestiaries.size > 4) turnBestiaries.delete(turnBestiaries.keys().next().value!);
+  }
+  try {
+    return rulesetBestiaryNamedIn(await read, texts).map((one) => one.label);
+  } catch (error) {
+    turnBestiaries.delete(key);
+    logger.warn(error, "[game] Could not read the bestiary of %s", definition.id);
+    return [];
+  }
+}
+
+/** A prompt message's words, whether it holds a string or parts. */
+function promptMessageText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .map((part) => (part && typeof part === "object" && typeof part.text === "string" ? part.text : ""))
+    .join(" ");
+}
 
 type PromptMessage = {
   role: "system" | "user" | "assistant";
@@ -120,7 +175,31 @@ export function gameGmPromptDecisionTexts(chatMetadata: Record<string, unknown>,
 
 function appendGameCardDetails(parts: string[], card: Record<string, unknown> | undefined): void {
   if (!card) return;
-  if (card.class) parts.push(`Class: ${card.class}`);
+  // MRPG classes: the class they fight as, which the fights and the sheet go by (owner 2026-11-06). A
+  // class text the story gave them that says something else is kept as their role in the story.
+  const progression = readMarinaraCardProgression(card.marinara);
+  const mrpg = progression && marinaraClass(progression.activeClass);
+  if (progression && mrpg) {
+    const level = progression.classLevels?.[progression.activeClass];
+    parts.push(
+      `Class: ${mrpg.label} (MRPG class${level ? `, class level ${level}` : ""}; character level ${progression.level}${progression.fallen ? "; fallen" : ""})`,
+    );
+    const story = typeof card.class === "string" ? card.class.trim() : "";
+    // An MRPG class name there (the upgrade wrote the one they started in) is no role of its own.
+    if (story && !MARINARA_CLASSES.some((def) => def.label.toLowerCase() === story.toLowerCase()))
+      parts.push(`Role in the story: ${story}`);
+  } else if (card.class) parts.push(`Class: ${card.class}`);
+  // Beasts they tamed in Classic fights (Tracker): the active one follows them; the rest are kept.
+  const tamed = card.marinara as
+    { companions?: Array<{ id?: unknown; name?: unknown }>; activeCompanion?: unknown } | undefined;
+  const stable = (Array.isArray(tamed?.companions) ? tamed.companions : []).filter(
+    (one) => typeof one?.name === "string" && one.name.trim(),
+  );
+  const active = stable.find((one) => one.id === tamed?.activeCompanion);
+  if (active)
+    parts.push(`Companion: ${String(active.name).trim()} (a beast they tamed; it follows them and helps them fight)`);
+  const kept = stable.filter((one) => one !== active).map((one) => String(one.name).trim());
+  if (kept.length) parts.push(`Other tamed beasts, kept back: ${kept.join(", ")}`);
   if ((card.abilities as string[])?.length) parts.push(`Abilities: ${(card.abilities as string[]).join(", ")}`);
   if ((card.strengths as string[])?.length) parts.push(`Strengths: ${(card.strengths as string[]).join(", ")}`);
   if ((card.weaknesses as string[])?.length) parts.push(`Weaknesses: ${(card.weaknesses as string[]).join(", ")}`);
@@ -156,11 +235,13 @@ export async function injectGameGmPromptRuntime(args: {
   /** The game's world (worldgen W1), as `loadGameWorld` reads it. */
   world: GameWorld | null;
   ruleset?: GmPromptContext["ruleset"];
+  /** The package the ruleset came from, for its bestiary. */
+  rulesetPackageId?: string | null;
   characterIds: string[];
   chars: CharactersStore;
   chats: ChatsStore;
   selectedGameStateSnapshotPromise: Promise<any | null>;
-  mappedMessages: Array<{ role: string }>;
+  mappedMessages: Array<{ role: string; content?: unknown }>;
   personaName: string;
   /** Whether the chat has a persona or a character playing the player. Absent counts as having one. */
   hasPlayerIdentity?: boolean;
@@ -288,7 +369,8 @@ export async function injectGameGmPromptRuntime(args: {
       participant.persona.description,
     ];
     appendGameCardDetails(parts, gameCardByName.get(normalizeTextForMatch(name)));
-    partyNames.push(name);
+    // Never among the ones the Game Master "also plays" (laptop room playtest 2026-10-30: told so, it
+    // gave a seated guest's Guest Hero lines of their own).
     partyIdNamePairs.push({ id: participant.id, name });
     partyCards.push({ name, card: parts.join("\n") });
   }
@@ -438,6 +520,9 @@ export async function injectGameGmPromptRuntime(args: {
     playerMoved,
     turnNumber: gameTurnNumber,
     perceptionHints: perceptionHintsBlock,
+    bestiaryNamed: await gameBestiaryNamed(args.ruleset, args.rulesetPackageId, [
+      promptMessageText([...args.mappedMessages].reverse().find((message) => message.role === "user")?.content),
+    ]),
     moraleContext: (() => {
       const morale = (args.chatMetadata.gameMorale as number) ?? 50;
       const tier = getMoraleTier(morale);

@@ -1,5 +1,5 @@
 import type { CombatAttackTraits } from "../features/combat-conditions.js";
-import type { CombatAiHints, CombatController, CombatTactics } from "../features/combat-ai.js";
+import type { CombatAiHints, CombatController, CombatOrders, CombatTactics } from "../features/combat-ai.js";
 // ──────────────────────────────────────────────
 // Game Mode Types
 // ──────────────────────────────────────────────
@@ -182,6 +182,9 @@ export interface GameCharacterCard {
   /** This game's copy of the character's sheet for the pinned ruleset (`chat.metadata.gameRuleset`).
    *  Edited in the game, never written back to the library card or persona. */
   rulesetSheet?: import("../schemas/ruleset.schema.js").RulesetSheetEnvelope;
+  /** Classic Marinara (Marinara's own classes): this game's progression for the character, never
+   *  the library card's: class, levels, stats, hidden aptitudes, carried skills and equipment. */
+  marinara?: import("../features/marinara-party.js").MarinaraCardProgression;
 }
 
 // ── NPCs ──
@@ -264,6 +267,20 @@ export interface GameSetupConfig {
   /** Versioned server-owned combat with interruption windows; absent preserves legacy battles. */
   combatDirector?: boolean;
   gmBossControl?: boolean;
+  /** With `gmBossControl`, the Game Master also plays every named opponent and every one with a
+   *  genius's mind (combat AI P9). Absent is bosses only, as every game before it. */
+  gmNamedControl?: boolean;
+  /** A cruel opponent (a `cruel` temperament, combat AI T3) may strike those already down. Absent is
+   *  never: off unless the game asks for it. */
+  cruelOpponents?: boolean;
+  /** Classic Marinara classes (combat overhaul): party members fight with the class progression kept
+   *  on their card and opponents by tier and archetype, in Classic fights. Absent is off. */
+  marinaraClasses?: boolean;
+  /** With `marinaraClasses`, a party member who falls in a fight is gone for good. Absent is off. */
+  permadeath?: boolean;
+  /** The player plays every companion in a fight themselves. Absent, each companion fights on its
+   *  own (the Engine plays it) until the player takes it (Alyssa 2026-10-26). */
+  playerRunsCompanions?: boolean;
   /** Optional tactical battlefield preferences used for newly-created encounters. */
   tacticalBattlefield?: TacticalBattlefieldSetup;
   /** Who acts when in a new tactical fight (combat C6c): one unit at a time in a rolled order, or the
@@ -458,11 +475,23 @@ export interface DiceRollResult {
   modifier: number;
   /** Final total */
   total: number;
+  /** The places in `rolls` of the dice that counted, when the roll kept some (`4d6kh3`). Absent,
+   *  every die counted. */
+  kept?: number[];
   /** Optional difficulty class declared before the roll. */
   dc?: number;
+  /** The server's verdict against `dc`. Absent when the roll had no DC. */
+  success?: boolean;
   /** Who rolled, or who and why, as the roll was asked for: a `[dice:]` tag's `who=`, or a tool
    *  roll's reason. Absent on rolls that named nobody. */
   label?: string;
+  /** A roll of a symbol-pool ruleset's dice by name (`2 ability 1 difficulty`). All four are present
+   *  together: each die's label and the symbols on its face, beside the 1-based faces in `rolls`, and
+   *  the net symbols after cancellation with their labels. `total` is then the net success symbol. */
+  thrown?: string[];
+  symbolFaces?: string[][];
+  symbols?: Record<string, number>;
+  symbolLabels?: Record<string, string>;
 }
 
 /** Result of a skill check resolution. */
@@ -506,6 +535,8 @@ export interface SkillCheckResult {
    * ignored. Only a ruleset game sets them.
    */
   withAbility?: string;
+  /** What the check was made for (1.752), as its tag's `for=` said. */
+  purpose?: string;
   bonusDice?: number;
   /**
    * What the roller's wound track took off this check, when the ruleset names one with
@@ -700,6 +731,8 @@ export interface Combatant extends CombatAttackTraits, RulesetEncounterBlueprint
   tactics?: CombatTactics;
   aiHints?: CombatAiHints;
   controller?: CombatController;
+  /** Its player's standing orders, while the Engine plays it. */
+  orders?: CombatOrders;
   skillCooldowns?: Record<string, number>;
   id: string;
   name: string;
@@ -726,6 +759,8 @@ export interface Combatant extends CombatAttackTraits, RulesetEncounterBlueprint
   combatClass?: string;
   /** Tactical traversal rule. Classic combat ignores this; missing means walk. */
   movementMode?: TacticalMovementMode;
+  /** A Classic Marinara fighter (Marinara's own classes): what the screen shows of it. */
+  marinara?: import("../features/marinara-combat.js").MarinaraCombatantView;
 }
 
 export interface CombatStatusEffect {
@@ -755,6 +790,19 @@ export interface CombatSkill extends CombatAttackTraits {
   cooldown?: number;
   element?: string;
   statusEffect?: string;
+  /** A Classic Marinara skill that spends stamina rather than MP. */
+  staminaCost?: number;
+  /** Whom a Classic Marinara skill is aimed at; an area or a party skill strikes the rest itself. */
+  aims?: import("../features/marinara-combat.js").MarinaraEffectTarget;
+  /** Turns until it can be used again (Classic Marinara). */
+  readyIn?: number;
+  /** Can't be used now (Classic Marinara): not enough MP or stamina, cooling down, or used up. */
+  unavailable?: "cost" | "cooldown" | "used" | "row" | "immune" | "companion" | "unchanneled";
+  /** A bonus-action skill offered on the extra action a bonus already gave (Classic Marinara): using it
+   *  takes that action rather than giving another (Sonnet panel r6: Mark Prey then Sic lost the shot). */
+  takesAction?: boolean;
+  /** What one use would do now (Classic Marinara): damage per foe or healing per ally, from the user's stats. */
+  estimate?: import("../features/marinara-combat.js").MarinaraSkillEstimate;
 }
 
 /** Lightweight element info for the client */
@@ -867,11 +915,20 @@ export interface CombatSummary {
     defeated: boolean;
     hp: number;
     maxHp: number;
+    /** Out of the fight alive, its heart gone: run off, or given up to the party; or tamed by a
+     *  party member (Classic Tame), now their companion. */
+    left?: "fled" | "surrendered" | "tamed";
   }>;
+  /** The party gave itself up to honourable opponents (combat AI T6), who take it alive. */
+  yielded?: true;
+  /** The fight broke off with both sides standing, after rounds in which nothing changed (K8). */
+  stalled?: true;
   /** Resolved tactical terrain retained after the live combat snapshot is cleared. */
   battlefieldSummary?: string;
   /** What the win dropped into the party's bags, and how many of each nobody could carry. */
   loot?: Array<{ name: string; quantity?: number; left?: number }>;
+  /** Classic Marinara: XP each party member earned, their level-ups and stat gains. */
+  marinara?: import("../features/marinara-combat.js").MarinaraFightGrowth[];
   /** What a ruleset fight really ended on, in the ruleset's own numbers. Present only for a fight
    *  the ruleset resolved, and the recap is written from it instead of the shares above. */
   ruleset?: import("../features/ruleset-combat/types.js").RulesetEncounterSummary;

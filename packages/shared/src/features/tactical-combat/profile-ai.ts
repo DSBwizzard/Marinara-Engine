@@ -1,5 +1,10 @@
 import { combatWeatherEffects, normalizeGameDifficulty } from "../combat-conditions.js";
-import { chooseCombatCandidate, type CombatAiCandidate } from "../combat-ai.js";
+import {
+  chooseCombatCandidate,
+  rankCombatCandidates,
+  type CombatAiCandidate,
+  type RankedCombatCandidate,
+} from "../combat-ai.js";
 import { aliveUnits, canTraverseTile, forecastFrom, getMovementRange, occupantAt, skillReady } from "./engine.js";
 import { climbCost, computeHeal, hasLineOfSight, inReach, manhattan, reachFrom, terrainInfoAt } from "./math.js";
 import type { TacticalAction, TacticalCombatState, TacticalCoord, TacticalUnit } from "./types.js";
@@ -81,6 +86,9 @@ export function pursueOpponent(
 export function decideProfileAction(
   state: TacticalCombatState,
   unit: TacticalUnit & { tactics: NonNullable<TacticalUnit["tactics"]> },
+  /** Handed every candidate scored, best first, instead of the unit taking the pick: what a Game
+   *  Master deciding for it is shown. Nothing on the unit changes then. */
+  ranked?: (ranking: Array<RankedCombatCandidate<TacticalAction>>) => void,
 ): TacticalAction {
   const opponents = aliveUnits(state).filter((t) => t.side !== unit.side);
   const allies = aliveUnits(state, unit.side);
@@ -176,7 +184,8 @@ export function decideProfileAction(
     for (const skill of unit.skills.filter((s) => !s.reaction && s.type !== "attack" && skillReady(unit, s))) {
       for (const target of skill.type === "debuff" ? opponents : allies) {
         const at = target.id === unit.id ? tile : target;
-        if (manhattan(tile, at) > (skill.range ?? 2) || !hasLineOfSight(state.grid, tile, at)) continue;
+        const reach = skill.range ?? (skill.type === "debuff" ? Math.max(unit.attackRange.max, 2) : 2);
+        if (manhattan(tile, at) > reach || !hasLineOfSight(state.grid, tile, at)) continue;
         const status = skill.statusEffect || skill.name;
         const active = target.statusEffects.some((s) => s.name === status && s.turnsLeft > 1);
         const healing =
@@ -217,6 +226,16 @@ export function decideProfileAction(
   }
   const progressing =
     (unit.tactics.holds ?? 0) >= 1 && candidates.some((c) => !c.hold) ? candidates.filter((c) => !c.hold) : candidates;
+  if (ranked) {
+    const ranking = rankCombatCandidates(
+      unit,
+      progressing,
+      state.round,
+      unit.side === "enemy" ? normalizeGameDifficulty(state.difficulty) : "normal",
+    );
+    ranked(ranking);
+    return ranking[0]!.candidate.action;
+  }
   return chooseCombatCandidate(
     unit,
     progressing,

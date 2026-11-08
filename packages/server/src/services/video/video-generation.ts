@@ -3,7 +3,7 @@ import { join } from "path";
 import { isDebugAgentsEnabled } from "../../config/runtime-config.js";
 import { DATA_DIR } from "../../utils/data-dir.js";
 import { newId } from "../../utils/id-generator.js";
-import { logger, logDebugOverride } from "../../lib/logger.js";
+import { debugJson, logger, logDebugOverride } from "../../lib/logger.js";
 import { assertInsideDir, safeFetch } from "../../utils/security.js";
 import { notifyGenerationFallback } from "../generation/fallback-notification.js";
 import {
@@ -12,6 +12,7 @@ import {
   runMediaGenerationRequest,
 } from "../image/image-generation-queue.js";
 import { runSharedGpuTurn } from "../generation/shared-gpu-turns.js";
+import { resolveLocalBackendHeaders } from "../image/image-generation.js";
 import {
   COMFYUI_MAX_REFERENCE_IMAGES,
   numberedComfyReferencePlaceholder,
@@ -19,7 +20,11 @@ import {
 import { buildAtlasCloudVideoRequest, runAtlasCloudPrediction } from "../media/atlas-cloud.js";
 import { adaptAtlasCloudVideoRequest, fetchAtlasCloudModelSchema } from "../media/atlas-cloud-video-schema.js";
 import { generateToAPIsVideo, isToAPIsMediaUrl, ToAPIsSubmittedTaskError } from "../media/toapis-media.js";
-import { buildComfyUiLoraWorkflowReplacements } from "@marinara-engine/shared";
+import {
+  buildComfyUiLoraWorkflowReplacements,
+  getOpenRouterVideoModelLimits,
+  resolveOpenRouterVideoModelDefaults,
+} from "@marinara-engine/shared";
 
 import type {
   VideoReferenceImage,
@@ -133,6 +138,7 @@ export async function generateVideo(
       model: fallback.model,
       comfyWorkflow: fallback.comfyWorkflow,
       comfyLoras: fallback.comfyLoras,
+      customHeaders: fallback.customHeaders,
       atlasModelOptions: fallback.atlasModelOptions,
       fps: fallback.fps,
       connectionKey: fallback.connectionId,
@@ -191,7 +197,7 @@ async function generatePrimaryVideo(
   }
   if (resolvedService === "comfyui") {
     return await withVideoGenerationDeadline(request.signal, VIDEO_GEN_TIMEOUT, (signal) =>
-      generateComfyUiVideo(baseUrl, { ...request, signal }),
+      generateComfyUiVideo(baseUrl, { ...request, signal }, apiKey),
     );
   }
   if (resolvedService === "swarmui") {
@@ -404,9 +410,22 @@ export function resolveComfyUiVideoWorkflowPlaceholders(
   return replaceComfyUiVideoPlaceholders(workflow, replacements);
 }
 
-function comfyUiVideoFetch(url: string | URL, init?: RequestInit, maxResponseBytes = 2 * 1024 * 1024) {
+function comfyUiVideoFetch(
+  url: string | URL,
+  init?: RequestInit,
+  extraHeaders?: Record<string, string>,
+  maxResponseBytes = 2 * 1024 * 1024,
+) {
+  let mergedInit = init;
+  if (extraHeaders && Object.keys(extraHeaders).length > 0) {
+    const headers = new Headers(init?.headers);
+    for (const [name, value] of Object.entries(extraHeaders)) {
+      if (!headers.has(name)) headers.set(name, value);
+    }
+    mergedInit = { ...init, headers };
+  }
   return safeFetch(url, {
-    ...(init ?? {}),
+    ...(mergedInit ?? {}),
     policy: {
       allowLocal: true,
       allowLoopback: true,
@@ -424,6 +443,7 @@ async function uploadComfyUiVideoReference(
   baseUrl: string,
   reference: VideoReferenceImage,
   signal?: AbortSignal,
+  extraHeaders?: Record<string, string>,
 ): Promise<string> {
   const imageBytes = Buffer.from(stripDataUrl(reference.base64), "base64");
   const extension = reference.mimeType === "image/jpeg" ? "jpg" : "png";
@@ -431,11 +451,15 @@ async function uploadComfyUiVideoReference(
   const formData = new FormData();
   formData.append("image", new Blob([imageBytes], { type: reference.mimeType }), filename);
   formData.append("overwrite", "true");
-  const response = await comfyUiVideoFetch(`${baseUrl}/upload/image`, {
-    method: "POST",
-    body: formData,
-    signal,
-  });
+  const response = await comfyUiVideoFetch(
+    `${baseUrl}/upload/image`,
+    {
+      method: "POST",
+      body: formData,
+      signal,
+    },
+    extraHeaders,
+  );
   const text = await response.text();
   if (!response.ok) {
     throw new Error(`ComfyUI reference image upload failed (${response.status}): ${formatProviderError(text)}`);
@@ -494,10 +518,16 @@ function swarmUiVideoApiError(value: unknown): string | null {
   return error || errorId;
 }
 
-async function createSwarmUiVideoSession(baseUrl: string, apiKey: string, signal?: AbortSignal): Promise<string> {
+async function createSwarmUiVideoSession(
+  baseUrl: string,
+  apiKey: string,
+  signal?: AbortSignal,
+  customHeaders?: Record<string, string>,
+): Promise<string> {
+  const extraHeaders = resolveLocalBackendHeaders(apiKey, customHeaders);
   const response = await comfyUiVideoFetch(`${baseUrl}/API/GetNewSession`, {
     method: "POST",
-    headers: swarmUiVideoHeaders(apiKey),
+    headers: { ...extraHeaders, ...swarmUiVideoHeaders(apiKey) },
     body: "{}",
     signal,
   });
@@ -584,7 +614,8 @@ async function generateSwarmUiVideo(
   request: VideoGenerationRequest,
 ): Promise<VideoGenerationResult> {
   const base = baseUrl.replace(/\/+$/, "");
-  const sessionId = await createSwarmUiVideoSession(base, apiKey, request.signal);
+  const extraHeaders = resolveLocalBackendHeaders(apiKey, request.customHeaders);
+  const sessionId = await createSwarmUiVideoSession(base, apiKey, request.signal, request.customHeaders);
   const body = buildSwarmUiVideoGenerationBody(request, sessionId);
   const debugBody: Record<string, unknown> = { ...body, session_id: "[session]" };
   if (request.referenceImage && typeof debugBody.comfyworkflowraw === "string") {
@@ -596,17 +627,18 @@ async function generateSwarmUiVideo(
   logDebugOverride(
     request.debugMode === true || isDebugAgentsEnabled(),
     "[video-gen/swarmui] final request payload:\n%s",
-    JSON.stringify(debugBody, null, 2),
+    debugJson(debugBody),
   );
 
   const response = await comfyUiVideoFetch(
     `${base}/API/GenerateText2Image`,
     {
       method: "POST",
-      headers: swarmUiVideoHeaders(apiKey),
+      headers: { ...extraHeaders, ...swarmUiVideoHeaders(apiKey) },
       body: JSON.stringify(body),
       signal: request.signal,
     },
+    undefined,
     MAX_VIDEO_JSON_RESPONSE_BYTES,
   );
   const text = await response.text();
@@ -630,7 +662,11 @@ async function generateSwarmUiVideo(
     }
     const videoResponse = await comfyUiVideoFetch(
       videoUrl,
-      { headers: swarmUiVideoHeaders(apiKey), signal: request.signal },
+      {
+        headers: { ...extraHeaders, ...swarmUiVideoHeaders(apiKey) },
+        signal: request.signal,
+      },
+      undefined,
       MAX_VIDEO_RESPONSE_BYTES,
     );
     if (!videoResponse.ok) throw new Error(`SwarmUI video fetch failed (${videoResponse.status})`);
@@ -640,7 +676,12 @@ async function generateSwarmUiVideo(
   return { base64: videoBuffer.toString("base64"), mimeType: "video/mp4", ext: "mp4" };
 }
 
-async function generateComfyUiVideo(baseUrl: string, request: VideoGenerationRequest): Promise<VideoGenerationResult> {
+async function generateComfyUiVideo(
+  baseUrl: string,
+  request: VideoGenerationRequest,
+  apiKey = "",
+): Promise<VideoGenerationResult> {
+  const extraHeaders = resolveLocalBackendHeaders(apiKey, request.customHeaders);
   const workflowText = request.comfyWorkflow?.trim();
   if (!workflowText) throw new Error("ComfyUI video generation requires an API-format workflow");
   let workflow: unknown;
@@ -669,7 +710,7 @@ async function generateComfyUiVideo(baseUrl: string, request: VideoGenerationReq
     request.referenceImage &&
     referenceImageNamePlaceholders.some((placeholder) => workflowText.includes(placeholder))
   ) {
-    referenceImageName = await uploadComfyUiVideoReference(base, request.referenceImage, request.signal);
+    referenceImageName = await uploadComfyUiVideoReference(base, request.referenceImage, request.signal, extraHeaders);
   }
   const resolvedWorkflow = resolveComfyUiVideoWorkflowPlaceholders(workflow, request, {
     seed: Math.floor(Math.random() * 2 ** 32),
@@ -692,12 +733,16 @@ async function generateComfyUiVideo(baseUrl: string, request: VideoGenerationReq
     );
   }
 
-  const queueResponse = await comfyUiVideoFetch(`${base}/prompt`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt: resolvedWorkflow }),
-    signal: request.signal,
-  });
+  const queueResponse = await comfyUiVideoFetch(
+    `${base}/prompt`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: resolvedWorkflow }),
+      signal: request.signal,
+    },
+    extraHeaders,
+  );
   const queueText = await queueResponse.text();
   if (!queueResponse.ok) {
     throw new Error(`ComfyUI video queue failed (${queueResponse.status}): ${formatProviderError(queueText)}`);
@@ -721,6 +766,7 @@ async function generateComfyUiVideo(baseUrl: string, request: VideoGenerationReq
     const historyResponse = await comfyUiVideoFetch(
       `${base}/history/${encodeURIComponent(promptId)}`,
       { signal: request.signal },
+      extraHeaders,
       MAX_VIDEO_JSON_RESPONSE_BYTES,
     );
     if (!historyResponse.ok) continue;
@@ -738,6 +784,7 @@ async function generateComfyUiVideo(baseUrl: string, request: VideoGenerationReq
       const videoResponse = await comfyUiVideoFetch(
         `${base}/view?${params}`,
         { signal: request.signal },
+        extraHeaders,
         MAX_VIDEO_RESPONSE_BYTES,
       );
       if (!videoResponse.ok) throw new Error(`ComfyUI video fetch failed (${videoResponse.status})`);
@@ -1031,6 +1078,16 @@ async function generateOpenRouterVideo(
 ): Promise<VideoGenerationResult> {
   if (!apiKey.trim()) throw new Error("OpenRouter video generation requires an OpenRouter API key");
   const model = request.model?.trim() || DEFAULT_OPENROUTER_VIDEO_MODEL;
+  if (getOpenRouterVideoModelLimits(model) || request.resolution === "768p") {
+    request = {
+      ...request,
+      ...resolveOpenRouterVideoModelDefaults(model, {
+        durationSeconds: request.durationSeconds,
+        aspectRatio: request.aspectRatio,
+        resolution: request.resolution ?? "720p",
+      }),
+    };
+  }
   const startUrl = buildOpenRouterVideosUrl(baseUrl, "videos");
   const body: Record<string, unknown> = {
     model,
@@ -1057,6 +1114,12 @@ async function generateOpenRouterVideo(
     }
     body.frame_images = frameImages;
   }
+
+  logDebugOverride(
+    request.debugMode === true || isDebugAgentsEnabled(),
+    "[video-gen/openrouter] final request payload:\n%s",
+    debugJson(body.frame_images ? { ...body, frame_images: "[redacted reference images]" } : body),
+  );
 
   const started = await safeFetch(startUrl, {
     method: "POST",
@@ -1085,10 +1148,19 @@ async function generateOpenRouterVideo(
   }
   const startRecord = asRecord(startJson);
   const jobId = readString(startRecord.id);
-  const pollingUrl =
+  const pollingReference =
     readString(startRecord.polling_url) ?? (jobId ? buildOpenRouterVideosUrl(baseUrl, `videos/${jobId}`) : null);
-  if (!jobId || !pollingUrl) {
+  if (!jobId || !pollingReference) {
     throw new Error("OpenRouter video generation response did not include a job id");
+  }
+  let pollingUrl: URL;
+  try {
+    pollingUrl = new URL(pollingReference, startUrl);
+  } catch {
+    throw new Error("OpenRouter video generation returned an invalid polling URL");
+  }
+  if (pollingUrl.origin !== new URL(startUrl).origin || pollingUrl.username || pollingUrl.password) {
+    throw new Error("OpenRouter video polling URL must use the configured API origin without credentials");
   }
 
   while (true) {
@@ -1120,7 +1192,7 @@ async function generateOpenRouterVideo(
     const status = readString(pollRecord.status)?.toLowerCase();
     if (status === "completed") {
       const url = readFirstString(pollRecord.unsigned_urls) ?? buildOpenRouterContentUrl(baseUrl, jobId);
-      return downloadOpenRouterVideo(url, apiKey, request.signal);
+      return downloadOpenRouterVideo(url, apiKey, request.signal, startUrl);
     }
     if (status === "failed" || status === "cancelled" || status === "expired") {
       const error = readString(pollRecord.error);
@@ -1203,13 +1275,13 @@ async function generateNanoGptVideo(
     duration: `${Math.max(1, Math.trunc(request.durationSeconds))}s`,
     aspect_ratio: request.aspectRatio,
   };
-  if (request.resolution) body.resolution = request.resolution;
+  if (request.resolution) body.resolution = request.resolution === "768p" ? "720p" : request.resolution;
   if (request.referenceImage) body.imageDataUrl = referenceImageToDataUri(request.referenceImage);
   const debugBody = request.referenceImage ? { ...body, imageDataUrl: "[redacted reference image]" } : body;
   logDebugOverride(
     request.debugMode === true || isDebugAgentsEnabled(),
     "[video-gen/nanogpt] final request payload:\n%s",
-    JSON.stringify(debugBody, null, 2),
+    debugJson(debugBody),
   );
 
   const started = await safeFetch(buildNanoGptVideoUrl(baseUrl, "generate-video"), {
@@ -1431,7 +1503,7 @@ async function generateAtlasCloudVideo(
     prompt: request.prompt,
     durationSeconds: request.durationSeconds,
     aspectRatio: request.aspectRatio,
-    resolution: request.resolution,
+    resolution: request.resolution === "768p" ? undefined : request.resolution,
     referenceImageDataUrl,
     modelOptions: request.atlasModelOptions,
   };
@@ -1448,11 +1520,7 @@ async function generateAtlasCloudVideo(
       adapted.adjustments.join("; "),
     );
   }
-  logDebugOverride(
-    request.debugMode === true,
-    "[video-gen/atlas-cloud] final request payload:\n%s",
-    JSON.stringify(body, null, 2),
-  );
+  logDebugOverride(request.debugMode === true, "[video-gen/atlas-cloud] final request payload:\n%s", debugJson(body));
   const outputUrl = await runAtlasCloudPrediction({
     baseUrl,
     apiKey,
@@ -1664,12 +1732,22 @@ async function downloadOpenRouterVideo(
   url: string,
   apiKey: string,
   signal: AbortSignal | undefined,
+  apiUrl: string,
 ): Promise<VideoGenerationResult> {
-  const res = await safeFetch(url, {
+  let target: URL;
+  try {
+    target = new URL(url, apiUrl);
+  } catch {
+    throw new Error("OpenRouter video generation returned an invalid content URL");
+  }
+  if (target.username || target.password) {
+    throw new Error("OpenRouter video content URL must not contain credentials");
+  }
+  const res = await safeFetch(target, {
     method: "GET",
     headers: {
       Accept: "video/mp4,video/*;q=0.9,*/*;q=0.1",
-      Authorization: `Bearer ${apiKey}`,
+      ...(target.origin === new URL(apiUrl).origin ? { Authorization: `Bearer ${apiKey}` } : {}),
     },
     signal,
     policy: {
@@ -1872,6 +1950,15 @@ async function seedanceReferenceImageUrl(
   // the raw-URL path attempted the identical upload twice).
   const uploaded = await maybeUploadSeedanceReferenceImage(image, label, publicUpload, signal);
   if (uploaded) return uploaded;
+
+  if (!raw) {
+    throw new Error(
+      `Seedance ${label} reference has no public HTTPS URL. ` +
+        "Converted images, such as WebP illustrations prepared as PNG, require Upload Seedance reference frames temporarily " +
+        "to be enabled in this Video Generation connection, even when VIDEO_REFERENCE_PUBLIC_BASE_URL is configured. " +
+        "Alternatively, select a PNG/JPEG illustration with a publicly reachable HTTPS URL.",
+    );
+  }
 
   throw new Error(
     `Seedance image-to-video references require a publicly reachable HTTPS image URL for the ${label}. ` +

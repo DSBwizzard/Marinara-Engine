@@ -30,7 +30,9 @@ import {
   useUpdateChatMetadata,
   useBranchChat,
   useChats,
+  useExportChat,
   chatKeys,
+  type ChatExportFormat,
 } from "../../hooks/use-chats";
 
 import { getCurrentInputSnapshot, useChatStore } from "../../stores/chat.store";
@@ -60,7 +62,7 @@ import { getChatDisplayName, getConnectedChatDisplayName, parseChatMetadata } fr
 import { getChatCharacterIds } from "../../lib/chat-macros";
 import { resolveSpriteExpression } from "../../lib/sprite-expression-match";
 import { parseCharacterDisplayData } from "../../lib/character-display";
-import { showConfirmDialog } from "../../lib/app-dialogs";
+import { showChoiceDialog, showConfirmDialog } from "../../lib/app-dialogs";
 import { parseMessageExtraRecord } from "../../lib/chat-message-extra";
 import { trimInactiveMessagePageCaches } from "../../lib/message-page-cache";
 import {
@@ -90,17 +92,27 @@ import { useUIStore } from "../../stores/ui.store";
 import { useAgentStore, EMPTY_AGENT_TYPES } from "../../stores/agent.store";
 import { isBuiltInTrackerAgentType, resolveTrackerRerunTypes } from "../../lib/tracker-agents";
 import { Modal } from "../ui/Modal";
+import { SHEET_BUTTON_PRIMARY, SHEET_BUTTON_QUIET } from "../ui/neutral-surface-styles";
 import { useEncounter } from "../../hooks/use-encounter";
+import { useRoleplayHtmlArtifact } from "../../hooks/use-roleplay-commands";
 import { useScene } from "../../hooks/use-scene";
 import { useEncounterStore } from "../../stores/encounter.store";
 import { useTranslationStore } from "../../stores/translation.store";
-import { getChatTranslationConfig, type ChatMode, type ReplyCheckupLink } from "@marinara-engine/shared";
+import {
+  getChatTranslationConfig,
+  parseCombatIconChoice,
+  type ChatMode,
+  type ReplyCheckupLink,
+} from "@marinara-engine/shared";
 import { ttsService } from "../../lib/tts-service";
 import { useTTSConfig } from "../../hooks/use-tts";
 import {
   buildTTSVoiceRequests,
   filterTTSText,
   findTTSCharacterIdBySpeakerName,
+  isTTSSpeakerAmbiguous,
+  getTTSPersonaVoice,
+  resolveTTSMessagePersona,
   withTTSVoiceRequestCacheKeys,
 } from "../../lib/tts-dialogue";
 import {
@@ -111,6 +123,7 @@ import {
   findLatestTTSAutoplayMessage,
   findSplitReplyEarlierParts,
   getTTSAutoplayRevision,
+  isTTSUserMessageReady,
   nextTTSAutoplayReadingId,
   shouldAutoplayGeneratedTTS,
   TTS_AUTOPLAY_MESSAGE_READY_EVENT,
@@ -125,6 +138,7 @@ import {
   blurActiveChatFloatingUiControl,
   CHAT_FLOATING_UI_DISMISS_EVENT,
   CHAT_LOREBOOK_ENTRIES_OPEN_REQUEST_EVENT,
+  CHAT_MESSAGE_RANGE_EXPORT_REQUEST_EVENT,
   CHAT_PEEK_PROMPT_REQUEST_EVENT,
   CHAT_REGENERATE_REQUEST_EVENT,
   CHAT_REPLY_CHECKUP_REQUEST_EVENT,
@@ -581,7 +595,7 @@ export const ChatArea = memo(function ChatArea({
   onChatWindowIntroOpenChange,
 }: ChatWindowIntroProps) {
   const activeChatId = useChatStore((state) => state.activeChatId);
-  const { data: chat, error, refetch } = useChat(activeChatId);
+  const { data: chat, error, refetch, isPlaceholderData, failureCount, errorUpdateCount } = useChat(activeChatId);
   const metadata = chat ? readChatMetadata(chat) : {};
   // Keep the local host registered while the next chat loads. Multiplayer registers its own host
   // once the room is ready; its setup screen must not offer Chat Settings.
@@ -592,8 +606,10 @@ export const ChatArea = memo(function ChatArea({
   }, [hostsChatSettings]);
   // The Chat Settings button shows while a chat that hosts Chat Settings is open.
   const chatSettingsHosted = useFloatingWindowStore((state) => (state.hosts[CHAT_SETTINGS_WINDOW_ID] ?? 0) > 0);
-  // A fight on a board takes the whole chat area, so the settings bubble steps aside until it ends.
-  const boardFightOnScreen = useCombatScreenStore((state) => state.round !== null);
+  // A fight on a board takes the whole chat area, so the settings bubble steps aside while the combat
+  // pane holds the corner it sits in, and comes back when the pane is put away. The fight's top-bar
+  // controls open Chat Settings either way.
+  const combatPaneOnScreen = useCombatScreenStore((state) => state.round !== null && state.paneOpen);
   // Windows and popped-out drawers follow the open chat's saved layout.
   useChatWindowLayout(activeChatId ? (chat?.id === activeChatId ? chat : undefined) : null);
   useEffect(() => {
@@ -601,12 +617,13 @@ export const ChatArea = memo(function ChatArea({
       useChatStore.getState().setActiveChatId(null);
     }
   }, [activeChatId, error]);
-  if (activeChatId && !chat)
+  // A failing detail keeps the list placeholder through its retries; show the opening state meanwhile.
+  if (activeChatId && (!chat || (isPlaceholderData && (failureCount > 0 || errorUpdateCount > 0))))
     return (
       <ChatOpeningState error={error} onRetry={refetch} onBack={() => useChatStore.getState().setActiveChatId(null)} />
     );
   const chatSettingsButton =
-    chat && chatSettingsHosted && !boardFightOnScreen ? (
+    chat && chatSettingsHosted && !combatPaneOnScreen ? (
       <ChatSettingsBubble
         chatId={chat.id}
         mode={readChatMode(chat)}
@@ -616,7 +633,16 @@ export const ChatArea = memo(function ChatArea({
   if (chat && (metadata.multiplayerSetup === true || metadata.multiplayer)) {
     return (
       <Suspense fallback={null}>
-        <MultiplayerChat key={chat.id} chat={chat} />
+        <MultiplayerChat
+          key={chat.id}
+          chat={chat}
+          renderGame={() => (
+            <LocalChatArea
+              chatWindowIntroAllowed={chatWindowIntroAllowed}
+              onChatWindowIntroOpenChange={onChatWindowIntroOpenChange}
+            />
+          )}
+        />
         {chatSettingsButton}
       </Suspense>
     );
@@ -687,8 +713,14 @@ const LocalChatArea = memo(function LocalChatArea({
   const settingsPinned = useFloatingWindowStore((s) => s.layouts[CHAT_SETTINGS_WINDOW_ID]?.pinned === true);
   const [settingsInitialSection, setSettingsInitialSection] = useState<ChatSettingsInitialSection>(null);
   const advancedMemoryRequest = useUIStore((state) => state.advancedMemoryRequest);
+  const chatSettingsRequest = useUIStore((state) => state.chatSettingsRequest);
   const [settingsAnchor, setSettingsAnchor] = useState<FloatingPanelAnchor>(null);
-  const [wizardOpen, setWizardOpen] = useState(false);
+  // Held in the store: desktop editors (model settings, characters, agents) unmount ChatArea mid-setup.
+  const wizardOpen = useChatStore((s) => s.setupWizardChatId !== null && s.setupWizardChatId === activeChatId);
+  const setWizardOpen = useCallback((open: boolean) => {
+    const store = useChatStore.getState();
+    store.setSetupWizardChatId(open ? store.activeChatId : null);
+  }, []);
   const [spriteArrangeMode, setSpriteArrangeMode] = useState(false);
   const [agentInjectionReview, setAgentInjectionReview] = useState<AgentInjectionReviewRequest | null>(null);
   const [agentInjectionDrafts, setAgentInjectionDrafts] = useState<Record<string, string>>({});
@@ -715,8 +747,17 @@ const LocalChatArea = memo(function LocalChatArea({
   // Delete dialog & multi-select state
   const [deleteDialogMessageId, setDeleteDialogMessageId] = useState<string | null>(null);
   const [multiSelectMode, setMultiSelectMode] = useState(false);
-  const [selectedMessageIds, setSelectedMessageIds] = useState<Set<string>>(new Set());
+  const [selectedMessageIds, setSelectedMessageIdsState] = useState<Set<string>>(new Set());
   const [selectionAnchorIndex, setSelectionAnchorIndex] = useState<number | null>(null);
+  // A selection started from "Export a range" (#8547): it offers export only, never delete.
+  const [exportSelection, setExportSelection] = useState(false);
+  // The selection an export was submitted for, so its result clears only that one and not a newer selection.
+  const submittedSelectionRef = useRef<Set<string> | null>(null);
+  // Every change to the selection, whatever sets it, ends the run an in-flight export was submitted for.
+  const setSelectedMessageIds = useCallback<typeof setSelectedMessageIdsState>((update) => {
+    submittedSelectionRef.current = null;
+    setSelectedMessageIdsState(update);
+  }, []);
 
   const {
     data: chatDetail,
@@ -813,6 +854,17 @@ const LocalChatArea = memo(function LocalChatArea({
       ui.setAdvancedMemoryRequest(null);
   }, [activeChatId, advancedMemoryRequest, chatDetail?.id, handleOpenSettingsPanel]);
 
+  // Back from a surface opened in Chat Settings reopens the drawer; a pinned one that never closed stays as it is.
+  useEffect(() => {
+    if (!chatSettingsRequest || chatSettingsRequest.chatId !== chatDetail?.id || chatDetail.id !== activeChatId) return;
+    if (!useFloatingWindowStore.getState().open[CHAT_SETTINGS_WINDOW_ID]) {
+      handleOpenSettingsPanel(undefined, {
+        initialSection: chatSettingsRequest.section as ChatSettingsInitialSection,
+      });
+    }
+    useUIStore.getState().consumeChatSettingsRequest();
+  }, [activeChatId, chatDetail?.id, chatSettingsRequest, handleOpenSettingsPanel]);
+
   // The Chat Summary agent's "open summaries" link and the omnibar's chat tool rows land on their Chat Settings drawer.
   useEffect(() => {
     const requests = [
@@ -835,14 +887,39 @@ const LocalChatArea = memo(function LocalChatArea({
   // UX-13: an omnibar row that names a setting inside Chat Settings opens the drawer at that section.
   useEffect(() => {
     const openSection = (event: Event) => {
-      const detail = (event as CustomEvent<{ chatId?: string; section?: "advanced-parameters" | "memory-recall" }>)
-        .detail;
+      const detail = (
+        event as CustomEvent<{ chatId?: string; section?: "advanced-parameters" | "memory-recall" | `agent:${string}` }>
+      ).detail;
       if (detail?.chatId !== useChatStore.getState().activeChatId || !detail.section) return;
-      handleOpenSettingsPanel(undefined, { initialSection: detail.section });
+      const section = detail.section;
+      // Drawer already open: a repeat request for the same section must still scroll,
+      // so reset the section and set it again on the next frame.
+      if (useFloatingWindowStore.getState().open[CHAT_SETTINGS_WINDOW_ID]) {
+        setSettingsInitialSection(null);
+        window.requestAnimationFrame(() => setSettingsInitialSection(section));
+        return;
+      }
+      handleOpenSettingsPanel(undefined, { initialSection: section });
     };
     window.addEventListener(CHAT_SETTINGS_SECTION_OPEN_REQUEST_EVENT, openSection);
     return () => window.removeEventListener(CHAT_SETTINGS_SECTION_OPEN_REQUEST_EVENT, openSection);
   }, [handleOpenSettingsPanel]);
+
+  // "Export a range" in Chat Branches: close Chat Settings (unless pinned) so the messages can be picked.
+  useEffect(() => {
+    const startRangeExport = (event: Event) => {
+      const chatId = (event as CustomEvent<{ chatId?: string }>).detail?.chatId;
+      if (!chatId || chatId !== useChatStore.getState().activeChatId) return;
+      handleCloseSettingsPanel();
+      setDeleteDialogMessageId(null);
+      setSelectedMessageIds(new Set());
+      setSelectionAnchorIndex(null);
+      setExportSelection(true);
+      setMultiSelectMode(true);
+    };
+    window.addEventListener(CHAT_MESSAGE_RANGE_EXPORT_REQUEST_EVENT, startRangeExport);
+    return () => window.removeEventListener(CHAT_MESSAGE_RANGE_EXPORT_REQUEST_EVENT, startRangeExport);
+  }, [handleCloseSettingsPanel]);
 
   useEffect(() => {
     window.addEventListener(CHAT_TOOLBAR_ACTION_EVENT, closeFloatingChatDrawers);
@@ -919,6 +996,7 @@ const LocalChatArea = memo(function LocalChatArea({
   const identityCharacterRow = identityCharacterQueries[0]?.data ?? null;
   const deleteMessage = useDeleteMessage(activeChatId);
   const deleteMessages = useDeleteMessages(activeChatId);
+  const { mutate: exportChat } = useExportChat();
   const deleteSwipe = useDeleteSwipe(activeChatId);
   const deleteOtherSwipes = useDeleteOtherSwipes(activeChatId);
   const { mutate: updateMessage, mutateAsync: updateMessageAsync } = useUpdateMessage(activeChatId);
@@ -1067,6 +1145,20 @@ const LocalChatArea = memo(function LocalChatArea({
     if (illustratorPromptReviewSubmitting) return;
     setIllustratorPromptReview(null);
   }, [illustratorPromptReviewSubmitting]);
+
+  const makeHtmlArtifact = useRoleplayHtmlArtifact().mutateAsync;
+  const handleHtml = useCallback(
+    async (prompt?: string) => {
+      if (!activeChatId || !prompt) return;
+      const toastId = toast.loading(localizeUi("ui.chat.chatarea.makingHtmlArtifact"));
+      try {
+        await makeHtmlArtifact({ chatId: activeChatId, prompt });
+      } finally {
+        toast.dismiss(toastId);
+      }
+    },
+    [activeChatId, makeHtmlArtifact, localizeUi],
+  );
 
   const handleIllustrateWithAgent = useCallback(
     async (agentType: string) => {
@@ -1268,6 +1360,7 @@ const LocalChatArea = memo(function LocalChatArea({
             comment: display.comment,
             avatarUrl: c.avatarPath ?? undefined,
             avatarCrop: display.avatarCrop ?? null,
+            combatIcon: parseCombatIconChoice(parsed.extensions?.combatIcon),
             nameColor: parsed.extensions?.nameColor || undefined,
             dialogueColor: parsed.extensions?.dialogueColor || undefined,
             description: parsed.description ?? "",
@@ -1312,6 +1405,7 @@ const LocalChatArea = memo(function LocalChatArea({
             appearance: typeof extensions.appearance === "string" ? extensions.appearance : undefined,
             avatarUrl: row.avatarPath || undefined,
             avatarCrop: normalizeAvatarCrop(extensions.avatarCrop),
+            combatIcon: parseCombatIconChoice(extensions.combatIcon),
             nameColor: typeof extensions.nameColor === "string" ? extensions.nameColor : undefined,
             dialogueColor: typeof extensions.dialogueColor === "string" ? extensions.dialogueColor : undefined,
             boxColor: typeof extensions.boxColor === "string" ? extensions.boxColor : undefined,
@@ -1340,6 +1434,7 @@ const LocalChatArea = memo(function LocalChatArea({
       appearance: persona.appearance || undefined,
       avatarUrl: persona.avatarPath || undefined,
       avatarCrop: persona.avatarCrop ?? null,
+      combatIcon: parseCombatIconChoice(persona.personaStats?.combatIcon),
       nameColor: persona.nameColor || undefined,
       dialogueColor: persona.dialogueColor || undefined,
       boxColor: persona.boxColor || undefined,
@@ -2531,6 +2626,7 @@ const LocalChatArea = memo(function LocalChatArea({
       }
     }
     setDeleteDialogMessageId(null);
+    setExportSelection(false);
     setMultiSelectMode(true);
   }, [deleteDialogMessageId, messages]);
 
@@ -2566,18 +2662,95 @@ const LocalChatArea = memo(function LocalChatArea({
       deleteMessages.mutate([...selectedMessageIds]);
     }
     setMultiSelectMode(false);
+    setExportSelection(false);
     setSelectedMessageIds(new Set());
     setSelectionAnchorIndex(null);
   }, [selectedMessageIds, deleteMessages]);
 
   const handleCancelMultiSelect = useCallback(() => {
     setMultiSelectMode(false);
+    setExportSelection(false);
     setSelectedMessageIds(new Set());
     setSelectionAnchorIndex(null);
   }, []);
 
+  // Exports every message from the first to the last selected one, after a summary of the range and a format pick.
+  // The count is the span between the picked boundaries, which is what the server exports.
+  const handleExportSelection = useCallback(async () => {
+    if (!activeChatId || !messages) return;
+    const first = messages.findIndex((message) => selectedMessageIds.has(message.id));
+    const last = messages.findLastIndex((message) => selectedMessageIds.has(message.id));
+    if (first < 0 || last < 0) return;
+    const speaker = (message: MessageWithSwipes) => {
+      if (message.role === "user") {
+        const snapshotName = getPersonaSnapshotName(parseMessageExtraRecord(message.extra));
+        return snapshotName || personaInfo?.name || localizeUi("ui.chat.messagemarks.you");
+      }
+      if (message.role === "narrator") return localizeUi("ui.chat.chatmessage.narrator");
+      if (message.role === "system") return localizeUi("ui.chat.messagemarks.system");
+      return (
+        (message.characterId && characterMap.get(message.characterId)?.name) ||
+        chat?.name ||
+        localizeUi("ui.chat.messagemarks.character")
+      );
+    };
+    const snippet = (content: string) => {
+      const text = content.replace(/\s+/gu, " ").trim();
+      return text.length <= 60 ? text : `${text.slice(0, 60).trim()}…`;
+    };
+    const start = messages[first]!;
+    const end = messages[last]!;
+    const summary = localizeUi("chat.rangeExport.summary", {
+      count: last - first + 1,
+      startName: speaker(start),
+      startText: snippet(start.content),
+      endName: speaker(end),
+      endText: snippet(end.content),
+    });
+    const submitted = selectedMessageIds;
+    const format = await showChoiceDialog({
+      title: localizeUi("chat.rangeExport.title"),
+      message: `${summary}\n\n${localizeUi("chat.rangeExport.storyFilterNote")}`,
+      choices: [
+        { key: "text", label: localizeUi("ui.chat.chatbranchselector.text") },
+        { key: "markdown", label: localizeUi("chatInsights.export.markdown") },
+        { key: "jsonl", label: localizeUi("ui.chat.chatbranchselector.jsonl") },
+        { key: "html", label: localizeUi("chatInsights.export.html") },
+      ],
+      cancelLabel: localizeUi("chat.delete.selection.cancel"),
+    });
+    if (!format) return;
+    submittedSelectionRef.current = submitted;
+    exportChat(
+      {
+        chatId: activeChatId,
+        format: format as ChatExportFormat,
+        range: { startMessageId: start.id, endMessageId: end.id },
+      },
+      // A slow export must not clear a selection the user started since submitting it, in this chat or another.
+      {
+        onSuccess: () => {
+          if (useChatStore.getState().activeChatId === activeChatId && submittedSelectionRef.current === submitted) {
+            handleCancelMultiSelect();
+          }
+        },
+      },
+    );
+  }, [
+    activeChatId,
+    characterMap,
+    chat?.name,
+    exportChat,
+    handleCancelMultiSelect,
+    localizeUi,
+    messages,
+    personaInfo?.name,
+    selectedMessageIds,
+  ]);
+
   useEffect(() => {
     setMultiSelectMode(false);
+    setExportSelection(false);
     setSelectedMessageIds(new Set());
     setSelectionAnchorIndex(null);
     setScheduleModalCharacterId(null);
@@ -3196,8 +3369,9 @@ const LocalChatArea = memo(function LocalChatArea({
   // Reset stagger animation flag when switching chats
   useEffect(() => {
     hasAnimatedRef.current = false;
-    setWizardOpen(false);
-  }, [activeChatId]);
+    // A remount on the same chat keeps its open wizard; switching chats closes it.
+    if (useChatStore.getState().setupWizardChatId !== activeChatId) setWizardOpen(false);
+  }, [activeChatId, setWizardOpen]);
 
   // Auto-open settings drawer for newly created chats
   const shouldOpenSettings = useChatStore((s) => s.shouldOpenSettings);
@@ -3212,7 +3386,7 @@ const LocalChatArea = memo(function LocalChatArea({
       }
       useChatStore.getState().setShouldOpenSettings(false);
     }
-  }, [shouldOpenSettings, shouldOpenWizard, activeChatId, handleOpenSettingsPanel]);
+  }, [shouldOpenSettings, shouldOpenWizard, activeChatId, handleOpenSettingsPanel, setWizardOpen]);
 
   // Auto-scroll on new messages / streaming (but not on "load more")
   // Only scroll if user is already near the bottom (within 150px).
@@ -3383,6 +3557,18 @@ const LocalChatArea = memo(function LocalChatArea({
   const prevIsStreamingRef = useRef(false);
   const ttsGenerationRef = useRef<TTSGenerationSnapshot | null>(null);
   const startedTTSAutoplayRevisionsRef = useRef(new Set<string>());
+  const ttsAutoplayTailRef = useRef<Promise<void>>(Promise.resolve());
+  const ttsAutoplayEpochRef = useRef(0);
+  const personaTTSControllersRef = useRef(new Set<AbortController>());
+  useEffect(() => {
+    const controllers = personaTTSControllersRef.current;
+    return () => {
+      ttsAutoplayEpochRef.current += 1;
+      for (const controller of controllers) controller.abort();
+      controllers.clear();
+      ttsAutoplayTailRef.current = Promise.resolve();
+    };
+  }, [activeChatId, chatMode, ttsConfig]);
   useEffect(() => {
     const handleGenerationError = (event: Event) => {
       const chatId = (event as CustomEvent<{ chatId?: string }>).detail?.chatId;
@@ -3392,25 +3578,25 @@ const LocalChatArea = memo(function LocalChatArea({
     window.addEventListener("marinara:generation-error", handleGenerationError);
     return () => window.removeEventListener("marinara:generation-error", handleGenerationError);
   }, []);
-  const resolveTTSCharacterId = useCallback(
-    (speaker?: string | null) => findTTSCharacterIdBySpeakerName(speaker, characterMap),
-    [characterMap],
-  );
-  const speakTTSAutoplayMessage = useCallback(
+  const runTTSAutoplayMessage = useCallback(
     async (
       lastMsg: TTSAutoplayMessage,
       targetChatId: string,
       generationAtStart: TTSGenerationSnapshot | null,
       earlierMessages: readonly TTSAutoplayMessage[] = [],
+      signal?: AbortSignal,
     ) => {
-      if (useChatStore.getState().activeChatId !== targetChatId) return;
+      if (signal?.aborted || useChatStore.getState().activeChatId !== targetChatId) return;
 
       const cfg = ttsConfigRef.current;
       if (!cfg?.enabled) return;
 
+      const userMessage = lastMsg.role === "user";
       const mode = chatModeRef.current;
-      const shouldAutoplay = mode === "roleplay" ? cfg.autoplayRP : mode === "game" ? false : cfg.autoplayConvo;
+      const shouldAutoplay =
+        mode === "roleplay" ? cfg.autoplayRP : mode === "game" ? userMessage && cfg.autoplayGame : cfg.autoplayConvo;
       if (!shouldAutoplay) return;
+      if (userMessage && !getTTSPersonaVoice(cfg, resolveTTSMessagePersona(lastMsg, personaInfo))) return;
 
       const targetRevision = getTTSAutoplayRevision(lastMsg);
       if (!targetRevision) return;
@@ -3426,6 +3612,7 @@ const LocalChatArea = memo(function LocalChatArea({
       // Avatars hold their talking and moods for the voice until this reading ends, however it ends.
       const readingId = nextTTSAutoplayReadingId();
       const announceVoice = (pending: boolean) =>
+        !userMessage &&
         window.dispatchEvent(
           new CustomEvent<TTSAutoplayVoiceDetail>(TTS_AUTOPLAY_VOICE_EVENT, {
             detail: { chatId: targetChatId, messageId: lastMsg.id, readingId, pending },
@@ -3437,14 +3624,21 @@ const LocalChatArea = memo(function LocalChatArea({
           mode === "roleplay" &&
           (chatMeta.roleplayDisplayStyle ?? useUIStore.getState().roleplayDisplayStyle) === "visual-novel";
         const requestsFor = async (message: TTSAutoplayMessage) => {
-          const fallbackSpeaker =
-            message.role === "narrator"
+          const persona = resolveTTSMessagePersona(message, personaInfo);
+          const ownUserMessage = message.role === "user";
+          const fallbackSpeaker = ownUserMessage
+            ? persona?.name || "User"
+            : message.role === "narrator"
               ? "Narrator"
               : message.characterId
                 ? characterMap.get(message.characterId)?.name
                 : undefined;
+          const fallbackId = ownUserMessage ? persona?.id : message.characterId;
+          const resolveSpeakerId = (speaker?: string | null) =>
+            findTTSCharacterIdBySpeakerName(speaker, characterMap, persona);
+          const ambiguousSpeaker = (speaker?: string | null) => isTTSSpeakerAmbiguous(speaker, characterMap, persona);
           let requests;
-          if (mode === "roleplay" && cfg.roleplaySpeakerExtractorEnabled) {
+          if (mode === "roleplay" && cfg.roleplaySpeakerExtractorEnabled && !ownUserMessage) {
             try {
               const extracted = await extractRoleplayTTSSpeakers({
                 message: filterTTSText(message.content, cfg),
@@ -3458,8 +3652,10 @@ const LocalChatArea = memo(function LocalChatArea({
                 extracted.segments,
                 cfg,
                 fallbackSpeaker,
-                message.characterId,
-                resolveTTSCharacterId,
+                fallbackId,
+                resolveSpeakerId,
+                persona,
+                ambiguousSpeaker,
               );
             } catch (error) {
               console.warn("[TTS] Roleplay speaker extractor failed; using standard autoplay.", error);
@@ -3467,8 +3663,10 @@ const LocalChatArea = memo(function LocalChatArea({
                 message.content,
                 cfg,
                 fallbackSpeaker,
-                message.characterId,
-                resolveTTSCharacterId,
+                fallbackId,
+                resolveSpeakerId,
+                persona,
+                ambiguousSpeaker,
               );
             }
           } else {
@@ -3476,8 +3674,10 @@ const LocalChatArea = memo(function LocalChatArea({
               message.content,
               cfg,
               fallbackSpeaker,
-              message.characterId,
-              resolveTTSCharacterId,
+              fallbackId,
+              resolveSpeakerId,
+              persona,
+              ambiguousSpeaker,
             );
           }
           return visualNovel ? withRoleplayTTSParagraphs(requests, message.content, cfg) : requests;
@@ -3491,8 +3691,10 @@ const LocalChatArea = memo(function LocalChatArea({
         const currentGeneration = ttsGenerationRef.current;
         const currentMessage = findLatestTTSAutoplayMessage(messagesRef.current ?? []);
         if (
+          signal?.aborted ||
+          cfg !== ttsConfigRef.current ||
           useChatStore.getState().activeChatId !== targetChatId ||
-          (currentGeneration !== null && currentGeneration !== generationAtStart) ||
+          (!userMessage && currentGeneration !== null && currentGeneration !== generationAtStart) ||
           (currentMessage?.id === lastMsg.id && getTTSAutoplayRevision(currentMessage) !== targetRevision)
         )
           return;
@@ -3506,6 +3708,7 @@ const LocalChatArea = memo(function LocalChatArea({
           lastMsg.id,
           {
             chatId: targetChatId,
+            signal,
             progressive: cfg.progressivePlayback,
             volume: ttsLineVolume / 100,
             onChunkStart: (_request, index) => {
@@ -3518,15 +3721,62 @@ const LocalChatArea = memo(function LocalChatArea({
         announceVoice(false);
       }
     },
-    [
-      characterMap,
-      characterNames,
-      chat,
-      chatMeta.roleplayDisplayStyle,
-      personaInfo?.name,
-      resolveTTSCharacterId,
-      ttsLineVolume,
-    ],
+    [characterMap, characterNames, chat, chatMeta.roleplayDisplayStyle, personaInfo, ttsLineVolume],
+  );
+  const speakTTSAutoplayMessage = useCallback(
+    (
+      message: TTSAutoplayMessage,
+      chatId: string,
+      generation: TTSGenerationSnapshot | null,
+      earlierMessages: readonly TTSAutoplayMessage[] = [],
+    ) => {
+      const epoch = ttsAutoplayEpochRef.current;
+      const cfg = ttsConfigRef.current;
+      const userMessage = message.role === "user";
+      const mode = chatModeRef.current;
+      if (
+        useChatStore.getState().activeChatId !== chatId ||
+        (userMessage &&
+          (!isTTSUserMessageReady(message, mode) ||
+            !cfg?.enabled ||
+            !(mode === "game" ? cfg.autoplayGame : mode === "roleplay" ? cfg.autoplayRP : cfg.autoplayConvo) ||
+            !getTTSPersonaVoice(cfg, resolveTTSMessagePersona(message, personaInfo))))
+      )
+        return Promise.resolve();
+      const controller = userMessage ? new AbortController() : null;
+      const readingId = controller ? nextTTSAutoplayReadingId() : "";
+      let finished = false;
+      const finish = () => {
+        if (!controller || finished) return;
+        finished = true;
+        personaTTSControllersRef.current.delete(controller);
+        window.dispatchEvent(
+          new CustomEvent<TTSAutoplayVoiceDetail>(TTS_AUTOPLAY_VOICE_EVENT, {
+            detail: { chatId, messageId: message.id, readingId, pending: false },
+          }),
+        );
+      };
+      if (controller) {
+        personaTTSControllersRef.current.add(controller);
+        controller.signal.addEventListener("abort", finish, { once: true });
+        window.dispatchEvent(
+          new CustomEvent<TTSAutoplayVoiceDetail>(TTS_AUTOPLAY_VOICE_EVENT, {
+            detail: { chatId, messageId: message.id, readingId, pending: true },
+          }),
+        );
+      }
+      const queued = ttsAutoplayTailRef.current.then(async () => {
+        try {
+          if (epoch !== ttsAutoplayEpochRef.current || controller?.signal.aborted) return;
+          await runTTSAutoplayMessage(message, chatId, generation, earlierMessages, controller?.signal);
+        } finally {
+          finish();
+        }
+      });
+      ttsAutoplayTailRef.current = queued.catch((error) => console.warn("[TTS] Autoplay failed.", error));
+      return ttsAutoplayTailRef.current;
+    },
+    [personaInfo, runTTSAutoplayMessage],
   );
   useEffect(() => {
     const handleMessageReady = (event: Event) => {
@@ -3945,7 +4195,9 @@ const LocalChatArea = memo(function LocalChatArea({
             onDeleteOtherSwipes={handleDeleteOtherSwipes}
             onDeleteMore={handleDeleteMore}
             onCloseDeleteDialog={() => setDeleteDialogMessageId(null)}
-            onBulkDelete={handleBulkDelete}
+            onBulkDelete={exportSelection ? undefined : handleBulkDelete}
+            onExportSelected={exportSelection ? () => void handleExportSelection() : undefined}
+            multiSelectHint={exportSelection ? localizeUi("chat.rangeExport.hint") : undefined}
             onCancelMultiSelect={handleCancelMultiSelect}
             onUnselectAllMessages={handleUnselectAllMessages}
             onSelectAllAboveSelection={handleSelectAllAboveSelection}
@@ -4035,7 +4287,9 @@ const LocalChatArea = memo(function LocalChatArea({
             onDeleteOtherSwipes={handleDeleteOtherSwipes}
             onDeleteMore={handleDeleteMore}
             onCloseDeleteDialog={() => setDeleteDialogMessageId(null)}
-            onBulkDelete={handleBulkDelete}
+            onBulkDelete={exportSelection ? undefined : handleBulkDelete}
+            onExportSelected={exportSelection ? () => void handleExportSelection() : undefined}
+            multiSelectHint={exportSelection ? localizeUi("chat.rangeExport.hint") : undefined}
             onCancelMultiSelect={handleCancelMultiSelect}
             onUnselectAllMessages={handleUnselectAllMessages}
             onSelectAllAboveSelection={handleSelectAllAboveSelection}
@@ -4174,6 +4428,7 @@ const LocalChatArea = memo(function LocalChatArea({
           onOpenScheduleEditor={handleOpenScheduleEditor}
           onIllustrate={handleIllustrate}
           onIllustrateWithAgent={handleIllustrateWithAgent}
+          onHtml={handleHtml}
           onGenerateBackground={handleGenerateRoleplayBackground}
           // The Gallery's Video button makes a clip of the latest reply, like /video. The Gallery waits for it (its
           // busy state blocks a second click) and shows any error.
@@ -4201,7 +4456,9 @@ const LocalChatArea = memo(function LocalChatArea({
           onDeleteOtherSwipes={handleDeleteOtherSwipes}
           onDeleteMore={handleDeleteMore}
           onCloseDeleteDialog={() => setDeleteDialogMessageId(null)}
-          onBulkDelete={handleBulkDelete}
+          onBulkDelete={exportSelection ? undefined : handleBulkDelete}
+          onExportSelected={exportSelection ? () => void handleExportSelection() : undefined}
+          multiSelectHint={exportSelection ? localizeUi("chat.rangeExport.hint") : undefined}
           onCancelMultiSelect={handleCancelMultiSelect}
           onUnselectAllMessages={handleUnselectAllMessages}
           onSelectAllAboveSelection={handleSelectAllAboveSelection}
@@ -4259,6 +4516,20 @@ function AgentInjectionReviewModal({
       onClose={onClose}
       title={localizeUi("ui.chat.agentinjectionreviewmodal.writerAgentReview")}
       width="max-w-3xl"
+      pullToClose={false}
+      closeButtonClassName="max-sm:hidden"
+      footer={
+        <>
+          <button type="button" onClick={onContinue} className={SHEET_BUTTON_PRIMARY}>
+            <Check size="0.875rem" />
+            {localizeUi("ui.noodle.wizardfooter.continue")}
+          </button>
+          <button type="button" onClick={onClose} className={SHEET_BUTTON_QUIET}>
+            <X size="0.875rem" />
+            {localizeUi("capabilities.actions.close")}
+          </button>
+        </>
+      }
     >
       <div className="flex flex-col gap-3">
         <p className="text-xs leading-relaxed text-[var(--muted-foreground)]">
@@ -4277,29 +4548,11 @@ function AgentInjectionReviewModal({
                 value={drafts[injection.agentType] ?? injection.text}
                 onChange={(event) => onDraftChange(injection.agentType, event.target.value)}
                 rows={6}
-                className="min-h-32 w-full resize-y rounded-b-lg border-0 bg-[var(--secondary)]/35 px-3 py-2 font-mono text-xs leading-relaxed text-[var(--foreground)] outline-none focus:ring-1 focus:ring-[var(--ring)]"
+                className="min-h-32 w-full resize-y rounded-b-lg border-0 bg-[var(--secondary)]/35 px-3 py-2 font-mono text-xs max-sm:text-base leading-relaxed text-[var(--foreground)] outline-none focus:ring-1 focus:ring-[var(--ring)]"
                 spellCheck={false}
               />
             </div>
           ))}
-        </div>
-        <div className="flex justify-end gap-2 border-t border-[var(--border)] pt-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-2 text-xs text-[var(--foreground)] transition-colors hover:bg-[var(--accent)]"
-          >
-            <X size="0.875rem" />
-            {localizeUi("capabilities.actions.close")}
-          </button>
-          <button
-            type="button"
-            onClick={onContinue}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-medium text-[var(--primary-foreground)] transition-opacity hover:opacity-90"
-          >
-            <Check size="0.875rem" />
-            {localizeUi("ui.noodle.wizardfooter.continue")}
-          </button>
         </div>
       </div>
     </Modal>

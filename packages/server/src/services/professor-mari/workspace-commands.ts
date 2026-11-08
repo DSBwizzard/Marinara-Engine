@@ -31,6 +31,7 @@ import {
   restoreReplacedStoreLinks,
   getWorkspaceShellSandboxStatus,
   killSandboxedProcessTree,
+  quarantineNewRootSecrets,
   snapshotSensitiveWorkspaceFiles,
   spawnWorkspaceSandboxedShell,
   type SensitiveScanResult,
@@ -143,11 +144,33 @@ function skillForAction(action: string): string | undefined {
 const LINK_ACTIONS = new Set(["lorebook.linkcharacter", "lorebook.unlinkcharacter"]);
 const LINK_SKILLS = ["builtin-lorebook", "builtin-characters"];
 
+// onboarding.md tells her to send the card patch with the block, so that handbook covers character.update too.
+const CHARACTER_UPDATE_SKILLS = ["builtin-characters", "builtin-onboarding"];
+
 function actionSkillNeeded(action: string, seen: Set<string>): string | undefined {
+  if (normalizeAppDataActionName(action) === "character.update" && CHARACTER_UPDATE_SKILLS.some((id) => seen.has(id))) {
+    return undefined;
+  }
   if (LINK_ACTIONS.has(normalizeAppDataActionName(action)) && LINK_SKILLS.some((id) => seen.has(id))) {
     return undefined;
   }
   return skillForAction(action);
+}
+
+/**
+ * Every handbook an app_data call works on, for #8391's sticky handbooks: a successful call keeps these
+ * active. It over-includes on purpose (character.update counts for both character handbooks, a link for
+ * both sides), the same set the gate accepts for that call.
+ */
+export function handbooksForAction(action: string, args: Record<string, unknown> = {}): string[] {
+  const key = normalizeAppDataActionName(action);
+  const ids = new Set<string>();
+  const skillId = skillForAction(action);
+  if (skillId) ids.add(skillId);
+  if (key === "character.update") CHARACTER_UPDATE_SKILLS.forEach((id) => ids.add(id));
+  if (LINK_ACTIONS.has(key)) LINK_SKILLS.forEach((id) => ids.add(id));
+  if (DECISION_CONTENT.test(JSON.stringify(args))) ids.add("builtin-decisions");
+  return [...ids];
 }
 
 export function skillHintForFailedAction(action: string): string | null {
@@ -164,6 +187,11 @@ let skillGateEnabled = true;
 export function setSkillGateEnabled(enabled: boolean) {
   skillGateEnabled = enabled;
 }
+
+// The mari CLI flags that read a text file (mari-db's parseJsonInput, parseCssInput and resolveJsonInput).
+// ponytail: checked on the argv before the CLI runs, so a new file-reading mari flag must join this set. The upgrade
+// is to read them through executeCli's resolveReadPath instead, as mari images already reads its image files.
+const DIRECT_MARI_TEXT_FILE_FLAGS = new Set(["--json-file", "--file", "--css-file"]);
 
 const DRY_RUN_FOOTER =
   '\n\nNOT SAVED. Nothing changed and the user sees nothing. If the user asked for this change, send this same call again with top-level "apply": true to save it.';
@@ -190,8 +218,8 @@ function missingApplyMessage(action: string, args: Record<string, unknown>): str
 /**
  * The failure hint never fires on a write that succeeds wrongly (a live 12b saved both words of an AND
  * entry as primary keys, no skill read). So the first write, or preview, on a handbook surface in a
- * chat is refused once until its skill is read. `seen` holds the skills read or already gated in this
- * chat; a gated skill passes next time, so a disabled or unreadable skill cannot lock the surface.
+ * turn is refused once until its skill is read. `seen` holds the skills read or already gated, and
+ * each turn starts it from the handbooks still in <active_handbooks> (#8391); a gated skill passes next time, so a disabled or unreadable skill cannot lock the surface.
  */
 export function skillGateRefusal(
   action: string,
@@ -209,7 +237,7 @@ export function skillGateRefusal(
   ].find((id): id is string => id !== undefined && !seen.has(id));
   if (!skillId) return null;
   seen.add(skillId);
-  return `Nothing was saved: read skill \`${skillId}\` first with app_data {"action":"skill.get","id":"${skillId}"}, then send this ${action} again. Its handbook names the fields and the silent traps on this surface; this check runs once per chat.`;
+  return `Nothing was saved: read skill \`${skillId}\` first with app_data {"action":"skill.get","id":"${skillId}"}, then send this ${action} again. Its handbook names the fields and the silent traps on this surface; this check runs once per turn.`;
 }
 
 export class WorkspaceCommands {
@@ -221,6 +249,11 @@ export class WorkspaceCommands {
   private workspaceMutationTail: Promise<void> = Promise.resolve();
   /** Handbook skills read (or gated once) per Mari chat session; see skillGateRefusal. */
   private readonly skillsSeenBySession = new Map<string, Set<string>>();
+
+  /** #8391: start a turn's gate from the handbooks she still has in context, so a dropped one is asked for again. */
+  armSkillGate(sessionId: string, activeIds: Iterable<string>) {
+    this.skillsSeenBySession.set(sessionId, new Set(activeIds));
+  }
 
   constructor(
     private readonly app: FastifyInstance,
@@ -928,13 +961,15 @@ export class WorkspaceCommands {
     } catch (err) {
       // Spawn failure: the round's result is discarded, but a write that
       // already landed must still be reverted and surfaced as pending.
-      await this.revertAndStageSensitiveAftermath(sensitiveSnapshot);
+      const lines = await this.revertAndStageSensitiveAftermath(sensitiveSnapshot);
+      if (lines.length) logger.warn("[mari] After a failed shell spawn: %s", lines.join(" "));
       throw err;
     }
     if (aborted) {
       // The child has closed (or exhausted its teardown grace); revert and
       // stage the aftermath, then report the abort as before.
-      await this.revertAndStageSensitiveAftermath(sensitiveSnapshot);
+      const lines = await this.revertAndStageSensitiveAftermath(sensitiveSnapshot);
+      if (lines.length) logger.warn("[mari] After an aborted shell run: %s", lines.join(" "));
       throw new Error("aborted");
     }
     const stagedLines = await this.revertAndStageSensitiveAftermath(sensitiveSnapshot);
@@ -970,14 +1005,21 @@ export class WorkspaceCommands {
       logger.error(err, "[mari] Store-link integrity pass failed");
       linkLines = ["Store-link integrity check failed; treat package-store paths as unreviewed."];
     }
+    // Before the scan, so a root .git or .env the run created is moved away even when the scan fails.
+    const rootSecretLines = await quarantineNewRootSecrets(snapshot);
     let scan: SensitiveScanResult;
     try {
       scan = await detectUnreviewedSensitiveChanges(this.workspaceRoot, snapshot);
     } catch (err) {
       logger.error(err, "[mari] Post-execution sensitive-file scan failed");
-      return ["Post-execution sensitive-file scan failed; treat this run's file changes as unreviewed."];
+      // What was already moved aside still has to be reported, even when the scan itself failed.
+      return [
+        ...linkLines,
+        ...rootSecretLines,
+        "Post-execution sensitive-file scan failed; treat this run's file changes as unreviewed.",
+      ];
     }
-    const lines: string[] = [...linkLines];
+    const lines: string[] = [...linkLines, ...rootSecretLines];
     if (snapshot.entryCapExceeded || scan.entryCapExceeded) {
       lines.push(
         "Post-execution scan stopped at its entry cap; part of the workspace went uninspected - treat this run's file changes as unreviewed.",
@@ -1071,11 +1113,22 @@ export class WorkspaceCommands {
   }
 
   private async commandMariDirect(command: string, argv: string[]): Promise<string> {
+    // This runs in the server process, outside the shell sandbox, and these flags read the file they name. Hold
+    // them to the read tool's rule: inside the workspace, never .env, the encryption key or Git internals. The scan
+    // matches how the mari CLI reads its flags: `--flag=value`, or `--flag value` unless the value starts with --.
+    for (const [index, token] of argv.entries()) {
+      const equals = token.indexOf("=");
+      if (!DIRECT_MARI_TEXT_FILE_FLAGS.has(equals > 0 ? token.slice(0, equals) : token)) continue;
+      const value = equals > 0 ? token.slice(equals + 1) : argv[index + 1];
+      if (value && (equals > 0 || !value.startsWith("--"))) this.resolveWorkspacePath(value, { readOnly: true });
+    }
     const result = await getMariDbService(this.app.db).executeCli({
       argv,
       command,
       cwd: this.workspaceRoot,
       sessionId: this.runSessionId(),
+      // mari images takes an asset id, app URL, data URL or file for its source; the same rule covers the file.
+      resolveReadPath: (path) => this.resolveWorkspacePath(path, { readOnly: true }),
     });
     // A failed read can carry both an error and an output; the error is the part the model needs.
     const printable =
@@ -1185,7 +1238,7 @@ ${missingApplyMessage(action, args)}`
         ? result.ok === false && typeof result.error === "string"
           ? { error: result.error, output: result.output }
           : result.output
-        : compactMutationResult(result);
+        : compactMutationResult(result, { dropCommand: true });
     const truncationNote = formatMariReadTruncation(result.truncation);
     const dryRun = isRecord(result) && result.mode === "dry-run" && result.ok !== false;
     const output =

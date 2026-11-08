@@ -10,6 +10,10 @@
 
 import {
   applyGameInventoryOps,
+  marinaraGameItemPlace,
+  marinaraVictoryLoot,
+  readMarinaraCardProgression,
+  type MarinaraFighter,
   gameWorldKitFromMetadata,
   worldLootWords,
   normalizeCharacterLookupName,
@@ -51,17 +55,23 @@ export interface GameLootPlan {
 /**
  * The loot of one won fight. `tables` are the loot tables of the defeated opponents that carry one
  * (a ruleset fight's bestiary creatures); `defeated` is how many opponents fell, which the native tables
- * count by; `difficulty` is the game's. Null when nothing drops.
+ * count by; `difficulty` is the game's; `carried` is what the defeated still had on them (1.795), each by
+ * its item reference, which drops as it is. Null when nothing drops.
  */
 export async function planGameVictoryLoot(
   db: DB,
   chatId: string,
-  fight: { tables: readonly string[]; defeated: number; difficulty: string },
+  fight: {
+    tables: readonly string[];
+    defeated: number;
+    difficulty: string;
+    carried?: ReadonlyArray<{ ref: string; name: string; count: number }>;
+  },
   roll: (sides: number) => number,
   random: () => number = Math.random,
 ): Promise<GameLootPlan | null> {
   const context = await loadGameRulesetSheetContext(db, chatId);
-  if (context?.definition.items?.lootTables?.length) {
+  if (context?.definition.items?.lootTables?.length || (context && fight.carried?.length)) {
     const book = await loadGameInventoryItemBook(db, { chatId }, "player");
     if (!book) return null;
     // Into the shared view, the player's own bag asked first: the card named for who the chat plays
@@ -77,6 +87,10 @@ export async function planGameVictoryLoot(
         const before = counts.get(drop.item)?.count ?? 0;
         counts.set(drop.item, { name: drop.name, count: before + drop.count });
       }
+    }
+    for (const had of fight.carried ?? []) {
+      const before = counts.get(had.ref)?.count ?? 0;
+      counts.set(had.ref, { name: counts.get(had.ref)?.name ?? had.name, count: before + had.count });
     }
     const ops = [...counts].map(([item, drop]) => ({
       op: "add" as const,
@@ -108,6 +122,48 @@ export async function planGameVictoryLoot(
     log: true,
   }));
   return ops.length > 0 ? { ops } : null;
+}
+
+/**
+ * The loot of a won Classic Marinara fight (marinara-items.ts tables): each beaten foe's drops by its
+ * rank, bestiary family and tier, named in the game's setting, and gold in the game's own coins. Into
+ * the player's bag, as native loot goes. Null when nothing drops.
+ */
+export async function planMarinaraVictoryLoot(
+  db: DB,
+  chatId: string,
+  fighters: readonly MarinaraFighter[],
+  seed: string,
+  away?: { left?: readonly MarinaraFighter[]; fled?: readonly string[]; stealOnly?: boolean },
+): Promise<GameLootPlan | null> {
+  const chat = await createChatsStorage(db).getById(chatId);
+  const metadata = readMetadata(chat?.metadata);
+  const book = await loadGameInventoryItemBook(db, { metadata }, "player");
+  const cards = Array.isArray(metadata.gameCharacterCards) ? (metadata.gameCharacterCards as unknown[]) : [];
+  const loot = marinaraVictoryLoot({
+    fighters,
+    ...(away?.left?.length ? { left: away.left } : {}),
+    ...(away?.fled?.length ? { fled: away.fled } : {}),
+    ...(away?.stealOnly ? { stealOnly: true } : {}),
+    place: marinaraGameItemPlace(metadata),
+    seed,
+    // The game's money, coin by coin, when it has some.
+    coins: (book?.coins ?? []).flatMap((coin) =>
+      coin.coin ? [{ item: coin.item, name: coin.coin.one ?? coin.name, value: coin.coin.value }] : [],
+    ),
+    equipment: cards.map(
+      (card) => readMarinaraCardProgression((card as { marinara?: unknown } | null)?.marinara)?.equipment,
+    ),
+  });
+  const ops = loot.lines.map((line) => ({
+    op: "add" as const,
+    name: line.name,
+    ...(line.item ? { item: line.item } : {}),
+    count: line.count,
+    holder: "",
+    log: true,
+  }));
+  return ops.length > 0 ? { ops, ...(book ? { rules: book } : {}) } : null;
 }
 
 /** The plan added to the stacks, for `applyGameInventoryChangeHeld`: what went in and what was left. */

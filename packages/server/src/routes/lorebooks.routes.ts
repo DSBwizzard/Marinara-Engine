@@ -25,6 +25,7 @@ import { existsSync } from "fs";
 import { mkdir, readFile, writeFile } from "fs/promises";
 import { extname, join } from "path";
 import { logger } from "../lib/logger.js";
+import { validationDetails } from "../middleware/error-handler.js";
 import {
   createLorebookSchema,
   updateLorebookSchema,
@@ -77,6 +78,8 @@ import {
   syncCharacterBookFromLorebook,
   clearCharacterEmbeddedLorebook,
   resolveEmbeddedCharacterId,
+  stPosition,
+  stSelectiveLogic,
 } from "../services/lorebook/character-book-sync.js";
 import { getLocalSidecarProvider, LOCAL_SIDECAR_MODEL } from "../services/llm/local-sidecar.js";
 import {
@@ -160,22 +163,6 @@ function asStringArray(value: unknown): string[] {
     }
   }
   return [];
-}
-
-function stSelectiveLogic(value: unknown): number {
-  if (value === "and" || value === "or") return 0;
-  if (value === "not_all") return 1;
-  if (value === "not") return 2;
-  if (value === "and_all") return 3;
-  return 0;
-}
-
-function stPosition(value: unknown): number {
-  const position = Number(value ?? 0);
-  if (position === 7) return 7;
-  if (position === 2) return 4;
-  if (position === 1) return 1;
-  return 0;
 }
 
 function stRole(value: unknown): number {
@@ -844,7 +831,10 @@ export async function lorebooksRoutes(app: FastifyInstance) {
   /** Bulk editor: field changes plus key add/remove across many entries, all or nothing. */
   app.post<{ Params: { id: string } }>("/:id/entries/bulk-edit", async (req, reply) => {
     const parsed = lorebookBulkEditSchema.safeParse(req.body);
-    if (!parsed.success) return reply.status(400).send({ error: parsed.error.issues[0]?.message ?? "Invalid request" });
+    if (!parsed.success) {
+      const [issue] = validationDetails(parsed.error.issues);
+      return reply.status(400).send({ error: issue?.message ?? "Invalid request" });
+    }
     if (!(await storage.getById(req.params.id))) return reply.status(404).send({ error: "Lorebook not found" });
     try {
       return await app.db.transaction(async (tx) => {

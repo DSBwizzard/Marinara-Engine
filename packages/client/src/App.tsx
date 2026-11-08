@@ -1,4 +1,5 @@
 import { useRefreshLocalContext } from "./hooks/use-connections";
+import { useMigrateFeatureModels } from "./hooks/use-connection-accounts";
 // ──────────────────────────────────────────────
 // App: Root component with layout
 // ──────────────────────────────────────────────
@@ -20,6 +21,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Translation } from "react-i18next";
 import { APP_VERSION } from "@marinara-engine/shared";
 import { CustomThemeInjector } from "./components/layout/CustomThemeInjector";
+import { UiStyleOverridesInjector } from "./components/layout/UiStyleOverridesInjector";
 import { PersonalExtensionInjector } from "./components/layout/PersonalExtensionInjector";
 import { ModelDownloadModal } from "./components/modals/ModelDownloadModal";
 import { WhatsNewModal } from "./components/modals/WhatsNewModal";
@@ -38,8 +40,10 @@ import {
   getDefaultChatChromeTextColor,
   isMobileShellViewport,
   MOBILE_SHELL_MEDIA_QUERY,
+  normalizeAppBackgroundColor,
   useUIStore,
 } from "./stores/ui.store";
+import { normalizeUiStyleOverride } from "./lib/ui-style-overrides";
 import { useSidecarStore } from "./stores/sidecar.store";
 import { useDialogStore } from "./stores/dialog.store";
 import { api, requestTimeoutSignal } from "./lib/api-client";
@@ -504,7 +508,15 @@ export function App() {
   const chatWidgetApplyFont = useUIStore((s) => s.chatWidgetApplyFont);
   const chatWidgetApplyShape = useUIStore((s) => s.chatWidgetApplyShape);
   const chatWidgetApplyColors = useUIStore((s) => s.chatWidgetApplyColors);
-  const appBackgroundColor = useUIStore((s) => s.appBackgroundColor);
+  const chatFontOpacity = useUIStore((s) => s.chatFontOpacity);
+  // The Whole app part's background (draft first, as Save keeps it) also sets --background, the page backing and
+  // theme-color. A legacy Background Color the part could not hold still paints when the part has none.
+  const appBackgroundColor = useUIStore(
+    (s) =>
+      (s.uiStylePreview?.target === "app"
+        ? normalizeUiStyleOverride(s.uiStylePreview.override)?.background
+        : s.uiStyleOverrides.app?.background) ?? normalizeAppBackgroundColor(s.appBackgroundColor),
+  );
   const appAccentColor = useUIStore((s) => s.appAccentColor);
   const appAccentPulseMode = useUIStore((s) => s.appAccentPulseMode);
   const appAccentRgbMode = useUIStore((s) => s.appAccentRgbMode);
@@ -528,6 +540,7 @@ export function App() {
   );
   useLegacyThemeMigration();
   useSettingsSync();
+  useMigrateFeatureModels();
   const showDownloadModal = useSidecarStore((s) => s.showDownloadModal);
   const setShowDownloadModal = useSidecarStore((s) => s.setShowDownloadModal);
   const fetchSidecarStatus = useSidecarStore((s) => s.fetchStatus);
@@ -879,26 +892,15 @@ export function App() {
       const liveAccent = resolveCssColor(mixedAccent, defaultSolidAccent);
 
       const liveGradient = getSolidAccentGradient(liveAccent);
-      if (appAccentRgbMode) {
-        applyAppAccentVariables({
-          root,
-          accent: liveAccent,
-          gradient: liveGradient,
-          surfaceAccent: accentIsGradient ? solidAccent : liveAccent,
-          theme,
-          updateCursor: false,
-        });
-      } else {
-        // Pulse only the foreground-facing accent tokens. Recomputing surface,
-        // sidebar, and glow tokens on every tick forces Firefox to restyle most
-        // of the app and can briefly starve an otherwise independent canvas.
-        root.style.setProperty("--primary", liveAccent);
-        root.style.setProperty("--ring", liveAccent);
-        root.style.setProperty("--marinara-app-accent-solid", liveAccent);
-        root.style.setProperty("--marinara-app-accent-gradient", liveGradient);
-        root.style.setProperty("--marinara-chat-chrome-accent", liveAccent);
-        root.style.setProperty("--marinara-chat-chrome-accent-gradient", liveGradient);
-      }
+      // Pulse and RGB only touch the foreground-facing accent tokens. Recomputing surface,
+      // sidebar, and glow tokens on every tick forces Firefox to restyle most
+      // of the app and can briefly starve an otherwise independent canvas.
+      root.style.setProperty("--primary", liveAccent);
+      root.style.setProperty("--ring", liveAccent);
+      root.style.setProperty("--marinara-app-accent-solid", liveAccent);
+      root.style.setProperty("--marinara-app-accent-gradient", liveGradient);
+      root.style.setProperty("--marinara-chat-chrome-accent", liveAccent);
+      root.style.setProperty("--marinara-chat-chrome-accent-gradient", liveGradient);
       setAccentModeDataset();
     };
 
@@ -931,8 +933,15 @@ export function App() {
           stopAccentAnimation();
           return;
         }
-
-        applyLiveAccent();
+        // A tick restyles the whole app; skip it while a sidebar slides so the slide does not stall.
+        const sidebarSliding = document.getAnimations?.()?.some(
+          (animation) =>
+            // Only the slot's own width slide; a theme animation on the slot must not freeze the accent.
+            animation instanceof CSSTransition &&
+            animation.transitionProperty === "width" &&
+            (animation.effect as KeyframeEffect | null)?.target?.classList.contains("mari-shell-panel-slot"),
+        );
+        if (!sidebarSliding) applyLiveAccent();
         queueAccentAnimationTick();
       }, ACCENT_RGB_TICK_MS);
     };
@@ -965,6 +974,13 @@ export function App() {
     };
 
     if (accentAnimationEnabled) {
+      // Ticks only touch foreground tokens, so set surface, sidebar and glow once here.
+      if (accent) applyStaticAccent();
+      else {
+        for (const name of ["--accent", "--sidebar-accent", "--sidebar-accent-foreground", "--glow-primary"]) {
+          root.style.removeProperty(name);
+        }
+      }
       // Keep the custom cursor on the selected solid accent. Resolving it after
       // live root-token writes forces a synchronous app-wide style flush.
       applyCursorAccent(solidAccent);
@@ -1163,6 +1179,8 @@ export function App() {
   }, [chatWidgetButtonSize]);
 
   useEffect(() => {
+    // Root-authored gradient variables resolve their alpha here before inheritance.
+    document.documentElement.style.setProperty("--mari-rp-bubble-opacity", String(chatFontOpacity / 100));
     const colors = getChatWidgetColorStyle({
       border: chatWidgetBorderColor,
       background: chatWidgetBackgroundColor,
@@ -1176,7 +1194,7 @@ export function App() {
       if (value) document.documentElement.style.setProperty(property, value);
       else document.documentElement.style.removeProperty(property);
     }
-  }, [chatWidgetBorderColor, chatWidgetBackgroundColor, chatWidgetTextColor]);
+  }, [chatWidgetBorderColor, chatWidgetBackgroundColor, chatWidgetTextColor, chatFontOpacity]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -1239,6 +1257,7 @@ export function App() {
   return (
     <>
       <CustomThemeInjector />
+      <UiStyleOverridesInjector />
       <PersonalExtensionInjector />
       <ChibiProfessorMariEasterEgg />
       <Suspense fallback={null}>
@@ -1369,6 +1388,7 @@ export function App() {
           visibleToasts={TOAST_VISIBLE_LIMIT}
           toastOptions={{
             style: {
+              fontFamily: "var(--font-y2k)",
               background: "var(--card)",
               border: "1px solid var(--marinara-chat-chrome-panel-border)",
               color: "var(--foreground)",

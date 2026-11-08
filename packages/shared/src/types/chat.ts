@@ -38,6 +38,8 @@ export function normalizeGroupChatMode(value: unknown): GroupChatMode {
 
 /** How individual-mode group chats decide response order. */
 export type GroupResponseOrder = "sequential" | "smart" | "manual";
+/** Who keeps a Merged Roleplay group's active characters current: nobody, the Decision model, or the Character Tracker. */
+export type AutoActiveCharactersMode = "off" | "decision" | "tracker";
 
 export interface KnowledgeAgentSourceSettings {
   /** When true/omitted, this agent uses the chat's active lorebooks unless fixed sources are selected. */
@@ -495,6 +497,10 @@ export interface ChatMetadata {
   groupTurnPromptEnabled?: boolean;
   /** Chat members that are temporarily excluded from group prompt/generation participation. */
   inactiveCharacterIds?: string[];
+  /** Merged Roleplay groups: who updates `inactiveCharacterIds` each turn. Missing means "off". */
+  autoActiveCharacters?: AutoActiveCharactersMode;
+  /** Characters toggled by hand while automation is on; automation leaves their state alone. */
+  autoActiveCharacterPins?: string[];
   /** Characters with visible roleplay sprites enabled for this chat. */
   spriteCharacterIds?: string[];
   /** Which sprite file families the roleplay Expression Engine may display. */
@@ -605,6 +611,8 @@ export interface ChatMetadata {
   /** An actual group participant, used only for individual Roleplay generations. */
   roleplayCommandNarratorId?: string | null;
   roleplayRollAudience?: RoleplayCommandAudience;
+  /** How a roll card is tinted by its result. Missing means "outcome". */
+  roleplayRollOutcomeTone?: "off" | "outcome" | "outcome-crits";
   roleplayCombatAudience?: RoleplayCommandAudience;
   roleplayDocumentAudience?: RoleplayCommandAudience;
   roleplayWhisperAudience?: RoleplayCommandAudience;
@@ -625,6 +633,16 @@ export interface ChatMetadata {
   spotifyPlaylistName?: string | null;
   /** Spotify artist name used when spotifySourceType is "artist". */
   spotifyArtist?: string | null;
+  /**
+   * Music DJ folder on the server device for this chat only (#8901). Missing, null or empty follows the
+   * chat's one character, then the default folder.
+   */
+  customMusicExternalFolder?: string | null;
+  /**
+   * Music DJ Game Assets music subfolder for this chat only (#8916). Missing, null or empty uses the default
+   * subfolder. An older `customMusicFolder` key in chat metadata only copied the default and is not read.
+   */
+  customMusicGameAssetsFolder?: string | null;
   /** Recent Spotify track URIs played by the roleplay/conversation Music DJ. */
   spotifyRecentTracks?: string[];
   /** Durable count of autonomous messages the user has not viewed yet. */
@@ -754,7 +772,7 @@ export interface ChatMetadata {
   /**
    * Finish a rolled Game turn in one provider request: the GM commits its prose blind,
    * the engine rolls afterwards and fills the result in, and the narration rewrite never
-   * fires. Absent means off.
+   * fires. Absent means on.
    */
   gameOneRequestDice?: boolean;
   /**
@@ -963,6 +981,16 @@ export interface ConversationSceneRequest {
   connectionId?: string | null;
 }
 
+/** A resource the user linked from Professor Mari's composer with `@`; the server resolves it once, beside that message. */
+export interface MariComposerReference {
+  kind:
+    "character" | "persona" | "lorebook" | "lorebookEntry" | "preset" | "skill" | "memory" | "chat" | "doc" | "agent";
+  id: string;
+  label: string;
+  /** A lorebook entry's lorebook id. */
+  parentId?: string;
+}
+
 /** Additional data attached to a message. */
 export interface MessageExtra {
   /** Quoted snapshot shown in the transcript and included only for the latest user turn in prompts. */
@@ -1019,6 +1047,8 @@ export interface MessageExtra {
   mariWorkspaceActionResults?: MariWorkspaceActionResult[] | null;
   /** Resource focus used for this Professor Mari exchange, retained for transcript context. */
   professorMariContext?: ProfessorMariAskContext | null;
+  /** What the user linked with `@` in the composer on this Professor Mari message; later turns keep a one-line ledger of it. */
+  references?: MariComposerReference[] | null;
   /** True when this Mari turn deferred mutating commands behind an Accept action (#5725 Manual mode). */
   mariDeferredMutations?: boolean | null;
   /** Slice 71: what those held commands would change, for the "Needs you" card. */
@@ -1027,15 +1057,28 @@ export interface MessageExtra {
   mariHeldCalls?: unknown;
   /** Slice 70: the quick-reply chips this Mari turn offered (raw; the client sanitizes), so a reload keeps them. */
   mariSuggestions?: unknown;
+  /** The question card this Mari turn ended on (raw; the client sanitizes). */
+  mariQuestions?: unknown;
+  /** Her to-do list as of this Mari reply, saved only when the run called `todo` (raw; `[]` means cleared). */
+  mariTodos?: unknown;
   /**
    * R14: why this Mari turn failed, on the turn's last saved message (her partial reply, or your message
    * when she saved nothing), so a reload still shows it failed. `dismissed` once you close its card.
    */
   mariRunError?: { message: string; dismissed?: boolean } | null;
+  /** Send now reached her after steps but before any words: the text is a placeholder, shown muted. */
+  mariCheckpointFiller?: boolean;
+  /**
+   * #8711: a claim check flagged this reply's words in a run that tried no change. The words stay as she wrote them,
+   * and the client adds a localized note that no change was made or held. Never part of the text or her history.
+   */
+  mariNothingChanged?: boolean;
   /** Per-swipe sprite expressions from the Expression Engine agent */
   spriteExpressions?: Record<string, string> | null;
   /** Presentation-only ID-macro card references for merged Roleplay narrator avatars; never chat members. */
   referencedCharacterIds?: string[];
+  /** Presentation-only: the active chat characters this merged Roleplay reply was generated with, so its narrator avatars outlast later roster changes. */
+  mergedRosterCharacterIds?: string[];
   /** All sprite owners in the completed expression result, including the persona. Empty means none. */
   expressionSpriteIds?: string[];
   /** An earlier Individual group reply: its `spriteExpressions` hold only its own character, not the whole turn. */

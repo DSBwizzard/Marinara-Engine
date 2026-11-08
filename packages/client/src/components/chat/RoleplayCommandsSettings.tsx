@@ -11,6 +11,8 @@ import { useUpdateChatMetadata } from "../../hooks/use-chats";
 import { AgentSettingsCard } from "./AgentSettingsControls";
 import { SettingsSwitch } from "../panels/settings/SettingControls";
 import { cn } from "../../lib/utils";
+import { normalizeRollOutcomeToneMode } from "../dice/dice-tone";
+import { ConnectionSelect } from "../connections/ConnectionSelect";
 
 export function RoleplayCommandsSettings({
   chat,
@@ -153,6 +155,27 @@ export function RoleplayCommandsSettings({
                             )}
                           </span>
                         )}
+                        {key === "roll" && (
+                          <>
+                            <label htmlFor={`${chat.id}:roll-outcome-tone`}>
+                              {t("roleplay.commands.roll.outcomeTone.label")}
+                            </label>
+                            <select
+                              id={`${chat.id}:roll-outcome-tone`}
+                              value={normalizeRollOutcomeToneMode(metadata.roleplayRollOutcomeTone)}
+                              onChange={(event) =>
+                                update.mutate({ id: chat.id, roleplayRollOutcomeTone: event.target.value })
+                              }
+                              className="min-h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-2 focus-visible:outline focus-visible:outline-[var(--primary)]"
+                            >
+                              <option value="off">{t("roleplay.commands.roll.outcomeTone.off")}</option>
+                              <option value="outcome">{t("roleplay.commands.roll.outcomeTone.outcome")}</option>
+                              <option value="outcome-crits">
+                                {t("roleplay.commands.roll.outcomeTone.outcomeCrits")}
+                              </option>
+                            </select>
+                          </>
+                        )}
                       </div>
                     )}
                   </div>
@@ -197,7 +220,8 @@ export function RoleplayCommandsSettings({
                 <label htmlFor={`${chat.id}:command-sound-connection`} className="font-medium">
                   {t("roleplay.commands.sound.connection")}
                 </label>
-                <select
+                <ConnectionSelect
+                  job={t("connections.picker.job.roleplaySounds")}
                   id={`${chat.id}:command-sound-connection`}
                   aria-describedby={`${chat.id}:command-sound-description`}
                   value={
@@ -205,28 +229,15 @@ export function RoleplayCommandsSettings({
                       matchesAudioGenerationConnectionId(connection, metadata.roleplaySoundConnectionId),
                     )?.id ??
                     metadata.roleplaySoundConnectionId ??
-                    ""
+                    null
                   }
-                  onChange={(event) =>
-                    update.mutate({ id: chat.id, roleplaySoundConnectionId: event.target.value || null })
-                  }
+                  onChange={(value) => update.mutate({ id: chat.id, roleplaySoundConnectionId: value })}
+                  // Music & Sound Effects Models: kind "audio" lists the speech (TTS) ones.
+                  kind="all"
+                  rowFilter={(row) => audioConnections.some((connection) => connection.id === row.id)}
+                  defaultLabel={t("roleplay.commands.sound.defaultConnection")}
                   className="min-h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-2 focus-visible:outline focus-visible:outline-[var(--primary)]"
-                >
-                  <option value="">{t("roleplay.commands.sound.defaultConnection")}</option>
-                  {metadata.roleplaySoundConnectionId &&
-                    !audioConnections.some((connection) =>
-                      matchesAudioGenerationConnectionId(connection, metadata.roleplaySoundConnectionId),
-                    ) && (
-                      <option value={metadata.roleplaySoundConnectionId}>
-                        {t("connections.audioGeneration.unavailableSelection")}
-                      </option>
-                    )}
-                  {audioConnections.map((connection) => (
-                    <option key={connection.id} value={connection.id}>
-                      {connection.name}
-                    </option>
-                  ))}
-                </select>
+                />
                 <span
                   id={`${chat.id}:command-sound-description`}
                   className="text-[0.6875rem] text-[var(--muted-foreground)]"

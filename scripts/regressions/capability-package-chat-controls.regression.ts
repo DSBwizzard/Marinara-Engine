@@ -40,6 +40,40 @@ assert.match(
   homeBrowserHub,
   /openCharacter: \(characterId: string, options\?: \{ tab\?: string \}\) => \{[\s\S]*?openCharacterDetail\(characterId, \{\s*initialTab:/u,
 );
+// Capability API 1.386: it can open a connection in the editor. The desktop shell unmounts Home while an
+// editor is open, so the store remembers the Home tab and Home remounts on it when the editor closes.
+assert.match(
+  homeBrowserHub,
+  /openConnection: \(connectionId: string\) => \{\s*if \(typeof connectionId !== "string" \|\| !connectionId\) return;[\s\S]*?\.openConnectionDetail\(connectionId\);/u,
+);
+assert.match(homeBrowserHub, /const activeTab = useUIStore\(\(state\) => state\.homeTab\);/u);
+// Back (browser or hardware) closes through closeTopMainSurface, which leaves every editor on the surface it came from.
+assert.match(
+  read("packages/client/src/lib/back-layers.ts"),
+  /function requestCloseDetails\(\) \{\s*return requestSurfaceClose\(\(\) => useUIStore\.getState\(\)\.closeTopMainSurface\(\)\);/u,
+);
+const storage = new Map<string, string>();
+Object.defineProperty(globalThis, "localStorage", {
+  configurable: true,
+  value: {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+  },
+});
+const { useUIStore, pickPersistedUIState } = await import("../../packages/client/src/stores/ui.store.js");
+const ui = () => useUIStore.getState();
+// Opening and closing editors from a package tab never moves the remembered Home tab.
+ui().setHomeTab("story-writer");
+ui().openConnectionDetail("connection-1");
+assert.equal(ui().connectionDetailId, "connection-1");
+assert.equal(ui().homeRequest, null, "nothing is queued while the editor is open");
+ui().closeConnectionDetail();
+assert.equal(ui().homeTab, "story-writer", "closing the connection editor leaves the tab");
+assert.equal(ui().homeRequest, null);
+const persisted = pickPersistedUIState(ui());
+assert.ok(!("homeRequest" in persisted), "a Home request is never saved");
+assert.ok(!("homeTab" in persisted), "nor is the Home tab");
 
 // Package prompt context carries the wrap format.
 assert.match(promptContext, /wrapFormat\?: "xml" \| "markdown" \| "none";/u);

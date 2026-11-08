@@ -25,6 +25,7 @@ import { api } from "../lib/api-client";
 import { translate } from "../localization/i18n";
 import { normalizeConversationTimeZone } from "../lib/conversation-time-zone";
 import { normalizeApprovedRemoteImageUrls } from "../lib/remote-images";
+import { foldAppBackgroundColor, normalizeUiStyleOverrides, normalizeUiStylePresets } from "../lib/ui-style-overrides";
 import { normalizeChatWidgetFont } from "../lib/font-family";
 import {
   normalizeChatWidgetColor,
@@ -41,8 +42,11 @@ import {
   normalizeConversationBackgroundImageOpacity,
   normalizeMariWindowHeightRem,
   normalizeMariWindowWidthRem,
+  normalizeMariCompanionWidthRem,
+  normalizeRoleplayChatWidthPercent,
   normalizeOmnibarWindowWidthRem,
   normalizeOmnibarWindowHeightRem,
+  normalizeAppBackgroundColor,
   pickSyncedSettings,
   useUIStore,
 } from "../stores/ui.store";
@@ -59,12 +63,15 @@ type ServerSettingsPayload = SyncedSettingsObject & { __updatedAt?: number };
 type ParsedSettings = Partial<SyncedSettingsObject> & Record<string, unknown>;
 
 const LOCAL_ONLY_SETTING_KEYS = [
+  "connectionTestFailures",
   "appAccentPulseMode",
   "fontSize",
   "chatFontSize",
   "trackerPanelOpen",
   "impersonatePromptTemplate",
   "activeImpersonatePromptTemplateId",
+  // The New Game wizard's goals and preferences belong to the browser they were typed in.
+  "rememberedGameSetupText",
 ] as const;
 
 export function omitLocalOnlySettings(settings: ParsedSettings): ParsedSettings {
@@ -77,17 +84,29 @@ export function omitLocalOnlySettings(settings: ParsedSettings): ParsedSettings 
       sanitized.conversationBackgroundImageOpacity,
     );
   }
+  if ("roleplayChatWidthPercent" in sanitized) {
+    sanitized.roleplayChatWidthPercent = normalizeRoleplayChatWidthPercent(sanitized.roleplayChatWidthPercent);
+  }
   if ("mariWindowHeightRem" in sanitized) {
     sanitized.mariWindowHeightRem = normalizeMariWindowHeightRem(sanitized.mariWindowHeightRem);
   }
   if ("mariWindowWidthRem" in sanitized) {
     sanitized.mariWindowWidthRem = normalizeMariWindowWidthRem(sanitized.mariWindowWidthRem);
   }
+  if ("mariCompanionWidthRem" in sanitized) {
+    sanitized.mariCompanionWidthRem = normalizeMariCompanionWidthRem(sanitized.mariCompanionWidthRem);
+  }
   if ("omnibarWindowWidthRem" in sanitized) {
     sanitized.omnibarWindowWidthRem = normalizeOmnibarWindowWidthRem(sanitized.omnibarWindowWidthRem);
   }
   if ("omnibarWindowHeightRem" in sanitized) {
     sanitized.omnibarWindowHeightRem = normalizeOmnibarWindowHeightRem(sanitized.omnibarWindowHeightRem);
+  }
+  if ("uiStyleOverrides" in sanitized) {
+    sanitized.uiStyleOverrides = normalizeUiStyleOverrides(sanitized.uiStyleOverrides);
+  }
+  if ("uiStylePresets" in sanitized) {
+    sanitized.uiStylePresets = normalizeUiStylePresets(sanitized.uiStylePresets);
   }
   return sanitized;
 }
@@ -265,6 +284,19 @@ export function useSettingsSync() {
               // corrected value back to the server; without it the stale array survives
               // and re-arrives on every other device.
               let staleSyncedShape = false;
+              // Background Color became the Whole app part (persist v105). A blob written before that, or by
+              // an older client, still carries it: fold it in, as `migrate` does locally, and rewrite the blob.
+              // A value the part cannot hold stays put (App.tsx still paints it), so it is not rewritten.
+              if (parsed.settings.appBackgroundColor) {
+                const folded = foldAppBackgroundColor(
+                  normalizeAppBackgroundColor(parsed.settings.appBackgroundColor),
+                  parsed.settings.uiStyleOverrides ?? useUIStore.getState().uiStyleOverrides,
+                );
+                if (!folded.appBackgroundColor) {
+                  Object.assign(parsed.settings, folded);
+                  staleSyncedShape = true;
+                }
+              }
               if ("trackerPanelSectionOrder" in parsed.settings) {
                 const normalizedOrder = normalizeTrackerPanelSectionOrder(parsed.settings.trackerPanelSectionOrder);
                 if (!Array.isArray(parsed.settings.trackerPanelSectionOrder)) {
@@ -402,7 +434,12 @@ export function useSettingsSync() {
                 lastPushed = "";
                 pushNow();
               } else {
-                useUIStore.setState(parsed.settings);
+                // Test failures belong to this browser. Never let the shared
+                // settings blob replace them during cross-device hydration.
+                useUIStore.setState({
+                  ...parsed.settings,
+                  connectionTestFailures: useUIStore.getState().connectionTestFailures,
+                });
                 lastPushed = serialize();
                 if (serverUpdatedAt !== null) writeLocalUpdatedAt(serverUpdatedAt);
                 if (hadLocalOnlySettings || hadMissingSyncedSettings || staleSyncedShape) {

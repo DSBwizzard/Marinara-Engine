@@ -6,7 +6,6 @@
 // The JSON Schema is editor help, not the validator: the cross-reference checks (a skill naming an
 // ability that exists) only run in `parseRulesetDefinition`, which the import uses.
 import { readFile, writeFile } from "node:fs/promises";
-import { zodToJsonSchema } from "zod-to-json-schema";
 import {
   BUILT_IN_GAME_COMBAT_STYLES,
   RULESET_CHECK_SCOPED_EFFECTS,
@@ -39,6 +38,12 @@ function allowAnnotations(node, isRoot = true) {
     // Any value, not just text: the Engine drops the key whatever it holds.
     node.properties = { ...node.properties, $comment: {} };
     if (isRoot) node.properties.$schema = {};
+    // A map's name constraints also see explicitly declared annotation properties.
+    if (node.propertyNames !== undefined) {
+      node.propertyNames = {
+        anyOf: [node.propertyNames, { enum: isRoot ? ["$comment", "$schema"] : ["$comment"] }],
+      };
+    }
   }
 }
 
@@ -120,6 +125,18 @@ function boundScaledColumns(node) {
   }
 }
 
+// A sheet migration's `setColumn` matches rows by 1 to 8 columns, a refinement too. Found by its shape:
+// `where` beside `list`, `column` and `to`.
+function boundSetColumnWhere(node) {
+  if (Array.isArray(node)) return node.forEach(boundSetColumnWhere);
+  if (!node || typeof node !== "object") return;
+  Object.values(node).forEach(boundSetColumnWhere);
+  const properties = node.properties;
+  if (node.type !== "object" || !properties?.where || !properties.list || !properties.column || !properties.to) return;
+  properties.where.minProperties = 1;
+  properties.where.maxProperties = 8;
+}
+
 // A layer's `hide` compares a catalog filter exactly one way. That too is a refinement, so the
 // editor is told here. The node is found by its shape: `filter` beside the four comparisons.
 function requireOneHideComparison(node) {
@@ -176,6 +193,13 @@ function enumTableShape(node) {
   if (!node || typeof node !== "object") return;
   Object.values(node).forEach(enumTableShape);
   const properties = node.properties;
+  // A words table (1.690) names one to forty words the same way.
+  if (node.type === "object" && properties?.op?.const === "wordsTable" && properties.table) {
+    properties.table.minProperties = 1;
+    properties.table.maxProperties = 40;
+    // Each word 1 to 40 characters, not all spaces, as the Engine's refinement reads it.
+    properties.table.propertyNames = { type: "string", minLength: 1, maxLength: 40, pattern: "\\S" };
+  }
   if (node.type !== "object" || properties?.op?.const !== "enumTable" || !properties.from || !properties.table) return;
   properties.from.oneOf = [{ required: ["field"] }, { required: ["liveState"] }];
   properties.table.minProperties = 1;
@@ -323,7 +347,12 @@ function modifierSaysSomething(node) {
     },
     ...["attacks", "blow", "ability", "damageType", "fromSource"].map((key) => ({
       if: { required: [key] },
-      then: { properties: { to: { enum: key === "fromSource" ? ["damage-taken"] : ["damage", "damage-taken"] } } },
+      // fromSource also narrows the advantage of attacks-taken (1.502): True Strike.
+      then: {
+        properties: {
+          to: { enum: key === "fromSource" ? ["damage-taken", "attacks-taken"] : ["damage", "damage-taken"] },
+        },
+      },
     })),
     { if: { required: ["minus"] }, then: { required: ["dice"] } },
     { if: { required: ["mode"] }, then: { properties: { to: { enum: ["checks", "saves"] } } } },
@@ -764,7 +793,7 @@ function boundSpellcastingRecords(node) {
   }
 }
 
-const schema = zodToJsonSchema(rulesetDefinitionSchema, { $refStrategy: "none", target: "jsonSchema7" });
+const schema = rulesetDefinitionSchema.toJSONSchema({ target: "draft-7", io: "input", reused: "inline" });
 // Zod refinements are not emitted, but JSON Schema can express unique clock sizes directly.
 schema.properties.clocks.properties.sizes.uniqueItems = true;
 schema.properties.party.anyOf = [
@@ -801,6 +830,7 @@ initiativeOneWay(schema);
 styleTakesOrSpends(schema);
 soakSaysSomething(schema);
 boundScaledColumns(schema);
+boundSetColumnWhere(schema);
 requireOneHideComparison(schema);
 requireOneHideWhenComparison(schema);
 refuseNoSizeStep(schema);

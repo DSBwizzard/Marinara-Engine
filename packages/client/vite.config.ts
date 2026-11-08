@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import path from "path";
 import { delegateDirectAndroidBuild } from "./scripts/build-heap.mjs";
+import { cssLangSelectorGuard } from "./scripts/css-lang-selectors.mjs";
 
 const ENABLE_SOURCE_MAPS = process.env.VITE_ENABLE_SOURCEMAP === "true";
 const PWA_DISABLED = Boolean(process.env.SKIP_PWA);
@@ -87,6 +88,14 @@ function manualChunks(id: string) {
   // invents, rather than weight on the game tag parser's chunk, which takes the rest of the shared code.
   if (/\/shared\/(?:dist|src)\/features\/rulesets\/(?:item-book|invented-items)\.(?:js|ts)$/u.test(id))
     return "ruleset-items";
+  // The ruleset format itself grows with every Capability API minor, so it is its own chunk rather
+  // than weight on the world's.
+  if (/\/shared\/(?:dist|src)\/schemas\/ruleset\.schema\.(?:js|ts)$/u.test(id)) return "ruleset-schema";
+  // So are a ruleset fight's rules (the encounter, its options, the board and who sees whom), which grow
+  // with every combat key a ruleset can declare. They share the item book's chunk, since each imports
+  // the other and two chunks would load in a cycle.
+  if (/\/shared\/(?:dist|src)\/features\/ruleset-combat\/(?!resolve\.)[^/]+\.(?:js|ts)$/u.test(id))
+    return "ruleset-items";
   // The Experience file reader is its own chunk too, rather than weight on the game world's chunk.
   if (/\/shared\/(?:dist|src)\/features\/world\/experience-file\.(?:js|ts)$/u.test(id)) return "experience-file";
   // So is the world a game is set in (its kit, places, people, history and story), which grows with
@@ -96,6 +105,10 @@ function manualChunks(id: string) {
   // with every part of a sheet a ruleset can describe.
   if (/\/shared\/(?:dist|src)\/features\/rulesets\/(?:sheet-builder|sheet-math)\.(?:js|ts)$/u.test(id))
     return "ruleset-sheet-rules";
+  // So is the description splitter, whose label vocabulary is large and only needed on import and in the
+  // character editor, rather than weight on the game tag parser's chunk.
+  if (/\/shared\/(?:dist|src)\/utils\/character-description-split\.(?:js|ts)$/u.test(id))
+    return "character-description-split";
   // The ruleset sheet grows with every part of a sheet a ruleset can describe, and the art the game draws
   // from board, icon and portrait packs is shared by several screens: each is its own chunk rather than
   // weight on GameSurface's budget.
@@ -112,10 +125,19 @@ function manualChunks(id: string) {
   id = id.slice(id.search(/\/(?:\.pnpm|node_modules)\//u));
 
   // Avatar renderer libraries load only with an avatar renderer's lazy chunk (features/avatars), never in
-  // vendor-misc, which the entry imports. three's core build is its own chunk to stay under the budget.
+  // vendor-misc, which the entry imports. Source entries keep classic and NodeMaterial renderers on one
+  // core identity while allowing the modern renderer to split below the unchanged per-chunk budget.
+  if (/\/node_modules\/three\/src\/nodes\//u.test(id)) return "vendor-three-nodes";
+  if (/\/node_modules\/three\/src\/materials\/nodes\//u.test(id)) return "vendor-three-node-materials";
+  if (/\/node_modules\/three\/src\/renderers\/webgpu\//u.test(id)) return "vendor-three-webgpu";
+  if (/\/node_modules\/three\/src\/renderers\/webgl-fallback\//u.test(id)) return "vendor-three-webgl2";
+  if (/\/node_modules\/three\/src\/renderers\/common\//u.test(id)) return "vendor-three-renderer";
+  if (/\/node_modules\/three\/src\/(?:renderers|extras\/PMREMGenerator)/u.test(id)) return "vendor-three-webgl";
+  if (/\/node_modules\/three\/src\//u.test(id)) return "vendor-three-core";
   if (/\/node_modules\/three\/build\/three\.core\./u.test(id)) return "vendor-three-core";
   if (/\/node_modules\/three\//u.test(id)) return "vendor-three";
   if (/\/node_modules\/@pixiv\//u.test(id)) return "vendor-three-vrm";
+  if (/\/node_modules\/(?:@takahirox\/three-mmd|mmd-parser)\//u.test(id)) return "vendor-three-mmd";
   if (/\/node_modules\/(?:mesh-avatar|fflate)\//u.test(id)) return "vendor-mesh-avatar";
 
   // Keep dynamically selected Lucide glyphs in small alphabetical chunks
@@ -131,6 +153,10 @@ function manualChunks(id: string) {
   )
     return "vendor-motion-legacy";
   if (/\/node_modules\/(?:framer-motion|motion-dom|motion-utils)\//u.test(id)) return "vendor-motion";
+  // Installed API-1 packages retain Zod 3 only in the lazy host namespace.
+  if (/\/\.pnpm\/zod@3[^/]*\/node_modules\//u.test(id) || /\/node_modules\/zod-v3\//u.test(id))
+    return "vendor-validation-legacy";
+  if (/\/node_modules\/zod\//u.test(id)) return "vendor-validation";
   if (id.includes("react") || id.includes("scheduler")) return "vendor-react";
   if (id.includes("@tanstack")) return "vendor-tanstack";
   if (id.includes("zustand")) return "vendor-state";
@@ -165,6 +191,8 @@ function bundleBudget(): Plugin {
         if (item?.type !== "chunk") continue;
         if (item.name === "vendor-motion-legacy")
           this.error("Legacy Motion 13 must load only with the dynamic package host");
+        if (item.name === "vendor-validation-legacy")
+          this.error("Legacy Zod 3 must load only with the dynamic package host");
         pending.push(...item.imports);
       }
 
@@ -228,6 +256,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     bundleBudget(),
+    cssLangSelectorGuard(),
     !PWA_DISABLED
       ? VitePWA({
           injectRegister: false,
@@ -272,9 +301,17 @@ export default defineConfig({
       : pwaStub(),
   ],
   resolve: {
-    alias: {
-      "@": path.resolve(import.meta.dirname, "./src"),
-    },
+    alias: [
+      { find: "@", replacement: path.resolve(import.meta.dirname, "./src") },
+      ...[
+        ["three", "Three.js"],
+        ["three/webgpu", "Three.WebGPU.js"],
+        ["three/tsl", "Three.TSL.js"],
+      ].map(([name, file]) => ({
+        find: new RegExp(`^${name}$`, "u"),
+        replacement: path.resolve(import.meta.dirname, `./node_modules/three/src/${file}`),
+      })),
+    ],
   },
   server: {
     host: DEV_SERVER_HOST,
@@ -298,6 +335,8 @@ export default defineConfig({
     outDir: "dist",
     manifest: true,
     target: "es2020",
+    // Old iOS. Lightning CSS fakes the logical properties Safari 14 lacks with :lang() lists Chromium drops,
+    // so cssLangSelectorGuard fails the build on one (#8709).
     cssTarget: "safari14",
     // Vite reports decimal kB; 512 kB matches the bundle plugin's enforced 500 KiB ceiling.
     chunkSizeWarningLimit: 512,

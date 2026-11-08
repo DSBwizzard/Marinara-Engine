@@ -65,10 +65,6 @@ export const OMNIBAR_SETTINGS_TOGGLE_BINDINGS: Readonly<Record<string, OmnibarSe
     get: (state) => state.omnibarSuggestionsEnabled,
     set: (value) => useUIStore.getState().setOmnibarSuggestionsEnabled(value),
   },
-  "ask-mari": {
-    get: (state) => state.commandCenterMariEnabled,
-    set: (value) => useUIStore.getState().setCommandCenterMariEnabled(value),
-  },
   "hide-chat-help-button": {
     get: (state) => state.chatHelpButtonHidden,
     set: (value) => useUIStore.getState().setChatHelpButtonHidden(value),
@@ -145,6 +141,10 @@ export const OMNIBAR_SETTINGS_TOGGLE_BINDINGS: Readonly<Record<string, OmnibarSe
     get: (state) => state.queueImageGenerationRequests,
     set: (value) => useUIStore.getState().setQueueImageGenerationRequests(value),
   },
+  "generated-image-webp": {
+    get: (state) => state.saveGeneratedImagesAsWebp,
+    set: (value) => useUIStore.getState().setSaveGeneratedImagesAsWebp(value),
+  },
   "custom-cursor": {
     get: (state) => state.customCursorEnabled,
     set: (value) => useUIStore.getState().setCustomCursorEnabled(value),
@@ -217,6 +217,10 @@ export const OMNIBAR_SETTINGS_TOGGLE_BINDINGS: Readonly<Record<string, OmnibarSe
   "narrator-cycling-avatars": {
     get: (state) => state.roleplayNarratorAvatarCycling,
     set: (value) => useUIStore.getState().setRoleplayNarratorAvatarCycling(value),
+  },
+  "narrator-avatar-borders": {
+    get: (state) => state.roleplayNarratorAvatarBorders,
+    set: (value) => useUIStore.getState().setRoleplayNarratorAvatarBorders(value),
   },
   "game-text-effects": {
     get: (state) => state.gameTextEffectsEnabled,

@@ -31,6 +31,7 @@ export type SettingsSectionId =
   | "chat-backgrounds"
   | "prompt-overrides"
   | "personal-extensions"
+  | "extension-history"
   | "theme-library"
   | "profile-marinara"
   | "sillytavern-import"
@@ -285,6 +286,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionMeta[] = [
     label: "Prompt Overrides",
     description: "Reusable image and video prompt templates.",
     aliases: ["prompt", "template", "override", "video prompt", "image prompt"],
+  },
+  {
+    id: "extension-history",
+    tab: "addons",
+    label: "Revision history",
+    description: "Saved extension revisions and retention.",
+    aliases: ["extension", "history", "revisions", "retention", "prune"],
   },
   {
     id: "personal-extensions",

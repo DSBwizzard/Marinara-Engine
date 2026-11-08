@@ -1,4 +1,5 @@
 import { CombatWeatherSummary } from "./CombatWeatherSummary";
+import { useUIStore } from "../../stores/ui.store";
 import { CombatAiControls } from "./CombatAiControls";
 import { CreatureArtFigure, findCreatureArtIn, useCreatureFacings, useCreaturePacks } from "./CreatureArt";
 // ──────────────────────────────────────────────
@@ -47,6 +48,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "../../lib/utils";
+import { marinaraSkillEstimateLabel } from "../../lib/marinara-skill-estimate";
 import { GAME_SECTION_CLASS } from "../../lib/chat-widget-colors";
 import { boardCellArt, boardSliceStyle, useBoardArt } from "../../lib/board-art";
 import { audioManager } from "../../lib/game-audio";
@@ -98,6 +100,7 @@ import {
   tileShadow,
   heightWash,
 } from "../../lib/tactical-board-look";
+import { TokenPicture } from "./TokenPicture";
 
 // ── Props ──
 
@@ -221,6 +224,9 @@ function movementLabelKey(mode: TacticalUnit["movementMode"]): string {
 function battlefieldSizeLabelKey(size: string): string {
   if (size === "small") return "ui.game.tacticalcombatui.sizeSmall";
   if (size === "large") return "ui.game.tacticalcombatui.sizeLarge";
+  if (size === "huge") return "ui.game.tacticalcombatui.sizeHuge";
+  if (size === "vast") return "ui.game.tacticalcombatui.sizeVast";
+  if (size === "colossal") return "ui.game.tacticalcombatui.sizeColossal";
   return "ui.game.tacticalcombatui.sizeMedium";
 }
 
@@ -294,6 +300,8 @@ export function TacticalCombatUI({
   playerCombatantId,
   onCombatEnd,
 }: TacticalCombatUIProps) {
+  // The AI's reasons for its Classic Marinara picks show only with Debug on.
+  const debugMode = useUIStore((state) => state.debugMode);
   const { t: localizeUi } = useUiTranslation();
   const { data: manifest } = useGameAssetManifest();
   const assets = manifest?.assets ?? null;
@@ -1419,14 +1427,27 @@ export function TacticalCombatUI({
       </div>
 
       {/* Battlefield */}
-      <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-auto p-2 sm:p-4">
+      {/* A board bigger than the large one keeps squares a finger can pick and scrolls (2026-10-24). */}
+      <div
+        className={cn(
+          "relative z-10 flex min-h-0 flex-1 overflow-auto p-2 sm:p-4",
+          gridW > 14 || gridH > 10 ? "items-start" : "items-center justify-center",
+        )}
+      >
         <div
-          className="relative"
-          style={{
-            aspectRatio: `${gridW} / ${gridH}`,
-            width: "min(100%, calc((100vh - 14rem) * " + gridW + " / " + gridH + "))",
-            maxWidth: "100%",
-          }}
+          className="relative m-auto shrink-0"
+          style={
+            gridW > 14 || gridH > 10
+              ? {
+                  aspectRatio: `${gridW} / ${gridH}`,
+                  width: `max(${gridW} * 1.75rem, min(100%, calc((100vh - 14rem) * ${gridW} / ${gridH})))`,
+                }
+              : {
+                  aspectRatio: `${gridW} / ${gridH}`,
+                  width: "min(100%, calc((100vh - 14rem) * " + gridW + " / " + gridH + "))",
+                  maxWidth: "100%",
+                }
+          }
         >
           {/* Tile grid */}
           <div
@@ -1439,6 +1460,9 @@ export function TacticalCombatUI({
             {liveState.grid.tiles.flatMap((row, y) =>
               row.map((terrain, x) => {
                 const key = `${x},${y}`;
+                // Beyond the board's outline (2026-10-24): nothing is drawn there.
+                if (liveState.grid.outside?.[y]?.[x])
+                  return <div key={key} aria-hidden="true" className="pointer-events-none" />;
                 const inMove = movementKeys.has(key);
                 const inThreat = threatKeys.has(key);
                 const isStaged = stagedMove?.x === x && stagedMove?.y === y;
@@ -1694,6 +1718,7 @@ export function TacticalCombatUI({
           defaultController="manual"
           locked={!playerPhase || animating}
           onChange={(unitId, controller) => sendAction({ type: "control", unitId, controller })}
+          onOrders={(unitId, orders) => sendAction({ type: "orders", unitId, orders })}
           className={GAME_SECTION_CLASS}
         />
       )}
@@ -1842,6 +1867,7 @@ export function TacticalCombatUI({
                     const cd = selectedUnit.skillCooldowns[skill.name] ?? 0;
                     const ready =
                       cd <= 0 &&
+                      !skill.unavailable &&
                       (skill.slotLevel
                         ? (selectedUnit.spellSlots?.[String(skill.slotLevel)] ?? 0) > 0
                         : selectedUnit.mp >= skill.mpCost) &&
@@ -1869,6 +1895,19 @@ export function TacticalCombatUI({
                                 : localizeUi("game.combat.director.mpCost", { amount: skill.mpCost })}
                             </span>
                           )}
+                          {skill.estimate ? (
+                            <span className="text-rose-200">{marinaraSkillEstimateLabel(skill, localizeUi)}</span>
+                          ) : null}
+                          {skill.staminaCost ? (
+                            <span className="text-emerald-300">
+                              {localizeUi("game.combat.marinara.staminaCost", { amount: skill.staminaCost })}
+                            </span>
+                          ) : null}
+                          {skill.readyIn ? (
+                            <span className="text-amber-300">
+                              {localizeUi("game.combat.marinara.readyIn", { turns: skill.readyIn })}
+                            </span>
+                          ) : null}
                           {cd > 0 && (
                             <span className="text-amber-300">
                               {localizeUi("ui.game.tacticalcombatui.cd")} {cd}
@@ -1991,22 +2030,24 @@ export function TacticalCombatUI({
               </button>
             </div>
             <div className="h-[calc(100%-3.25rem)] overflow-y-auto px-4 py-3 text-xs leading-relaxed">
-              {liveState.log.map((ev, i) => (
-                <p
-                  key={i}
-                  className={cn(
-                    "border-b border-white/5 py-1",
-                    ev.kind === "phase" && "font-bold text-amber-200",
-                    ev.kind === "crit" && "font-semibold text-amber-300",
-                    ev.kind === "defeat" && "text-red-300",
-                    ev.kind === "heal" && "text-emerald-300",
-                    ev.kind === "miss" && "italic text-white/50",
-                  )}
-                >
-                  {ev.message ? localizeUi(ev.message.key, { ...ev.message.params, defaultValue: ev.text }) : ev.text}
-                  {ev.message?.suffixKey && ` ${localizeUi(ev.message.suffixKey)}`}
-                </p>
-              ))}
+              {liveState.log.map((ev, i) =>
+                ev.kind === "reasoning" && !debugMode ? null : (
+                  <p
+                    key={i}
+                    className={cn(
+                      "border-b border-white/5 py-1",
+                      ev.kind === "phase" && "font-bold text-amber-200",
+                      ev.kind === "crit" && "font-semibold text-amber-300",
+                      ev.kind === "defeat" && "text-red-300",
+                      ev.kind === "heal" && "text-emerald-300",
+                      ev.kind === "miss" && "italic text-white/50",
+                    )}
+                  >
+                    {ev.message ? localizeUi(ev.message.key, { ...ev.message.params, defaultValue: ev.text }) : ev.text}
+                    {ev.message?.suffixKey && ` ${localizeUi(ev.message.suffixKey)}`}
+                  </p>
+                ),
+              )}
             </div>
           </div>
         </div>
@@ -2243,7 +2284,12 @@ function UnitToken({
           // The token is 0.9 of a cell: its art is drawn at the creature's own size, standing on the cell.
           <CreatureArtFigure {...art} cellFraction={1 / 0.9} label={unit.name} />
         ) : sprite.kind === "url" ? (
-          <img src={sprite.value} alt={unit.name} className="h-full w-full rounded-full object-cover" />
+          <TokenPicture
+            src={sprite.value}
+            alt={unit.name}
+            className="h-full w-full rounded-full object-cover"
+            fallback={<span className="text-[min(3vw,0.9rem)] font-black text-white/90">{initialsOf(unit.name)}</span>}
+          />
         ) : sprite.kind === "emoji" ? (
           <span className="text-[min(4vw,1.5rem)] leading-none">{sprite.value}</span>
         ) : (

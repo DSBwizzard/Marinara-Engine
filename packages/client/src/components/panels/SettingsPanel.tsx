@@ -11,7 +11,6 @@ import {
   RIGHT_PANEL_WIDTH_MIN,
   RIGHT_PANEL_WIDTH_MAX,
   getDefaultAppAccentColor,
-  getDefaultAppBackgroundColor,
   getDefaultChatChromeTextColor,
   getDefaultChatTextColor,
   getTrackerPanelWidthForProfile,
@@ -171,6 +170,7 @@ import {
   type ExpungeScope,
 } from "../../hooks/use-chats";
 import { useConnections } from "../../hooks/use-connections";
+import { useFeatureModels } from "../../hooks/use-connection-accounts";
 import { useSidecarStore } from "../../stores/sidecar.store";
 import { OmnibarSettingsSheet } from "../layout/omnibar/OmnibarSettingsMenu";
 import { readOmnibarLanguageConnections } from "../../lib/omnibar-entity-rows";
@@ -203,13 +203,18 @@ import {
   ToggleSetting,
 } from "./settings/SettingControls";
 import { TrackerCardColorSettings } from "./settings/TrackerCardColorSettings";
+import { UiStyleSettings } from "./settings/UiStyleSettings";
 import { PromptOverridesEditor } from "./settings/PromptOverridesEditor";
 import { BackgroundPicker } from "./settings/BackgroundPicker";
-import { AccessStatusSettings } from "./settings/AccessStatusSettings";
+import { AccessStatusSettings, AdminSecretMaker } from "./settings/AccessStatusSettings";
 import { RequestTimeoutSettings } from "./settings/RequestTimeoutSettings";
 import { FEATURE_SWITCHES_CONTROL_ID, FeatureSwitchesSettings } from "./settings/FeatureSwitchesSettings";
 import { CustomGenerationParametersSettings } from "./settings/CustomGenerationParametersSettings";
-import { ExternalExtensionsSettings, PersonalExtensionsSettings } from "./settings/PersonalExtensionsSettings";
+import {
+  ExternalExtensionsSettings,
+  ExtensionRevisionHistorySettings,
+  PersonalExtensionsSettings,
+} from "./settings/PersonalExtensionsSettings";
 import { usePersonalExtensionPolicy, useSetExternalExtensionsEnabled } from "../../hooks/use-personal-extensions";
 import { useAgentImportPolicy, useSetAgentImportsEnabled } from "../../hooks/use-agents";
 import { DraftNumberInput } from "../ui/DraftNumberInput";
@@ -2311,7 +2316,7 @@ function SearchAndMariSettingsTopic() {
   const localize = useLocalizedUiText();
   const focused = useContext(SettingsFocusContext);
   const omnibarOpen = useUIStore((state) => state.omnibarOpen);
-  const mariConnectionId = useUIStore((state) => state.mariConnectionId);
+  const mariConnectionId = useFeatureModels().data?.mariConnectionId ?? null;
   const { data: connections = [] } = useConnections();
   const languageConnections = readOmnibarLanguageConnections(connections);
   return (
@@ -2323,7 +2328,6 @@ function SearchAndMariSettingsTopic() {
       <Activity mode={!omnibarOpen && (!focused || focused === "omnibar") ? "visible" : "hidden"}>
         <OmnibarSettingsSheet
           embedded
-          connections={languageConnections}
           marisConnectionName={marisConnectionFor(languageConnections, mariConnectionId)?.name}
           onSetUpLocalModel={
             import.meta.env.VITE_MARINARA_LITE === "true"
@@ -2662,6 +2666,10 @@ function OverallGenerationSettings() {
   const setQueueImageGenerationRequests = useUIStore((s) => s.setQueueImageGenerationRequests);
   const reviewImagePromptsBeforeSend = useUIStore((s) => s.reviewImagePromptsBeforeSend);
   const setReviewImagePromptsBeforeSend = useUIStore((s) => s.setReviewImagePromptsBeforeSend);
+  const saveGeneratedImagesAsWebp = useUIStore((s) => s.saveGeneratedImagesAsWebp);
+  const setSaveGeneratedImagesAsWebp = useUIStore((s) => s.setSaveGeneratedImagesAsWebp);
+  const generatedImageWebpQuality = useUIStore((s) => s.generatedImageWebpQuality);
+  const setGeneratedImageWebpQuality = useUIStore((s) => s.setGeneratedImageWebpQuality);
 
   return (
     <SettingsSection
@@ -2685,6 +2693,35 @@ function OverallGenerationSettings() {
           onChange={setReviewImagePromptsBeforeSend}
           help={localizeUi("settings.controls.reviewMediaPrompts.help")}
         />
+        <ToggleSetting
+          anchorId={getSettingsControlAnchorId("generated-image-webp")}
+          label={localizeUi("settings.controls.generatedImageWebp.label")}
+          checked={saveGeneratedImagesAsWebp}
+          onChange={setSaveGeneratedImagesAsWebp}
+          help={localizeUi("settings.controls.generatedImageWebp.help")}
+        />
+        {saveGeneratedImagesAsWebp && (
+          <label
+            id={getSettingsControlAnchorId("generated-image-webp-quality")}
+            className="flex scroll-mt-3 flex-col gap-1.5 rounded-lg p-1"
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-xs">{localizeUi("settings.controls.generatedImageWebpQuality.label")}</span>
+              <span className="text-xs tabular-nums text-[var(--muted-foreground)]">{generatedImageWebpQuality}</span>
+              <HelpTooltip text={localizeUi("settings.controls.generatedImageWebpQuality.help")} />
+            </div>
+            <input
+              type="range"
+              min={1}
+              max={100}
+              step={1}
+              aria-label={localizeUi("settings.controls.generatedImageWebpQuality.label")}
+              value={generatedImageWebpQuality}
+              onChange={(event) => setGeneratedImageWebpQuality(Number(event.target.value))}
+              className="w-full accent-[var(--primary)]"
+            />
+          </label>
+        )}
       </div>
     </SettingsSection>
   );
@@ -3371,8 +3408,6 @@ function AppearanceSettings() {
   const setSidebarWidth = useUIStore((state) => state.setSidebarWidth);
   const rightPanelWidth = useUIStore((state) => state.rightPanelWidth);
   const setRightPanelWidth = useUIStore((state) => state.setRightPanelWidth);
-  const appBackgroundColor = useUIStore((s) => s.appBackgroundColor);
-  const setAppBackgroundColor = useUIStore((s) => s.setAppBackgroundColor);
   const appAccentColor = useUIStore((s) => s.appAccentColor);
   const setAppAccentColor = useUIStore((s) => s.setAppAccentColor);
   const appAccentPulseMode = useUIStore((s) => s.appAccentPulseMode);
@@ -3383,9 +3418,6 @@ function AppearanceSettings() {
   const setCustomCursorEnabled = useUIStore((s) => s.setCustomCursorEnabled);
   const reduceAmbientEffects = useUIStore((s) => s.reduceAmbientEffects);
   const setReduceAmbientEffects = useUIStore((s) => s.setReduceAmbientEffects);
-  const defaultAppBackgroundColor = getDefaultAppBackgroundColor(theme);
-  const displayedAppBackgroundColor =
-    appBackgroundColor.trim().toLowerCase() === defaultAppBackgroundColor.toLowerCase() ? "" : appBackgroundColor;
   const defaultAppAccentColor = getDefaultAppAccentColor();
   const displayedAppAccentColor =
     appAccentColor.trim().toLowerCase() === defaultAppAccentColor.toLowerCase() ? "" : appAccentColor;
@@ -3437,13 +3469,6 @@ function AppearanceSettings() {
       );
     }
   };
-  const handleAppBackgroundColorChange = useCallback(
-    (color: string) => {
-      const normalized = color.trim();
-      setAppBackgroundColor(normalized.toLowerCase() === defaultAppBackgroundColor.toLowerCase() ? "" : normalized);
-    },
-    [defaultAppBackgroundColor, setAppBackgroundColor],
-  );
   const handleAppAccentColorChange = useCallback(
     (color: string) => {
       const normalized = color.trim();
@@ -3618,11 +3643,15 @@ function AppearanceSettings() {
   const setRoleplayAvatarsScrollable = useUIStore((s) => s.setRoleplayAvatarsScrollable);
   const roleplayNarratorAvatarCycling = useUIStore((s) => s.roleplayNarratorAvatarCycling);
   const setRoleplayNarratorAvatarCycling = useUIStore((s) => s.setRoleplayNarratorAvatarCycling);
+  const roleplayNarratorAvatarBorders = useUIStore((s) => s.roleplayNarratorAvatarBorders);
+  const setRoleplayNarratorAvatarBorders = useUIStore((s) => s.setRoleplayNarratorAvatarBorders);
   const roleplaySpriteScale = useUIStore((s) => s.roleplaySpriteScale);
   const setRoleplaySpriteScale = useUIStore((s) => s.setRoleplaySpriteScale);
   const roleplayDisplayStyle = useUIStore((s) => s.roleplayDisplayStyle);
   const setRoleplayDisplayStyle = useUIStore((s) => s.setRoleplayDisplayStyle);
   const roleplayChatPosition = useUIStore((s) => s.roleplayChatPosition);
+  const roleplayChatWidthPercent = useUIStore((s) => s.roleplayChatWidthPercent);
+  const setRoleplayChatWidthPercent = useUIStore((s) => s.setRoleplayChatWidthPercent);
   const setRoleplayChatPosition = useUIStore((s) => s.setRoleplayChatPosition);
   const roleplayVnPortraitScale = useUIStore((s) => s.roleplayVnPortraitScale);
   const setRoleplayVnPortraitScale = useUIStore((s) => s.setRoleplayVnPortraitScale);
@@ -3865,24 +3894,13 @@ function AppearanceSettings() {
               help={localizeUi("settings.controls.reduceAmbientEffects.help")}
             />
 
-            <SearchableSettingTarget controlId="app-background-color">
-              <ColorPicker
-                value={displayedAppBackgroundColor}
-                onChange={handleAppBackgroundColorChange}
-                gradient
-                compact
-                label={localizeUi("settings.controls.backgroundColor.label")}
-                helpText={localizeUi("settings.help.backgroundColor")}
-                emptyText={localizeUi("ui.panels.trackerpanelappearancedrawer.defaultValue1", {
-                  value1: defaultAppBackgroundColor,
-                })}
-                emptyPreviewValue={defaultAppBackgroundColor}
-                clearLabel="Reset to default"
-              />
+            <SearchableSettingTarget controlId="ui-element-styles">
+              <UiStyleSettings />
             </SearchableSettingTarget>
 
             <SearchableSettingTarget controlId="app-accent-color">
               <ColorPicker
+                opacity={false}
                 value={displayedAppAccentColor}
                 onChange={handleAppAccentColorChange}
                 gradient
@@ -4846,6 +4864,39 @@ function AppearanceSettings() {
                 })}
               </div>
             </div>
+            <div id={getSettingsControlAnchorId("roleplay-chat-width")} className="grid scroll-mt-3 gap-2">
+              <ToggleSetting
+                label={localizeUi("settings.controls.roleplayChatWidth.enabled")}
+                help={localizeUi("settings.controls.roleplayChatWidth.help")}
+                checked={roleplayChatWidthPercent !== null}
+                onChange={(enabled) => setRoleplayChatWidthPercent(enabled ? 75 : null)}
+              />
+              {roleplayChatWidthPercent !== null && (
+                <div className="grid gap-1 text-xs">
+                  <label htmlFor="roleplay-chat-width-percent">
+                    {localizeUi("settings.controls.roleplayChatWidth.label")}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="roleplay-chat-width-percent"
+                      type="range"
+                      min={40}
+                      max={100}
+                      step={1}
+                      value={roleplayChatWidthPercent}
+                      onChange={(event) => setRoleplayChatWidthPercent(Number(event.target.value))}
+                      className="min-w-0 flex-1 accent-[var(--primary)]"
+                    />
+                    <output
+                      htmlFor="roleplay-chat-width-percent"
+                      className="w-12 text-right tabular-nums text-[var(--muted-foreground)]"
+                    >
+                      {roleplayChatWidthPercent}%
+                    </output>
+                  </div>
+                </div>
+              )}
+            </div>
             <ToggleSetting
               anchorId={getSettingsControlAnchorId("roleplay-vn-display")}
               label={localizeUi("settings.roleplayVn.enabled")}
@@ -4957,6 +5008,9 @@ function AppearanceSettings() {
               >
                 {localizeUi("ui.panels.appearancesettings.resetOpacityToDefault")}
               </button>
+              <span className="text-xs text-[var(--muted-foreground)]">
+                {localizeUi("settings.controls.roleplayMessageOpacity.help")}
+              </span>
             </label>
 
             <ToggleSetting
@@ -5010,6 +5064,13 @@ function AppearanceSettings() {
                 checked={roleplayNarratorAvatarCycling}
                 onChange={setRoleplayNarratorAvatarCycling}
                 help={localizeUi("settings.controls.narratorCyclingAvatars.help")}
+              />
+              <ToggleSetting
+                anchorId={getSettingsControlAnchorId("narrator-avatar-borders")}
+                label={localizeUi("settings.controls.narratorAvatarBorders.label")}
+                checked={roleplayNarratorAvatarBorders}
+                onChange={setRoleplayNarratorAvatarBorders}
+                help={localizeUi("settings.controls.narratorAvatarBorders.help")}
               />
               <div
                 id={getSettingsControlAnchorId("roleplay-avatar-style")}
@@ -5399,6 +5460,7 @@ function AddonsSettings() {
   const { data: extensionPolicy } = usePersonalExtensionPolicy();
   return (
     <div className="flex flex-col gap-3">
+      <ExtensionRevisionHistorySettings {...getSettingsSectionAnchorProps("extension-history")} />
       <PersonalExtensionsSettings showIntro={false} />
       {extensionPolicy?.externalExtensionsEnabled && <ExternalExtensionsSettings />}
     </div>
@@ -7701,6 +7763,13 @@ function AdvancedSettings() {
             <Save size="0.8125rem" />
             {localizeUi("ui.noodle.noodlehome.save")}
           </button>
+          <AdminSecretMaker
+            onSaved={(secret) => {
+              setAdminSecret(secret);
+              if (secret) localStorage.setItem(ADMIN_SECRET_STORAGE_KEY, secret);
+              else localStorage.removeItem(ADMIN_SECRET_STORAGE_KEY);
+            }}
+          />
           <SearchableSettingTarget controlId="restart-server" className="flex flex-col gap-1.5">
             <button
               type="button"

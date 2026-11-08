@@ -2,6 +2,8 @@ import {
   VIDEO_DEFAULTS_STORAGE_KEY,
   createDefaultVideoGenerationProfile,
   inferVideoSource,
+  getOpenRouterVideoModelLimits,
+  resolveOpenRouterVideoModelDefaults,
   normalizeVideoGenerationProfile,
   type VideoAspectRatio,
   type VideoGenerationDefaultsProfile,
@@ -55,6 +57,8 @@ export interface GameVideoRuntime {
   comfyWorkflow?: string;
   comfyLoras: VideoGenerationDefaultsProfile["comfyui"]["loras"];
   comfyFps?: number;
+  /** Non-secret extra HTTP headers for local-backend requests (ComfyUI, SwarmUI). */
+  customHeaders?: Record<string, string>;
   /** Model-specific Atlas Cloud inputs saved for the connection's selected model. */
   atlasModelOptions?: Record<string, unknown>;
   resolution?: VideoResolution;
@@ -110,6 +114,13 @@ export function resolveGameVideoRuntime(connection: VideoRuntimeConnection): Gam
   const isSeedance = source === "seedance" || serviceHint === "seedance";
   const isSwarmUi = source === "swarmui" || serviceHint === "swarmui";
   const isComfyUi = source === "comfyui" || serviceHint === "comfyui" || isSwarmUi;
+  const openRouterLimits = isOpenRouter ? getOpenRouterVideoModelLimits(connection.model ?? "") : null;
+  if (isOpenRouter || isNanoGpt) {
+    videoDefaults.openrouter = resolveOpenRouterVideoModelDefaults(
+      isNanoGpt ? "" : (connection.model ?? ""),
+      videoDefaults.openrouter,
+    );
+  }
   const activeDefaults = isXai
     ? videoDefaults.xai
     : isGoogleVeo
@@ -184,13 +195,14 @@ export function resolveGameVideoRuntime(connection: VideoRuntimeConnection): Gam
     comfyWorkflow: connection.comfyuiWorkflow || undefined,
     comfyLoras: isComfyUi ? videoDefaults.comfyui.loras : [],
     comfyFps: isComfyUi ? videoDefaults.comfyui.fps : undefined,
+    customHeaders: videoDefaults.customHeaders,
     atlasModelOptions: isAtlas
       ? videoDefaults.atlas.modelOptions[connection.model?.trim() || DEFAULT_ATLAS_CLOUD_VIDEO_MODEL]
       : undefined,
     resolution,
     promptLimits: getSceneVideoPromptLimits(isXai, isGeminiOmni),
-    minDurationSeconds: isGoogleVeo || isSeedance ? 4 : 1,
-    maxDurationSeconds: isXai || isSeedance ? 15 : isGoogleVeo ? 8 : 60,
+    minDurationSeconds: openRouterLimits?.minDurationSeconds ?? (isGoogleVeo || isSeedance ? 4 : 1),
+    maxDurationSeconds: openRouterLimits?.maxDurationSeconds ?? (isXai || isSeedance ? 15 : isGoogleVeo ? 8 : 60),
     publicReferenceUpload: resolveVideoReferencePublicUploadOptions(isSeedance, videoDefaults.seedance),
     activeDefaults,
     videoDefaults,

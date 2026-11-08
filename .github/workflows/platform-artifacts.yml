@@ -39,6 +39,9 @@ jobs:
         os: [ubuntu-latest, macos-15, macos-15-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
+    # Native runner checks use the bundled CPU binding, not the optional CUDA add-on.
+    env:
+      ONNXRUNTIME_NODE_INSTALL: skip
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,7 +52,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: pnpm
+          # Only Linux has a staging-saved pnpm cache to restore; the other runners would write PR-only entries (see #8950, #8967).
+          cache: ${{ matrix.os == 'ubuntu-latest' && 'pnpm' || '' }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - name: Install NSIS for native prerequisite command proof
@@ -122,8 +126,7 @@ jobs:
             BUILD_BRANCH=${{ github.head_ref || github.ref_name }}
           push: false
           load: true
-          cache-from: type=gha,scope=platform-${{ matrix.variant }}-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=platform-${{ matrix.variant }}-${{ matrix.arch }}
+          # This check does not use the Actions cache, to stay within its budget (see #8950, #8967).
       - name: Verify startup, native dependencies and data after replacement
         run: node scripts/smoke-container.mjs marinara-platform-proof:${{ matrix.variant }} ${{ matrix.variant }} ${{ matrix.arch }}
 
@@ -162,7 +165,7 @@ jobs:
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: "platform-tools platforms;android-34 build-tools;36.0.0"
-      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           gradle-version: "9.8.2"
           cache-read-only: true

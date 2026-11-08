@@ -346,6 +346,12 @@ export function getLogPreset() {
   return normalizeEnvValue(process.env.LOG_PRESET)?.toLowerCase() ?? "default";
 }
 
+/** `LOG_FORMAT=pretty` or `json`; null (unset or anything else) lets the logger choose by where its output goes. */
+export function getLogFormat(): "pretty" | "json" | null {
+  const format = normalizeEnvValue(process.env.LOG_FORMAT)?.toLowerCase();
+  return format === "pretty" || format === "json" ? format : null;
+}
+
 /**
  * Whether the `claude_subscription` provider may use the host's installed
  * Claude Code instead of the Agent SDK's bundled build. Default `true`; set
@@ -623,10 +629,10 @@ export function getChatGenerationTimeoutMs() {
 }
 
 /**
- * Per-call timeout for agent LLM requests (trackers, HTML reformatter, …).
- * Unlike the main chat path, these are total-duration caps, so slow local
- * models need a higher value here even when streaming (#3958). Read per
- * request so .env hot reloads apply without a restart.
+ * Maximum silence before or during agent LLM requests (trackers, HTML reformatter, …).
+ * Real provider data renews the timeout, so active streams can outlive this budget.
+ * Bounded memory operations also use this value as their total operation budget.
+ * Read per request so .env hot reloads apply without a restart.
  */
 export function getAgentCallTimeoutMs() {
   return readAgentCallTimeoutMs();

@@ -103,7 +103,7 @@ Baseline validation:
 pnpm check
 ```
 
-This runs the Impeccable project-context guard, localization checks, Prettier verification, workspace lint/type checks, and the production build.
+This runs the Impeccable project-context guard and localization checks, builds the shared package, then runs side by side: Prettier verification, client ESLint, the type checks the builds do not cover, and the server and client production builds. The builds type-check shared and the server, so `pnpm check` skips the separate `tsc --noEmit` passes that `pnpm lint` (still available) runs for them; a low-memory build (`MARINARA_LOW_MEMORY_BUILD=1`, Android) does not type-check, so there `pnpm check` runs those passes first. Each output line names its lane, and every failed lane is listed at the end. On a machine with little memory (8 GB), set `MARINARA_CHECK_JOBS=1` to run one lane at a time.
 
 **Windows note:** the repo checks out with LF line endings on every platform (`.gitattributes` sets `* text=auto eol=lf`, which overrides Git for Windows' `core.autocrlf=true` default), so `pnpm check` behaves identically to CI. A clone made before this rule existed still has CRLF in its working tree and will fail Prettier on every file until you refresh it once — commit or stash any work first, then run:
 
@@ -234,6 +234,10 @@ All server-side logging goes through a shared [Pino](https://getpino.io/) logger
 
 4. **Smaller and working beats big and broken.** We'd rather review a tight PR that works on the first try than a large one that needs multiple rounds of fixes.
 
+### AI provider integrations
+
+We do not accept dedicated provider integrations for services already supported by the **Custom (OAI-Compatible)** connection. Configure those services through the existing custom endpoint instead.
+
 ## AI Agent Workflow
 
 AI coding agents should use `.github/agents/chai-workflow.md` as an additive workflow overlay. It adapts the Chai Agent Workflow Pack for Marinara's branch, issue, PR, validation, and risky-work expectations.
@@ -265,6 +269,7 @@ The overlay is not a substitute for this guide. When instructions conflict, foll
 - `docs/TROUBLESHOOTING.md` collects common user-facing issues and fixes.
 - `docs/FAQ.md` is the user-facing FAQ for common questions like LAN access.
 - If a change makes any existing doc misleading, fix that doc in the same PR.
+- When you write or edit the user guides in `docs/`, follow the [docs-writing skill](.agents/skills/docs-writing/SKILL.md) for structure, wording, Markdown style, accuracy checks, the shared word list, and the website constraints (screenshot headings, renames, categories).
 
 ### Translated documentation
 

@@ -16,9 +16,15 @@ import {
   resolveTtsRequestTimeoutMs,
   TTS_SETTINGS_KEY,
   TTS_API_KEY_MASK,
+  ELEVENLABS_AUDIO_TAG_FOR_GAME_EMOTION,
+  elevenLabsModelSupportsAudioTags,
+  elevenLabsModelSupportsSpeed,
+  normalizeElevenLabsTtsModelId,
   ttsRoleplaySpeakerExtractorResponseSchema,
+  type GameTtsEmotion,
   type TTSSource,
   type TTSConfig,
+  type TTSConfigResponse,
   type TTSRoleplaySpeakerExtractorResponse,
   type TTSSourceProfiles,
   type TTSModelsResponse,
@@ -30,6 +36,7 @@ import { createConnectionsStorage } from "../services/storage/connections.storag
 import { encryptApiKey, decryptApiKey } from "../utils/crypto.js";
 import { getChatGenerationTimeoutMs, isTtsLocalUrlsEnabled } from "../config/runtime-config.js";
 import { safeFetch } from "../utils/security.js";
+import { isLocalInferenceBaseUrl } from "../middleware/ip-allowlist.js";
 import { detectTTSAudioMimeType, resolveTTSAudioResponseContentType } from "../services/audio/audio-content-type.js";
 export {
   isAllowedTTSAudioContentType,
@@ -37,6 +44,7 @@ export {
   resolveTTSAudioResponseContentType,
 } from "../services/audio/audio-content-type.js";
 import { logger, logDebugOverride } from "../lib/logger.js";
+import { isRefusedFetch } from "../services/decision/system-one.client.js";
 import { createLLMProvider } from "../services/llm/provider-registry.js";
 import { resolveBaseUrl } from "../services/generation/connection-base-url.js";
 import { resolveStoredChatOptions, resolveStoredMaxTokens } from "../services/generation/generation-parameters.js";
@@ -59,6 +67,7 @@ const ELEVENLABS_DEFAULT_VOICES: VoiceOption[] = [
   { id: "yoZ06aMxZJJ28mfd3POQ", name: "Sam", category: "ElevenLabs default" },
 ];
 const ELEVENLABS_FALLBACK_MODELS = [
+  "eleven_v4",
   "eleven_v3",
   "eleven_multilingual_v2",
   "eleven_flash_v2_5",
@@ -87,11 +96,6 @@ const TTS_SOURCE_DEFAULTS: Record<TTSSource, { baseUrl: string; model: string }>
 const TTS_SOURCES: readonly TTSSource[] = ["openai", "elevenlabs", "pockettts", "xai"];
 
 const ELEVENLABS_NON_TTS_MODELS = new Set(["eleven_ttv_v3", "eleven_multilingual_ttv_v2"]);
-const ELEVENLABS_TTS_MODEL_ALIASES: Record<string, string> = {
-  tts_v3: "eleven_v3",
-  elevenlabs_v3: "eleven_v3",
-  elevenlabs_tts_v3: "eleven_v3",
-};
 const NANOGPT_TTS_MODEL_ALIASES: Record<string, string> = {
   eleven_v3: "Elevenlabs-V3",
   "elevenlabs-v3": "Elevenlabs-V3",
@@ -475,7 +479,7 @@ async function loadConfig(storage: ReturnType<typeof createAppSettingsStorage>) 
  */
 export const LEGACY_TTS_CONFIG_SENTINEL = "";
 
-const TTS_CONNECTION_UNAVAILABLE = "The Audio connection chosen for Text to Speech is missing or unavailable.";
+export const TTS_CONNECTION_UNAVAILABLE = "The Audio connection chosen for Text to Speech is missing or unavailable.";
 
 type ResolvedAudioConfig = TTSConfig & {
   connectionName?: string;
@@ -485,7 +489,7 @@ type ResolvedAudioConfig = TTSConfig & {
   audioGenerationFormat?: string;
 };
 
-async function resolveAudioConfig(
+export async function resolveAudioConfig(
   storage: ReturnType<typeof createAppSettingsStorage>,
   connections: ReturnType<typeof createConnectionsStorage>,
   requestedConnectionId?: string | null,
@@ -647,9 +651,17 @@ function fallbackVoices(source: TTSSource): TTSVoicesResponse {
   );
 }
 
-function configuredBaseUrl(cfg: TTSConfig) {
+function configuredBaseUrl(cfg: Pick<TTSConfig, "source" | "baseUrl">) {
   const fallbackBase = TTS_SOURCE_DEFAULTS[cfg.source].baseUrl;
   return (cfg.baseUrl || fallbackBase).replace(/\/+$/, "");
+}
+
+/**
+ * A voice server the user hosts (#8921): PocketTTS, or any source at an address chat connections count as local
+ * (loopback, private network, LAN or container host). Connections lists it On this device; a cloud voice it does not.
+ */
+export function ttsRunsLocally(cfg: Pick<TTSConfig, "source" | "baseUrl">): boolean {
+  return cfg.source === "pockettts" || isLocalInferenceBaseUrl(configuredBaseUrl(cfg));
 }
 
 function allowLocalTtsUrl(cfg: TTSConfig) {
@@ -733,11 +745,6 @@ function clearPocketTtsApiModeCache(cfg: TTSConfig): void {
   pocketTtsApiModeCache.delete(configuredBaseUrl(cfg));
 }
 
-function normalizeElevenLabsTtsModelId(model: string) {
-  const trimmed = model.trim();
-  return ELEVENLABS_TTS_MODEL_ALIASES[trimmed.toLowerCase()] ?? trimmed;
-}
-
 function normalizeNanoGptTtsModelId(model: string) {
   const trimmed = model.trim();
   return NANOGPT_TTS_MODEL_ALIASES[trimmed.toLowerCase()] ?? trimmed;
@@ -749,10 +756,6 @@ function clampElevenLabsSpeed(speed: number) {
 
 function clampXaiSpeed(speed: number) {
   return Math.min(1.5, Math.max(0.7, Number.isFinite(speed) ? speed : 1));
-}
-
-function elevenLabsModelSupportsSpeed(model: string) {
-  return model.trim().toLowerCase() !== "eleven_v3";
 }
 
 function isNanoGptElevenLabsModel(model: string) {
@@ -872,6 +875,12 @@ function optionalBearerHeaders(apiKey: string) {
   const headers: Record<string, string> = {};
   if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
   return headers;
+}
+
+/** Auth headers for a source's model list: the same key headers /tts/speak sends. */
+export function ttsCatalogHeaders(source: string, apiKey: string): Record<string, string> {
+  if (source === "elevenlabs") return elevenLabsHeaders(apiKey);
+  return source === "nanogpt" ? nanoGptHeaders(apiKey) : openAiHeaders(apiKey);
 }
 
 function openAiModelSupportsSpeechInstructions(model: string) {
@@ -1003,10 +1012,21 @@ function buildSpeechInstructions(input: { speaker?: string; tone?: string; inclu
   return parts.join(" ");
 }
 
-export function buildElevenLabsTextInput(text: string, tone?: string): string {
-  const normalizedTone = tone?.replace(/[\[\]\r\n]/g, "").trim();
-  if (!normalizedTone || text.trimStart().startsWith(`[${normalizedTone}]`)) return text;
-  return `[${normalizedTone}] ${text}`;
+/**
+ * The text ElevenLabs speaks: the line's tone as a leading audio tag, only for a model that acts on tags (any other
+ * reads the bracket aloud). A game expression becomes the documented tag that means it, or no tag; any other tone is a
+ * cue written to be performed (the Roleplay speaker extractor's) and is kept as written (#8619).
+ */
+export function buildElevenLabsTextInput(text: string, tone: string | undefined, model: string): string {
+  if (!elevenLabsModelSupportsAudioTags(model)) return text;
+  const cue = tone?.replace(/[\[\]\r\n]/g, "").trim();
+  if (!cue) return text;
+  const expression = cue.toLowerCase();
+  const tag = Object.hasOwn(ELEVENLABS_AUDIO_TAG_FOR_GAME_EMOTION, expression)
+    ? ELEVENLABS_AUDIO_TAG_FOR_GAME_EMOTION[expression as GameTtsEmotion]
+    : cue;
+  if (!tag || text.trimStart().startsWith(`[${tag}]`)) return text;
+  return `[${tag}] ${text}`;
 }
 
 export function resolveTTSRequestVoice(configuredVoice: string, requestedVoice?: string | null): string {
@@ -1118,7 +1138,7 @@ async function fetchElevenLabsModelOptions(baseUrl: string, apiKey: string): Pro
   return parseElevenLabsModelOptions(await res.json());
 }
 
-async function fetchProviderModels(cfg: TTSConfig): Promise<TTSModelsResponse> {
+export async function fetchProviderModels(cfg: TTSConfig): Promise<TTSModelsResponse> {
   if (cfg.source !== "elevenlabs" || !cfg.apiKey || isNanoGptBaseUrl(configuredBaseUrl(cfg))) {
     return {
       models: ELEVENLABS_FALLBACK_MODELS.map((id) => ({ id, name: id })),
@@ -1230,7 +1250,8 @@ export async function ttsRoutes(app: FastifyInstance) {
     const cfg = parseStoredConfig(raw);
     // With an Audio connection chosen, every reader sees the adapter, address and model it speaks with.
     const identity = await readChosenConnectionIdentity(connections, cfg.connectionId.trim());
-    return { ...maskTTSConfigForResponse(cfg), ...identity };
+    const view = { ...maskTTSConfigForResponse(cfg), ...identity };
+    return { ...view, local: ttsRunsLocally(view) } satisfies TTSConfigResponse;
   });
 
   /**
@@ -1533,7 +1554,7 @@ export async function ttsRoutes(app: FastifyInstance) {
     if (cfg.source === "elevenlabs" && ELEVENLABS_NON_TTS_MODELS.has(normalizedModel)) {
       return reply.status(400).send({
         error: `ElevenLabs model "${model}" cannot generate text-to-speech`,
-        detail: `That model is for Text to Voice / voice design. Use "eleven_v3" for Eleven v3 speech, or "eleven_multilingual_v2", "eleven_flash_v2_5", or "eleven_turbo_v2_5" for regular TTS.`,
+        detail: `That model is for Text to Voice / voice design. Use "eleven_v4" for Eleven v4 speech, "eleven_v3" for Eleven v3, or "eleven_multilingual_v2", "eleven_flash_v2_5", or "eleven_turbo_v2_5" for regular TTS.`,
       });
     }
 
@@ -1559,7 +1580,7 @@ export async function ttsRoutes(app: FastifyInstance) {
             ? `${elevenLabsApiRoot(base)}/v1/text-to-speech/${encodeURIComponent(requestVoice)}?output_format=mp3_44100_128`
             : `${base}/audio/speech`;
     const providerText =
-      cfg.source === "elevenlabs" || nanoGptElevenLabsModel ? buildElevenLabsTextInput(text, tone) : text;
+      cfg.source === "elevenlabs" || nanoGptElevenLabsModel ? buildElevenLabsTextInput(text, tone, model) : text;
     const elevenLabsLanguageCode = cfg.elevenLabsLanguageCode?.trim();
     const includeSpeakerInstructions = cfg.source !== "elevenlabs";
     const speechInstructions = useNanoGptSpeech
@@ -1652,7 +1673,7 @@ export async function ttsRoutes(app: FastifyInstance) {
         });
       }
       req.log.error(err, "TTS provider request failed");
-      return reply.status(502).send({ error: "TTS provider unreachable" });
+      return reply.status(502).send({ error: isRefusedFetch(err) ? err.message : "TTS provider unreachable" });
     }
 
     if (!providerRes.ok) {
