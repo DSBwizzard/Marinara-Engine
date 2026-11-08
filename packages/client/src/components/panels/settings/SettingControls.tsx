@@ -293,7 +293,7 @@ export function ConversationSoundSetting() {
       <div className="flex items-center gap-1.5">
         <Volume2 size="0.75rem" className="text-[var(--muted-foreground)]" />
         <span className="text-xs font-medium">{localize("Notification Sounds")}</span>
-        <HelpTooltip text={localize("Pings for replies in other chats.")} />
+        <HelpTooltip text={localizeUi("settings.notifications.sounds.description")} />
       </div>
       <ToggleSetting
         anchorId="settings-control-notification-conversation-sound"
@@ -327,6 +327,7 @@ export function ConversationSoundSetting() {
         label={localizeUi("settings.notifications.unfocusedOnly")}
         checked={notificationSoundsOnlyWhenUnfocused}
         onChange={setNotificationSoundsOnlyWhenUnfocused}
+        help={localizeUi("settings.notifications.unfocusedOnly.help")}
       />
       <CustomNotificationSoundSetting />
       <div className="mt-1 flex items-center gap-1.5">
@@ -345,7 +346,12 @@ export function ConversationSoundSetting() {
             "Browser notifications enabled for autonomous messages.",
           )
         }
-        help={browserNotificationHelp}
+        help={[
+          localizeUi("settings.notifications.browser.backgroundHelp"),
+          browserNotificationHelp && localize(browserNotificationHelp),
+        ]
+          .filter(Boolean)
+          .join(" ")}
       />
       <ToggleSetting
         anchorId="settings-control-mobile-background-notifications"
@@ -359,11 +365,13 @@ export function ConversationSoundSetting() {
           )
         }
         disabled={!nativeNotificationsAvailable}
-        help={
-          nativeNotificationsAvailable
-            ? undefined
-            : localizeUi("ui.panels.conversationsoundsetting.availableInTheUpdatedMarinaraAndroidApkBrowserAnd")
-        }
+        help={[
+          localizeUi("settings.notifications.mobileApp.backgroundHelp"),
+          !nativeNotificationsAvailable &&
+            localizeUi("ui.panels.conversationsoundsetting.availableInTheUpdatedMarinaraAndroidApkBrowserAnd"),
+        ]
+          .filter(Boolean)
+          .join(" ")}
       />
       <div className="mt-1 flex items-center gap-1.5">
         <BellRing size="0.75rem" className="text-[var(--muted-foreground)]" />
@@ -381,7 +389,12 @@ export function ConversationSoundSetting() {
             "Browser notifications enabled for generation completions.",
           )
         }
-        help={browserNotificationHelp}
+        help={[
+          localizeUi("settings.notifications.browser.generationHelp"),
+          browserNotificationHelp && localize(browserNotificationHelp),
+        ]
+          .filter(Boolean)
+          .join(" ")}
       />
       <ToggleSetting
         anchorId="settings-control-mobile-generation-notifications"
@@ -395,11 +408,13 @@ export function ConversationSoundSetting() {
           )
         }
         disabled={!nativeNotificationsAvailable}
-        help={
-          nativeNotificationsAvailable
-            ? undefined
-            : localizeUi("ui.panels.conversationsoundsetting.availableInTheUpdatedMarinaraAndroidApkBrowserAnd")
-        }
+        help={[
+          localizeUi("settings.notifications.mobileApp.generationHelp"),
+          !nativeNotificationsAvailable &&
+            localizeUi("ui.panels.conversationsoundsetting.availableInTheUpdatedMarinaraAndroidApkBrowserAnd"),
+        ]
+          .filter(Boolean)
+          .join(" ")}
       />
     </div>
   );

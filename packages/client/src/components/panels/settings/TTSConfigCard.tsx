@@ -1574,10 +1574,10 @@ export function TTSConfigCard(_props: { defaultExpanded?: boolean } = {}) {
   const speedHelp = speedUnavailable
     ? localizeUi("ui.panels.ttsconfigcard.elevenlabsModelHasNoSpeed")
     : source === "elevenlabs"
-      ? "Playback speed. ElevenLabs supports 0.7×–1.2×; wider saved values are clamped when spoken."
+      ? localizeUi("tts.elevenlabsSpeedHelp")
       : source === "xai"
-        ? "Playback speed. xAI Voice supports 0.7×–1.5×; wider saved values are clamped when spoken."
-        : "Playback speed. 1.0 is normal; range is 0.25×–4.0×.";
+        ? localizeUi("tts.xaiSpeedHelp")
+        : localizeUi("tts.speedHelp");
   const speedSliderValue = Math.min(speedMax, Math.max(speedMin, speed));
   const speedLabel =
     (source === "elevenlabs" || source === "xai") && speedSliderValue !== speed

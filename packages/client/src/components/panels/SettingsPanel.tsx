@@ -2440,7 +2440,7 @@ function GeneralSettings() {
             label={localizeUi("settings.controls.musicPlayer.label")}
             checked={musicDjInstalled && musicPlayerEnabled}
             onChange={setMusicPlayerEnabled}
-            help={!musicDjInstalled ? localizeUi("settings.controls.musicPlayer.requiresMusicDj") : undefined}
+            help={localizeUi("settings.controls.musicPlayer.requiresMusicDj")}
             disabled={!musicDjInstalled}
           />
         </div>

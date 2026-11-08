@@ -106,9 +106,12 @@ test("Documentation language help explains scope without changing the language",
   const help = pane
     .locator("#settings-control-docs-language")
     .getByRole("button", { name: "Documentation language help" });
-  const copy = page.getByText("Language for built-in guides on every device. Untranslated guides use English.", {
-    exact: true,
-  });
+  const copy = page.getByText(
+    "Sets the language of built-in guides on every device. Untranslated guides use English.",
+    {
+      exact: true,
+    },
+  );
   await help.focus();
   await expect(copy).toBeVisible();
   await help.press("Escape");
@@ -232,3 +235,70 @@ test("UI style preset and reset confirmations preserve data when canceled", asyn
   await expect(styles.getByRole("button", { name: "Reset all", exact: true })).toBeDisabled();
   expect(nativeDialogs).toEqual([]);
 });
+
+for (const permission of ["granted", "denied"] as const) {
+  test(`Settings help explains actions and keeps notification permission details (${permission})`, async ({ page }) => {
+    await page.addInitScript((value) => {
+      if ("Notification" in window) {
+        Object.defineProperty(Notification, "permission", { configurable: true, get: () => value });
+      }
+    }, permission);
+    await page.reload();
+    const pane = page.locator(".mari-settings-panel-chrome");
+    const search = pane.getByRole("searchbox", { name: "Search all settings", exact: true });
+    for (const [query, id, copy] of [
+      [
+        "Confirm before deleting",
+        "confirm-before-delete",
+        "This toggle currently changes nothing. Deletion dialogs use their own confirmation rules.",
+      ],
+      [
+        "Text Outline / Stroke",
+        "text-outline-width",
+        "Adds an outline around chat text. Set the width to 0 to turn it off.",
+      ],
+    ] as const) {
+      await search.fill(query);
+      await search.press("Enter");
+      const control = pane.locator(`#settings-control-${id}`);
+      await expect(control).toHaveAttribute("data-settings-search-target", "true");
+      const help = control.getByRole("button", { name: "Show help", exact: true }).first();
+      await help.click();
+      await expect(page.getByText(copy, { exact: true })).toBeVisible();
+      await help.press("Escape");
+    }
+    await pane.getByRole("tab", { name: "General", exact: true }).click();
+    await pane.locator("#settings-topic-notifications").click();
+    const soundHelp = pane
+      .getByText("Notification Sounds", { exact: true })
+      .locator("..")
+      .getByRole("button", { name: "Show help", exact: true });
+    await soundHelp.click();
+    await expect(
+      page.getByText(
+        "Plays a sound when a reply arrives in the chat modes you enable below, including the chat you're viewing.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await soundHelp.press("Escape");
+    const browser = pane.locator("#settings-control-browser-background-notifications");
+    const checkbox = browser.locator("input[type=checkbox]");
+    const wasChecked = await checkbox.isChecked();
+    const browserHelp = browser.getByRole("button", { name: "Show help", exact: true });
+    await browserHelp.click();
+    await expect(
+      page.getByText(
+        "Shows a browser notification when an autonomous Conversation reply arrives while Marinara is hidden or unfocused.",
+        { exact: false },
+      ),
+    ).toBeVisible();
+    if (permission === "denied" && (await page.evaluate(() => "Notification" in window))) {
+      await expect(
+        page.getByText(/Browser notifications are blocked\. Reset this site's notification permission/),
+      ).toBeVisible();
+    }
+    expect(await checkbox.isChecked()).toBe(wasChecked);
+    await browserHelp.press("Escape");
+    await expect(pane).toBeVisible();
+  });
+}
