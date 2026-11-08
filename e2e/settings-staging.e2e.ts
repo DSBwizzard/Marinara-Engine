@@ -35,9 +35,11 @@ test("New staging settings remain reachable through topic navigation and search"
   await pane.getByRole("tab", { name: "Images & Video", exact: true }).click();
   await pane.locator("#settings-topic-overall-generations").click();
   const webp = pane.locator("#settings-control-generated-image-webp input");
-  await webp.check();
+  await pane.getByText("Save generated images as WebP", { exact: true }).click();
+  await expect(webp).toBeChecked();
   await expect(pane.locator("#settings-control-generated-image-webp-quality input")).toHaveValue("95");
-  await webp.uncheck();
+  await pane.getByText("Save generated images as WebP", { exact: true }).click();
+  await expect(webp).not.toBeChecked();
   await pane.getByRole("tab", { name: "Addons", exact: true }).click();
   await pane.locator("#settings-topic-personal-extensions").click();
   await expect(pane.locator("#settings-section-extension-history")).toBeHidden();

@@ -94,7 +94,8 @@ test("One voice refresh serves both assignment modes and narrator voices for eve
     hasCompletedOnboarding: true,
     sidebarOpen: false,
     rightPanelOpen: true,
-    rightPanel: "connections",
+    rightPanel: "settings",
+    settingsTab: "general",
   });
   let saved = ttsConfigSchema.parse({});
   let rejectSave = false;
@@ -141,19 +142,21 @@ test("One voice refresh serves both assignment modes and narrator voices for eve
     });
     await page.goto("/");
     const card = page.locator('[data-component="TTSConfigCard"]');
-    await card.getByTitle("Expand", { exact: true }).click();
+    const search = page.getByRole("searchbox", { name: "Search all settings", exact: true });
+    await search.fill("Text to Speech");
+    await search.press("Enter");
+    await expect(card).toBeVisible();
     const refresh = card.getByRole("button", { name: "Refresh voices from provider", exact: true });
     for (const mode of ["single", "per-character"]) {
-      await card.getByLabel("Voice Option", { exact: true }).selectOption(mode);
+      await card.getByLabel("Voice option", { exact: true }).selectOption(mode);
       if (mode === "per-character") await expect.poll(() => saved.voiceMode).toBe(mode);
       await expect(refresh).toHaveCount(1);
       await expect(refresh).toBeEnabled();
       await expect(card.getByLabel("Use separate narrator voice", { exact: true })).toBeChecked();
       await expect(
-        card.getByText(mode === "single" ? "All Characters Voice" : "Character Voices", { exact: true }),
+        card.getByText(mode === "single" ? "Shared voice" : "Character and persona voices", { exact: true }),
       ).toBeVisible();
-      if (mode === "per-character")
-        await expect(card.getByTitle("Remove character voice", { exact: true })).toBeVisible();
+      if (mode === "per-character") await expect(card.getByTitle("Remove voice", { exact: true })).toBeVisible();
       events.length = 0;
       const reloaded = page.waitForResponse(
         (response) => response.url().endsWith("/api/tts/config") && response.request().method() === "GET",

@@ -1869,6 +1869,19 @@ export function TTSConfigCard(_props: { defaultExpanded?: boolean } = {}) {
         </>
       )}
 
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() => void handleRefreshVoices()}
+          disabled={fetchingVoices || !canRefreshVoices}
+          className="mari-chrome-control mari-chrome-control--small shrink-0 text-xs"
+          title={localizeUi("ui.panels.ttsconfigcard.refreshVoicesFromProvider")}
+        >
+          <RefreshCw size="0.75rem" className={cn(fetchingVoices && "animate-spin")} />
+          <span>{localizeUi("ui.panels.ttsconfigcard.refreshVoicesFromProvider")}</span>
+        </button>
+      </div>
+
       {/* Voice assignment mode */}
       <FieldRow label={localizeUi("ui.panels.ttsconfigcard.voiceOption")}>
         <select
@@ -1984,18 +1997,6 @@ export function TTSConfigCard(_props: { defaultExpanded?: boolean } = {}) {
       {voiceMode === "per-character" && (
         <FieldRow label={localizeUi("ui.panels.ttsconfigcard.characterVoices")}>
           <div className="space-y-2 rounded-lg border border-[var(--border)] p-2">
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => void handleRefreshVoices()}
-                disabled={fetchingVoices || !canRefreshVoices}
-                className="mari-chrome-control mari-chrome-control--small shrink-0 text-xs"
-                title={localizeUi("ui.panels.ttsconfigcard.refreshVoicesFromProvider")}
-              >
-                <RefreshCw size="0.75rem" className={cn(fetchingVoices && "animate-spin")} />
-                <span>{localizeUi("ui.panels.ttsconfigcard.refresh")}</span>
-              </button>
-            </div>
             {voiceAssignments.length === 0 && (
               <p className="rounded-lg border border-dashed border-[var(--border)] px-2.5 py-2 text-[0.6875rem] leading-relaxed text-[var(--muted-foreground)]">
                 {localizeUi("ui.panels.ttsconfigcard.addACharacterVoiceToRouteTtsBySpeaker")}

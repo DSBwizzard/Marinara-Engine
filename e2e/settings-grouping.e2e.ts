@@ -234,7 +234,10 @@ test("Global Search has one voice result and keeps inline toggles and Settings n
   await expect(dialog.locator('[data-result-id="settings-control:text-to-speech"]')).toBeVisible();
   await expect(dialog.locator('[data-result-id="tts-settings"]')).toHaveCount(0);
   await search.press("Enter");
-  await expect(page.locator("#settings-control-text-to-speech [data-settings-focus]")).toBeFocused();
+  const voiceSetup = page.locator('[data-component="TTSConfigCard"]');
+  await expect(voiceSetup).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(voiceSetup).toBeHidden();
   for (const [query, id, oldId] of [
     ["Speech-to-text microphone", "speech-to-text", "speechToTextEnabled"],
     ["Music player", "music-player", "musicPlayerEnabled"],
