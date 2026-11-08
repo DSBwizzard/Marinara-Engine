@@ -32,6 +32,7 @@ import {
 } from "../../lib/ui-style-overrides";
 import { ColorPicker } from "../ui/ColorPicker";
 import { cn } from "../../lib/utils";
+import { showConfirmDialog } from "../../lib/app-dialogs";
 import {
   SETTINGS_BUTTON_CLASS,
   SETTINGS_COMPACT_PRIMARY_BUTTON_CLASS,
@@ -280,8 +281,21 @@ export function UiStyleEditorCard({
     };
   }, [mobile]);
 
-  const requestClose = () => {
-    if (dirty && !window.confirm(t("settings.appearance.uiStyles.discardConfirm"))) return;
+  const closePending = useRef(false);
+  const requestClose = async () => {
+    if (closePending.current) return;
+    closePending.current = true;
+    const confirmed =
+      !dirty ||
+      (await showConfirmDialog({
+        title: t("settings.controls.uiElementStyles.label"),
+        message: t("settings.appearance.uiStyles.discardConfirm"),
+        confirmLabel: t("settings.appearance.uiStyles.discard"),
+        cancelLabel: t("settings.appearance.uiStyles.keepEditing"),
+        tone: "destructive",
+      }));
+    closePending.current = false;
+    if (!confirmed || !cardRef.current?.isConnected) return;
     setPreview(null);
     setSelectedTarget(null);
   };
@@ -294,7 +308,7 @@ export function UiStyleEditorCard({
       const origin = event.target as Node | null;
       if (origin !== document.body && !(origin && cardRef.current?.contains(origin))) return;
       event.preventDefault();
-      closeRef.current();
+      void closeRef.current();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);

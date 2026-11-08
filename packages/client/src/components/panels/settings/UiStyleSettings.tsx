@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { MousePointerClick, Pipette, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { cn } from "../../../lib/utils";
+import { showConfirmDialog } from "../../../lib/app-dialogs";
 import { isMobileShellViewport, useUIStore } from "../../../stores/ui.store";
 import {
   UI_STYLE_PRESET_LIMITS,
@@ -120,8 +121,15 @@ export function UiStyleSettings() {
     setSelectedTarget(null);
     setPickMode(true);
   };
-  const handleResetAll = () => {
-    if (!window.confirm(t("settings.appearance.uiStyles.resetAllConfirm"))) return;
+  const handleResetAll = async () => {
+    const confirmed = await showConfirmDialog({
+      title: t("settings.controls.uiElementStyles.label"),
+      message: t("settings.appearance.uiStyles.resetAllConfirm"),
+      confirmLabel: t("settings.appearance.uiStyles.resetAll"),
+      cancelLabel: t("settings.appearance.uiStyles.cancel"),
+      tone: "destructive",
+    });
+    if (!confirmed) return;
     resetAll();
     setSelectedTarget(null);
   };
@@ -131,13 +139,29 @@ export function UiStyleSettings() {
     if (naming?.trim()) savePreset(naming);
     setNaming(null);
   };
-  const handleApplyPreset = (preset: UiStylePreset) => {
-    if (savedTargets.length > 0 && !window.confirm(t("settings.appearance.uiStyles.applyPresetConfirm"))) return;
+  const handleApplyPreset = async (preset: UiStylePreset) => {
+    if (
+      savedTargets.length > 0 &&
+      !(await showConfirmDialog({
+        title: t("settings.controls.uiElementStyles.label"),
+        message: t("settings.appearance.uiStyles.applyPresetConfirm"),
+        confirmLabel: t("settings.appearance.uiStyles.applyPreset"),
+        cancelLabel: t("settings.appearance.uiStyles.cancel"),
+      }))
+    )
+      return;
     applyPreset(preset.id);
     setSelectedTarget(null);
   };
-  const handleDeletePreset = (preset: UiStylePreset) => {
-    if (window.confirm(t("settings.appearance.uiStyles.deletePresetConfirm", { name: preset.name }))) {
+  const handleDeletePreset = async (preset: UiStylePreset) => {
+    const confirmed = await showConfirmDialog({
+      title: t("settings.controls.uiElementStyles.label"),
+      message: t("settings.appearance.uiStyles.deletePresetConfirm", { name: preset.name }),
+      confirmLabel: t("settings.appearance.uiStyles.deletePreset"),
+      cancelLabel: t("settings.appearance.uiStyles.cancel"),
+      tone: "destructive",
+    });
+    if (confirmed) {
       deletePreset(preset.id);
     }
   };

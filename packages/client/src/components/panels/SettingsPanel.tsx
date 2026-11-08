@@ -2223,6 +2223,10 @@ function DocsLanguageSetting() {
     <div id={getSettingsControlAnchorId("docs-language")} className="flex scroll-mt-3 flex-col gap-1">
       <div className="inline-flex items-center gap-1 text-xs font-medium">
         <label htmlFor="settings-docs-language-select">{localizeUi("settings.application.docsLanguage.label")}</label>
+        <HelpTooltip
+          text={localizeUi("settings.application.docsLanguage.help")}
+          ariaLabel={localizeUi("settings.application.docsLanguage.helpLabel")}
+        />
       </div>
       <LanguagePicker
         id="settings-docs-language-select"

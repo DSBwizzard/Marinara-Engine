@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { UI_PERSISTENCE } from "../packages/client/src/lib/ui-persistence.js";
 import { isolateSyncedUISettings, mockLoopbackAccess, seedUIState } from "./ui-state-fixture.js";
 const version = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
@@ -91,3 +92,139 @@ for (const theme of ["dark", "light"] as const) {
     await expect(picker).toHaveCount(0);
   });
 }
+
+test("Documentation language help explains scope without changing the language", async ({ page }) => {
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/docs/language") && request.method() !== "GET") writes.push(request.url());
+  });
+  const pane = page.locator(".mari-settings-panel-chrome");
+  const search = pane.getByRole("searchbox", { name: "Search all settings", exact: true });
+  await search.fill("Documentation Language");
+  await search.press("Enter");
+  const help = pane
+    .locator("#settings-control-docs-language")
+    .getByRole("button", { name: "Documentation language help" });
+  const copy = page.getByText("Language for built-in guides on every device. Untranslated guides use English.", {
+    exact: true,
+  });
+  await help.focus();
+  await expect(copy).toBeVisible();
+  await help.press("Escape");
+  await expect(copy).toBeHidden();
+  await help.click();
+  await expect(copy).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
+for (const theme of ["dark", "light"] as const) {
+  test(`UI Editor keeps or discards its draft in an app dialog (${theme})`, async ({ page }, info) => {
+    const nativeDialogs: string[] = [];
+    page.on("dialog", async (dialog) => {
+      nativeDialogs.push(dialog.message());
+      await dialog.dismiss();
+    });
+    await seedUIState(page, { theme, uiStyleOverrides: { app: { opacity: 90 } } }, "merge");
+    await page.reload();
+    const pane = page.locator(".mari-settings-panel-chrome");
+    const search = pane.getByRole("searchbox", { name: "Search all settings", exact: true });
+    await search.fill("UI Editor");
+    await search.press("Enter");
+    await pane
+      .locator("#settings-control-ui-element-styles")
+      .getByRole("combobox", { name: "What to change" })
+      .selectOption("app");
+    const editor = page.getByRole("dialog", { name: "Whole app", exact: true });
+    const opacity = editor.getByRole("slider", { name: "Opacity", exact: true });
+    const close = editor.getByRole("button", { name: "Close", exact: true });
+    const confirmation = page.getByRole("dialog", { name: "UI Editor", exact: true });
+    await expect(opacity).toHaveValue("90");
+    await opacity.fill("80");
+    await close.click();
+    await expect(confirmation.getByText("Discard unsaved changes?", { exact: true })).toBeVisible();
+    expect(await confirmation.evaluate((node) => Number(getComputedStyle(node).zIndex))).toBeGreaterThan(
+      await editor.evaluate((node) => Number(getComputedStyle(node).zIndex)),
+    );
+    await page.screenshot({ path: info.outputPath(`ui-editor-confirm-${theme}.png`), animations: "disabled" });
+    await confirmation.getByRole("button", { name: "Keep editing", exact: true }).click();
+    await expect(confirmation).toHaveCount(0);
+    await expect(close).toBeFocused();
+    await expect(opacity).toHaveValue("80");
+    await expect(editor.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+    await opacity.focus();
+    await opacity.press("Escape");
+    await expect(confirmation).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(confirmation).toHaveCount(0);
+    await expect(opacity).toHaveValue("80");
+    await close.click();
+    await confirmation.getByRole("button", { name: "Discard", exact: true }).click();
+    await expect(editor).toHaveCount(0);
+    await expect(confirmation).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        (name) => JSON.parse(localStorage.getItem(name)!).state.uiStyleOverrides,
+        UI_PERSISTENCE.name,
+      ),
+    ).toEqual({ app: { opacity: 90 } });
+    await page.keyboard.press("Control+k");
+    const global = page.locator('[data-component="GlobalOmnibar"]');
+    await global.getByRole("searchbox", { name: "Search Marinara" }).fill("UI Editor");
+    await global.locator('[data-result-id="settings-control:ui-element-styles"]').click();
+    await pane
+      .locator("#settings-control-ui-element-styles")
+      .getByRole("combobox", { name: "What to change" })
+      .selectOption("app");
+    await expect(opacity).toHaveValue("90");
+    await close.click();
+    await expect(editor).toHaveCount(0);
+    await expect(confirmation).toHaveCount(0);
+    expect(nativeDialogs).toEqual([]);
+  });
+}
+
+test("UI style preset and reset confirmations preserve data when canceled", async ({ page }) => {
+  const nativeDialogs: string[] = [];
+  page.on("dialog", async (dialog) => {
+    nativeDialogs.push(dialog.message());
+    await dialog.dismiss();
+  });
+  await seedUIState(
+    page,
+    {
+      uiStyleOverrides: { app: { opacity: 90 } },
+      uiStylePresets: [{ id: "confirmation-test", name: "Test preset", overrides: { app: { opacity: 65 } } }],
+    },
+    "merge",
+  );
+  await page.reload();
+  const pane = page.locator(".mari-settings-panel-chrome");
+  const search = pane.getByRole("searchbox", { name: "Search all settings", exact: true });
+  await search.fill("UI Editor");
+  await search.press("Enter");
+  const styles = pane.locator("#settings-control-ui-element-styles");
+  const confirmation = page.getByRole("dialog", { name: "UI Editor", exact: true });
+  const saved = () =>
+    page.evaluate((name) => JSON.parse(localStorage.getItem(name)!).state.uiStyleOverrides, UI_PERSISTENCE.name);
+  await styles.getByRole("button", { name: "Reset all", exact: true }).click();
+  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect.poll(saved).toEqual({ app: { opacity: 90 } });
+  await styles.getByRole("button", { name: "Apply", exact: true }).click();
+  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect.poll(saved).toEqual({ app: { opacity: 90 } });
+  await styles.getByRole("button", { name: "Apply", exact: true }).click();
+  await confirmation.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect.poll(saved).toEqual({ app: { opacity: 65 } });
+  await styles.getByRole("button", { name: "Delete preset", exact: true }).click();
+  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(styles.getByText("Test preset", { exact: true })).toBeVisible();
+  await styles.getByRole("button", { name: "Delete preset", exact: true }).click();
+  await confirmation.getByRole("button", { name: "Delete preset", exact: true }).click();
+  await expect(styles.getByText("Test preset", { exact: true })).toHaveCount(0);
+  await expect.poll(saved).toEqual({ app: { opacity: 65 } });
+  await styles.getByRole("button", { name: "Reset all", exact: true }).click();
+  await confirmation.getByRole("button", { name: "Reset all", exact: true }).click();
+  await expect.poll(saved).toEqual({});
+  await expect(styles.getByRole("button", { name: "Reset all", exact: true })).toBeDisabled();
+  expect(nativeDialogs).toEqual([]);
+});
