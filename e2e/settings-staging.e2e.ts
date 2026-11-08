@@ -143,6 +143,7 @@ for (const theme of ["dark", "light"] as const) {
     await opacity.fill("80");
     await close.click();
     await expect(confirmation.getByText("Discard unsaved changes?", { exact: true })).toBeVisible();
+    await expect(confirmation.getByRole("button", { name: "Keep editing", exact: true })).toBeFocused();
     expect(await confirmation.evaluate((node) => Number(getComputedStyle(node).zIndex))).toBeGreaterThan(
       await editor.evaluate((node) => Number(getComputedStyle(node).zIndex)),
     );
