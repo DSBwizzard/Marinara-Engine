@@ -1,6 +1,6 @@
 import { useLibraryFolderDrag } from "../../../hooks/use-library-folder-drag";
 import { useLibraryOrder } from "../../../hooks/use-library-order";
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useId, type DragEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUpDown,
@@ -244,6 +244,7 @@ export function BackgroundPicker({
   const folderDrag = useLibraryFolderDrag("background");
   const { t: localizeUi } = useUiTranslation();
   const [open, setOpen] = useState(false);
+  const selectionId = useId();
   const [pendingSelection, setPendingSelection] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [editingTags, setEditingTags] = useState<string | null>(null);
@@ -1087,50 +1088,56 @@ export function BackgroundPicker({
 
   return (
     <>
-      {/* Big preview of the current value, the last picks one tap away, then the full library. */}
       <div className="flex flex-col gap-3">
-        <div className="relative">
+        <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => setOpen(true)}
             aria-label={localizeUi("settings.backgroundPicker.chooseFromLibrary")}
+            aria-describedby={selectionId}
             aria-haspopup="dialog"
-            className="relative block h-28 w-full overflow-hidden rounded-xl bg-[var(--secondary)] text-left shadow-lg ring-1 ring-[var(--border)] transition-shadow hover:ring-[var(--primary)]/45"
+            className="group flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1.5 text-left ring-1 ring-[var(--border)] transition-colors hover:bg-[var(--accent)]/55 hover:ring-[var(--primary)]/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
           >
-            {previewUrl ? (
-              <img
-                src={`${previewUrl}?w=${CHAT_IMAGE_PREVIEW_WIDTH}`}
-                alt=""
-                className="h-full w-full object-cover"
-                decoding="async"
-              />
-            ) : (
-              <span className="flex h-full items-center justify-center text-[var(--muted-foreground)]/45">
-                <Image size="2rem" />
-              </span>
-            )}
-            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-3 pb-2.5 pt-7 text-sm font-semibold text-white">
-              {selectedBackground
-                ? getBackgroundLibraryTitle(selectedBackground)
-                : localizeUi("ui.panels.backgroundpicker.defaultBackground")}
-              <span className="mt-0.5 flex items-center gap-1 text-xs font-normal">
-                {localizeUi("settings.backgroundPicker.chooseFromLibrary")}
-                <ChevronRight size="0.875rem" aria-hidden="true" />
-              </span>
+            <span className="relative aspect-video w-20 shrink-0 overflow-hidden rounded-md bg-[var(--secondary)] ring-1 ring-[var(--border)]">
+              {previewUrl ? (
+                <img
+                  src={`${previewUrl}?w=${BACKGROUND_THUMBNAIL_WIDTH}`}
+                  alt=""
+                  className="h-full w-full object-cover"
+                  loading="lazy"
+                  decoding="async"
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center text-[var(--muted-foreground)]/45">
+                  <Image size="1.25rem" />
+                </div>
+              )}
             </span>
+            <span className="min-w-0 flex-1 basis-24">
+              <div id={selectionId} className="truncate text-xs font-semibold text-[var(--foreground)]">
+                {selectedBackground
+                  ? getBackgroundLibraryTitle(selectedBackground)
+                  : localizeUi("ui.panels.backgroundpicker.defaultBackground")}
+              </div>
+              <div className="mt-0.5 truncate text-[0.6875rem] text-[var(--primary)]">
+                {localizeUi("settings.backgroundPicker.chooseFromLibrary")}
+              </div>
+            </span>
+            <ChevronRight size="0.875rem" className="shrink-0 text-[var(--muted-foreground)]" aria-hidden="true" />
           </button>
           {selected && (
             <button
               type="button"
               onClick={() => onSelect(null)}
+              className={cn(SETTINGS_ICON_BUTTON_CLASS, "!min-h-11 !min-w-11 shrink-0")}
               aria-label={localizeUi("settings.backgroundPicker.resetToDefault")}
               title={localizeUi("settings.backgroundPicker.resetToDefault")}
-              className="absolute right-2 top-2 flex h-8 w-8 max-sm:h-11 max-sm:w-11 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/15 transition-transform active:scale-90"
             >
-              <RotateCcw size="0.875rem" />
+              <RotateCcw size="0.875rem" aria-hidden="true" />
             </button>
           )}
         </div>
+
         {recentBackgrounds.length > 0 && (
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-semibold text-[var(--muted-foreground)]">
