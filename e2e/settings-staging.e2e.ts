@@ -154,6 +154,8 @@ for (const theme of ["dark", "light"] as const) {
     await opacity.focus();
     await opacity.press("Escape");
     await expect(confirmation).toBeVisible();
+    // Focus can still be outside the phone sheet during its opening frame.
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
     await page.keyboard.press("Escape");
     await expect(confirmation).toHaveCount(0);
     await expect(opacity).toHaveValue("80");

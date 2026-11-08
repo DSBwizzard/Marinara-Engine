@@ -175,6 +175,8 @@ export function Modal({
       if (!modeless) {
         if (e.key !== "Escape" || closeDisabled) return;
         if (!overlayRegistrationRef.current?.isTopmost()) return;
+        // Consume Escape before the editor or screen behind this dialog hears it.
+        e.preventDefault();
         onClose();
         return;
       }
