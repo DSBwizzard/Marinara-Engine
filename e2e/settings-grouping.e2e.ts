@@ -118,11 +118,10 @@ test("TTS search opens its existing Connections control without changing configu
   const result = page.locator("#settings-search-results button").first();
   await expect(result).toContainText("Connections");
   await search.press("Enter");
-  const card = page.locator("#settings-control-text-to-speech");
+  const card = page.locator('[data-component="TTSConfigCard"]');
   await expect(card).toBeVisible();
-  await expect(card.locator("[data-settings-focus]")).toBeFocused();
-  await card.locator("[data-settings-focus]").click();
-  await expect(card.locator("[data-settings-focus]")).toHaveAttribute("aria-expanded", "true");
+  await expect(card.getByRole("checkbox").first()).toBeVisible();
+  await expect(card.getByRole("combobox", { name: "Source", exact: true })).toBeVisible();
   expect(writes).toEqual([]);
 });
 

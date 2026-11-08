@@ -1,3 +1,4 @@
+import { openAddConnection } from "./add-connection";
 import type { AchievementEvent } from "@marinara-engine/shared";
 import { trackAchievementEvent } from "../hooks/use-achievements";
 import { useChatStore } from "../stores/chat.store";
@@ -21,33 +22,6 @@ function openHomeWith(request: HomeRequest) {
   ui.closeAllDetails();
   ui.closeRightPanel();
   ui.requestHome(request);
-}
-
-/** Connections and its voice card load separately; focus once the requested control is visible. */
-function focusConnectionSetting(controlId: string) {
-  const observer = new MutationObserver(reveal);
-  const timeout = window.setTimeout(() => observer.disconnect(), 5_000);
-  function stop() {
-    observer.disconnect();
-    window.clearTimeout(timeout);
-  }
-  function reveal() {
-    const ui = useUIStore.getState();
-    if (!ui.rightPanelOpen || ui.rightPanel !== "connections") return stop();
-    const anchor = document.getElementById(`settings-control-${controlId}`);
-    if (!anchor?.getClientRects().length) return;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    anchor.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
-    anchor.querySelector<HTMLElement>("[data-settings-focus]")?.focus({ preventScroll: true });
-    stop();
-  }
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ["hidden", "style"],
-  });
-  reveal();
 }
 
 export function executeStateNavigation(target: ProfessorMariNavigationTarget): boolean {
