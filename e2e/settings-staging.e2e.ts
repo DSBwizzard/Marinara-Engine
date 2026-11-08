@@ -102,6 +102,7 @@ test("Documentation language help explains scope without changing the language",
   const search = pane.getByRole("searchbox", { name: "Search all settings", exact: true });
   await search.fill("Documentation Language");
   await search.press("Enter");
+  await expect(pane.locator("#settings-control-docs-language")).toHaveAttribute("data-settings-search-target", "true");
   const help = pane
     .locator("#settings-control-docs-language")
     .getByRole("button", { name: "Documentation language help" });
