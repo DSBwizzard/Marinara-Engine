@@ -105,7 +105,10 @@ test("General and the Search/Mari window retain the same unique controls and cho
   await expect(page.locator('[data-component="GlobalOmnibar"]')).toHaveCount(0);
 });
 
-test("Edits are shared through General, Search and Mari and inline Tab leaves the settings rows", async ({ page }) => {
+test("Edits are shared through General, Search and Mari and inline Tab leaves the settings rows", async ({
+  page,
+  isMobile,
+}) => {
   const inline = page.locator('[data-component="Settings.SearchAndMari"]');
   const suggestions = inline.locator("#settings-control-omnibar-suggestions input");
   const original = await suggestions.isChecked();
@@ -125,6 +128,7 @@ test("Edits are shared through General, Search and Mari and inline Tab leaves th
   await model.click();
   const picker = page.getByRole("dialog", { name: "Model for Search", exact: true });
   await expect(picker).toBeVisible();
+  if (isMobile) await picker.getByRole("button", { name: "All connections", exact: true }).click();
   await expect(picker.getByText("Same as Prof. Mari (Language fixture)", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(picker).toBeHidden();
