@@ -68,7 +68,7 @@ If it did not work: when the app looks wrong, check both the active theme and an
 
 Before you start: this needs no CSS.
 
-1. Open **Settings → Appearance → App**.
+1. Open **Settings → Appearance → App Style**.
 2. At the bottom of **App Style**, find **Chat widget style**.
 3. Pick a style.
 

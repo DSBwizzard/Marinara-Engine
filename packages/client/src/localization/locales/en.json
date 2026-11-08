@@ -7607,6 +7607,7 @@
   "settings.sections.dangerZone.componentDescription": "Permanently deletes selected data, except Professor Mari.",
   "settings.sections.dangerZone.description": "Destructive reset and expunge actions.",
   "settings.sections.dangerZone.title": "Danger Zone",
+  "settings.sections.extensionHistory.title": "Revision history",
   "settings.sections.features.description": "Optional server behaviours, all off by default.",
   "settings.sections.features.title": "Features",
   "settings.sections.gameAssets.componentDescription": "Open existing asset folders, import new files, and refresh the server manifest.",

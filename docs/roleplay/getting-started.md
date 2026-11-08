@@ -172,7 +172,7 @@ To get the original back, open the reply's command information and choose **Rest
 
 - On a computer, drag its title bar to move it and an edge to resize it. Pin it to keep it open. **X** closes it to a movable button.
 - On a phone, it starts as a compact window above the messages. Drag its title bar to move it, or an edge or corner to resize it. Pin keeps it open when you tap elsewhere, and lock stops accidental moves.
-- It follows your **Chat widget style** in **Settings → Appearance → App**. Each chat remembers its layout.
+- It follows your **Chat widget style** in **Settings → Appearance → App Style**. Each chat remembers its layout.
 
 ## CYOA choices
 
