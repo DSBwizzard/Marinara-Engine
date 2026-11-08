@@ -26,7 +26,7 @@ test("New staging settings remain reachable through topic navigation and search"
     ["Narrator's Avatar Borders", "narrator-avatar-borders"],
     ["Previous revisions to keep", "extension-revision-limit"],
     ["UI Editor", "ui-element-styles"],
-  ]) {
+  ] as const) {
     await search.fill(query);
     await search.press("Enter");
     await expect(pane.locator(`#settings-control-${id}`)).toBeVisible();

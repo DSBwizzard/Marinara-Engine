@@ -60,7 +60,7 @@ export function executeStateNavigation(target: ProfessorMariNavigationTarget): b
     SETTINGS_SEARCHABLE_CONTROLS.some((control) => control.id === target.controlId && control.home)
   ) {
     ui.openRightPanel("connections");
-    focusConnectionSetting(target.controlId);
+    openAddConnection({ category: "device", item: "tts" });
   } else if (target.kind === "settings") {
     ui.setSettingsTab(target.tab);
     ui.setSettingsTargetControlId(target.controlId ?? null);
