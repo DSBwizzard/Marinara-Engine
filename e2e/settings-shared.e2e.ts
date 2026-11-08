@@ -132,6 +132,12 @@ test("Edits are shared through General, Search and Mari and inline Tab leaves th
   await expect(picker.getByText("Same as Prof. Mari (Language fixture)", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(picker).toBeHidden();
+  const direct = await openSheet(page);
+  await direct.locator("#omnibar-setting-quick-answer-model button[aria-haspopup='dialog']").click();
+  const directPicker = page.getByRole("dialog", { name: "Model for Search", exact: true });
+  await directPicker.getByRole("button", { name: "Close Model for Search", exact: true }).click();
+  await expect(directPicker).toBeHidden();
+  await closeSheet(page);
   await quick.setChecked(false);
   await page.getByRole("button", { name: "All settings", exact: true }).focus();
   await page.keyboard.press("Tab");
