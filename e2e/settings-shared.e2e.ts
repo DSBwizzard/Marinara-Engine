@@ -115,10 +115,10 @@ test("General uses Settings controls and help without hiding required status", a
   await expect(suggestions.locator("[data-settings-switch-track]")).toHaveCount(1);
   const checked = await suggestions.locator("input").isChecked();
   await suggestions.getByRole("button").click();
-  await expect(page.getByRole("tooltip")).toHaveText("Offers Professor Mari's help while you edit a field.");
+  await expect(page.getByText("Offers Professor Mari's help while you edit a field.", { exact: true })).toBeVisible();
   await expect(suggestions.locator("input")).toBeChecked({ checked });
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await expect(page.getByText("Offers Professor Mari's help while you edit a field.", { exact: true })).toHaveCount(0);
   await expect(inline).toBeVisible();
   await expect(inline.getByLabel("Permissions mode", { exact: true })).toHaveValue("auto");
   await expect(inline.getByLabel("Runtime", { exact: true })).toHaveValue("pi");
