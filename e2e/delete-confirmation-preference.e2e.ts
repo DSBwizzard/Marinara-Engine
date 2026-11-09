@@ -28,7 +28,9 @@ async function createCharacter(request: APIRequestContext, name: string) {
     data: { data: { name, description: "Synthetic deletion preference test card.", tags: [] } },
   });
   expect(response.ok(), await response.text()).toBeTruthy();
-  return ((await response.json()) as { id: string }).id;
+  const id = ((await response.json()) as { id: string }).id;
+  test.info().annotations.push({ type: "owned-character", description: id });
+  return id;
 }
 
 test("Cancel preserves a character; a live preference change skips confirmation and keeps failures recoverable", async ({
@@ -52,6 +54,7 @@ test("Cancel preserves a character; a live preference change skips confirmation 
     await openPreview(page, { confirmBeforeDelete: true });
     await page.getByPlaceholder("Search characters/tags", { exact: true }).fill(name);
     const card = page.locator(`[data-character-id="${id}"]`);
+    await card.hover();
     await card.getByRole("button", { name: "Delete", exact: true }).click();
     const confirmation = page.getByRole("dialog", { name: "Delete character", exact: true });
     await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -69,18 +72,20 @@ test("Cancel preserves a character; a live preference change skips confirmation 
     await setting.getByText("Confirm before deleting", { exact: true }).click();
     await expect(setting.locator("input")).not.toBeChecked();
     await clickTopbarPanel(page, "characters");
+    await card.hover();
     await card.getByRole("button", { name: "Delete", exact: true }).click();
     await expect.poll(() => attempts).toBe(1);
     await expect(confirmation).toHaveCount(0);
     await expect(card).toBeVisible();
     expect((await request.get(`/api/characters/${id}`)).ok()).toBeTruthy();
 
+    await card.hover();
     await card.getByRole("button", { name: "Delete", exact: true }).click();
     await expect.poll(() => attempts).toBe(2);
     await expect(card).toHaveCount(0);
     await expect(confirmation).toHaveCount(0);
   } finally {
-    await request.delete(`/api/characters/${id}`);
+    await request.delete(`/api/characters/${id}`).catch(() => undefined);
   }
 });
 
@@ -94,6 +99,7 @@ for (const enabled of [true, false]) {
     const created = await request.post("/api/chats", { data: { name, mode: "conversation", characterIds: [] } });
     expect(created.ok(), await created.text()).toBeTruthy();
     const { id } = (await created.json()) as { id: string };
+    test.info().annotations.push({ type: "owned-chat", description: id });
     let attempts = 0;
     try {
       page.on("request", (request) => {
@@ -119,7 +125,7 @@ for (const enabled of [true, false]) {
       await expect(row).toHaveCount(0);
       await expect(confirmation).toHaveCount(0);
     } finally {
-      await request.delete(`/api/chats/${id}?force=true`);
+      await request.delete(`/api/chats/${id}?force=true`).catch(() => undefined);
     }
   });
 }
@@ -152,7 +158,7 @@ test("Bulk deletion still asks with the preference off", async ({ page, request 
     expect(attempts).toBe(0);
     for (const id of ids) expect((await request.get(`/api/characters/${id}`)).ok()).toBeTruthy();
   } finally {
-    await Promise.all(ids.map((id) => request.delete(`/api/characters/${id}`)));
+    await Promise.all(ids.map((id) => request.delete(`/api/characters/${id}`).catch(() => undefined)));
   }
 });
 
@@ -188,4 +194,18 @@ test("Saved preset deletion skips its prompt while reset and dirty-close guards 
   await expect(opacity).toHaveValue("80");
   await editor.getByRole("button", { name: "Revert", exact: true }).click();
   await editor.getByRole("button", { name: "Close", exact: true }).click();
+});
+
+test.afterEach(async ({ request }, info) => {
+  for (const item of info.annotations.filter((item) => item.type === "owned-character" || item.type === "owned-chat")) {
+    const path =
+      item.type === "owned-character"
+        ? `/api/characters/${item.description}`
+        : `/api/chats/${item.description}?force=true`;
+    const response = await request.delete(path);
+    expect(
+      response.ok() || response.status() === 404,
+      "Cleanup removes only this test's synthetic fixture",
+    ).toBeTruthy();
+  }
 });
