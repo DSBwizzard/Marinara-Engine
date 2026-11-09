@@ -50,6 +50,8 @@ export function useInDialogFocusScope(scopeRef: RefObject<HTMLElement | null>, o
   }, [open, scopeRef]);
 
   return (event: KeyboardEvent<HTMLElement>) => {
+    // Portalled dialogs own their keys even though React bubbles them through this view.
+    if (event.defaultPrevented || !(event.target instanceof Node) || !scopeRef.current?.contains(event.target)) return;
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
