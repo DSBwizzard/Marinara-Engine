@@ -434,3 +434,12 @@
   padding: 0.5rem 0.75rem;
   height: auto;
 }
+
+.omnibar-settings-inline .omnibar-settings-size-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.omnibar-settings-inline .omnibar-settings-size + .omnibar-settings-size {
+  border-top: 1px solid var(--mari-divider);
+  padding-top: 0.625rem;
+}

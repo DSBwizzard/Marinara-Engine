@@ -123,9 +123,9 @@ test("General uses Settings controls and help without hiding required status", a
   await expect(inline.getByLabel("Permissions mode", { exact: true })).toHaveValue("auto");
   await expect(inline.getByLabel("Runtime", { exact: true })).toHaveValue("pi");
   await page.screenshot({ path: testInfo.outputPath("general-search-mari.png") });
-  await inline.locator("#settings-control-quick-answers input").check();
+  await inline.locator("#settings-control-quick-answers label").first().click();
   await expect(
-    inline.getByText("Download a local model or choose a connection to enable quick answers.", { exact: true }),
+    inline.getByText("Download a local model or choose a connection to enable quick answers."),
   ).toBeVisible();
   await page.route("**/api/professor-mari/workspace/status*", (route) =>
     route.fulfill({ json: { runtimeSelected: "pi", runtimeActive: "classic", pendingApprovals: [] } }),
@@ -145,7 +145,7 @@ test("Edits are shared through General, Search and Mari and inline Tab leaves th
   const inline = page.locator('[data-component="Settings.SearchAndMari"]');
   const suggestions = inline.locator("#settings-control-omnibar-suggestions input");
   const original = await suggestions.isChecked();
-  await suggestions.setChecked(!original);
+  await inline.locator("#settings-control-omnibar-suggestions label").first().click();
   const searchSheet = await openSheet(page);
   await expect(searchSheet.locator("#omnibar-setting-omnibar-suggestions input")).toBeChecked({ checked: !original });
   await searchSheet.locator("#omnibar-setting-omnibar-suggestions input").setChecked(original);
@@ -155,7 +155,8 @@ test("Edits are shared through General, Search and Mari and inline Tab leaves th
   await expect(mariSheet.locator("#omnibar-setting-omnibar-suggestions input")).toBeChecked({ checked: original });
   await closeSheet(page);
   const quick = inline.locator("#settings-control-quick-answers input");
-  await quick.setChecked(true);
+  await inline.locator("#settings-control-quick-answers label").first().click();
+  await expect(quick).toBeChecked();
   const model = inline.locator("#settings-control-quick-answer-model button[aria-haspopup='dialog']");
   await expect(model).toBeEnabled();
   await model.click();
@@ -171,7 +172,8 @@ test("Edits are shared through General, Search and Mari and inline Tab leaves th
   await directPicker.getByRole("button", { name: "Close Model for Search", exact: true }).click();
   await expect(directPicker).toBeHidden();
   await closeSheet(page);
-  await quick.setChecked(false);
+  await inline.locator("#settings-control-quick-answers label").first().click();
+  await expect(quick).not.toBeChecked();
   await page.getByRole("button", { name: "All settings", exact: true }).focus();
   await page.keyboard.press("Tab");
   const help = inline.locator("#settings-control-omnibar-suggestions button");

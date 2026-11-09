@@ -751,7 +751,10 @@ export function OmnibarSettingsSheet({
                 </p>
               ) : null}
             </div>
-            <div id={controlAnchorId("quick-answer-delay")} className="omnibar-settings-menu__row">
+            <div
+              id={controlAnchorId("quick-answer-delay")}
+              className={cn("omnibar-settings-menu__row", embedded && "omnibar-settings-menu__row--stacked")}
+            >
               <SettingText
                 label={t("omnibar.settings.aside.delay.label", "Wait after typing")}
                 description={t("omnibar.settings.aside.delay.description", "Wait before requesting a quick answer.")}
