@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 // ──────────────────────────────────────────────
 // Preset variables editor: the variable list, each variable's card (name,
 // question, options, presentation) and the expanded option-value editor.
@@ -7,7 +8,7 @@ import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef, typ
 import { createPortal } from "react-dom";
 import { useTranslation as useUiTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { showConfirmDialog } from "../../lib/app-dialogs";
+
 import {
   AlertTriangle,
   ArrowDown,
@@ -666,7 +667,7 @@ function VariableCard({
         <button
           onClick={async () => {
             if (
-              await showConfirmDialog({
+              await confirmItemDelete({
                 title: localizeUi("ui.presets.variablecard.deleteVariable_8ceffd4"),
                 message: localizeUi("ui.presets.variablecard.deleteVariableValue1", { value1: varName }),
                 confirmLabel: localizeUi("lorebook.editor.batch.delete"),

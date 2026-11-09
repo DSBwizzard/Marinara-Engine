@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 import { DEFAULT_GENERATION_PARAMS, withoutPresetTokenLimits } from "@marinara-engine/shared";
 import { GenerationParametersFields, getEditableGenerationParameters } from "../ui/GenerationParametersEditor";
 // ──────────────────────────────────────────────
@@ -387,7 +388,7 @@ export function PresetEditor() {
   const handleDelete = useCallback(async () => {
     if (!presetDetailId) return;
     if (
-      !(await showConfirmDialog({
+      !(await confirmItemDelete({
         title: localizeUi("ui.presets.preseteditor.deletePreset"),
         message: localizeUi("dialog.delete.namedPermanent", {
           name: (data?.preset as { name?: string } | undefined)?.name || localizeUi("chat.toolbar.preset"),
@@ -1835,7 +1836,7 @@ function SectionsTab({
                   <button
                     onClick={async () => {
                       if (
-                        await showConfirmDialog({
+                        await confirmItemDelete({
                           title: localizeUi("ui.presets.sectionstab.deleteGroup"),
                           message: localizeUi("ui.presets.sectionstab.deleteGroupValue1SectionsWillBeUngrouped", {
                             value1: g.name,
@@ -2131,7 +2132,7 @@ function SectionsTab({
                       <button
                         onClick={async () => {
                           if (
-                            !(await showConfirmDialog({
+                            !(await confirmItemDelete({
                               title: localizeUi("ui.presets.sectionstab.deletePromptBlock"),
                               message: localizeUi("dialog.delete.namedPermanent", {
                                 name: section.name || localizeUi("ui.presets.sectionstab.promptBlock"),

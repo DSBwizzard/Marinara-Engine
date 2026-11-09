@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 // ──────────────────────────────────────────────
 // Game: Journal Viewer
 //
@@ -30,7 +31,7 @@ import { useWorldJournal } from "../../hooks/use-game";
 import { toast } from "sonner";
 import { cleanNpcAvatarDisplayName, normalizeNpcAvatarName } from "../../lib/game-npc-avatar";
 import { applyInlineMarkdown, renderMarkdownBlocks } from "../../lib/markdown";
-import { showConfirmDialog } from "../../lib/app-dialogs";
+
 import { AnimatedText } from "./AnimatedText";
 import { GameMakeWorld } from "./GameMakeWorld";
 import { useOverworldGamesEnabled } from "../../hooks/use-world-library";
@@ -327,7 +328,7 @@ export function GameJournal({
     async (entry: JournalEntry) => {
       const index = journal?.entries.indexOf(entry) ?? -1;
       if (index < 0 || deletingEntryIndex !== null) return;
-      const confirmed = await showConfirmDialog({
+      const confirmed = await confirmItemDelete({
         title: localizeUi("ui.game.gamejournal.deleteJournalEntry"),
         message: localizeUi("ui.game.gamejournal.deleteJournalEntryConfirmation", { title: entry.title }),
         confirmLabel: localizeUi("ui.game.gamejournal.deleteEntry"),

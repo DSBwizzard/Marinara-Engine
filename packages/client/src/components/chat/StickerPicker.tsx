@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 // ──────────────────────────────────────────────
 // Sticker selector (Conversation mode). Pick a sticker to send; an Edit toggle
 // reveals upload / rename / delete so users don't delete one while reaching to
@@ -20,7 +21,7 @@ import {
   type ConversationCustomSticker,
 } from "../../hooks/use-conversation-custom-stickers";
 import { readImageDimensions, validateDimensionsForKind, slugifyCustomName } from "../../lib/custom-emoji";
-import { showPromptDialog, showConfirmDialog } from "../../lib/app-dialogs";
+import { showPromptDialog } from "../../lib/app-dialogs";
 import { downloadJsonFile } from "../../lib/download-json";
 import { api } from "../../lib/api-client";
 import { CustomEmojiSelectionSettings } from "./CustomEmojiSelectionSettings";
@@ -204,7 +205,7 @@ export function StickerPicker({ open, onClose, onSelect, anchorRef, containerRef
   const handleDelete = useCallback(
     async (id: string, name: string) => {
       if (
-        await showConfirmDialog({
+        await confirmItemDelete({
           title: localizeUi("ui.chat.stickerpicker.deleteSticker"),
           message: localizeUi("ui.chat.stickerpicker.deleteStickerValue1MessagesThatAlreadyUsedItWill", {
             value1: name,

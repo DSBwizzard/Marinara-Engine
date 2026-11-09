@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 // ──────────────────────────────────────────────
 // Full-Page Custom Tool Editor
 // ──────────────────────────────────────────────
@@ -304,7 +305,7 @@ export function ToolEditor() {
   const handleDelete = async () => {
     if (!dbTool) return;
     if (
-      !(await showConfirmDialog({
+      !(await confirmItemDelete({
         title: localizeUi("ui.agents.tooleditor.deleteTool"),
         message: localizeUi("dialog.delete.namedPermanent", {
           name: dbTool.name,

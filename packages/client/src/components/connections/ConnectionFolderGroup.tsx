@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 // ──────────────────────────────────────────────
 // ConnectionFolderGroup — "Group by: Folder" in the Connections list: one card per folder in the same box and well
 // as a Connection's card (icon in the folder's colour, name, count, ⋯, fold), and "Not in a folder" last. Also the one folder
@@ -37,7 +38,7 @@ import {
   useUpdateConnectionFolder,
 } from "../../hooks/use-connection-folders";
 import { useCachedCatalogFacts, type CachedCatalogFacts } from "../../hooks/use-connections";
-import { showChoiceDialog, showConfirmDialog, showPromptDialog } from "../../lib/app-dialogs";
+import { showChoiceDialog, showPromptDialog } from "../../lib/app-dialogs";
 import { cn } from "../../lib/utils";
 import { ContextMenu } from "../ui/ContextMenu";
 import { Modal } from "../ui/Modal";
@@ -238,7 +239,7 @@ export function ConnectionFolderGroup({
   };
   const remove = async () => {
     if (!folder) return;
-    const ok = await showConfirmDialog({
+    const ok = await confirmItemDelete({
       title: t("connections.folders.deleteTitle", { name: folder.name }),
       message: t("connections.folders.deleteMessage"),
       confirmLabel: t("connections.folders.delete"),

@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 import {
   cloneElement,
   isValidElement,
@@ -16,7 +17,7 @@ import { getRoleplayCommandActivity, type RoleplayCommandActivity } from "@marin
 import { useUpdateMessageExtra } from "../../hooks/use-chats";
 import { useRestoreRoleplayInterrupt, useRoleplayHtmlArtifactRunning } from "../../hooks/use-roleplay-commands";
 import { useChatStore } from "../../stores/chat.store";
-import { showConfirmDialog } from "../../lib/app-dialogs";
+
 import { ExpandedTextarea } from "../ui/ExpandedTextarea";
 import { RoleplayDocument } from "./RoleplayDocument";
 import { AnimatedDiceRoll, shouldAnimateDiceRollMessage } from "../dice/AnimatedDiceRoll";
@@ -404,7 +405,7 @@ function CommandNotice({
                         disabled={pending}
                         onClick={async () => {
                           if (
-                            await showConfirmDialog({
+                            await confirmItemDelete({
                               title: t("roleplay.commands.activity.deleteTitle"),
                               message: t("roleplay.commands.activity.deleteDescription"),
                               confirmLabel: t("roleplay.commands.activity.delete"),

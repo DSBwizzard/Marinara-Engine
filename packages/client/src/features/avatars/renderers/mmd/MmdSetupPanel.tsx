@@ -1,10 +1,11 @@
+import { confirmItemDelete } from "../../../../lib/confirm-item-delete";
 import { useState } from "react";
 import { Info, Loader2, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import type { MmdAvatarData } from "@marinara-engine/shared";
 import { useAvatarModelActions } from "../../../../hooks/use-avatar-models";
-import { showConfirmDialog } from "../../../../lib/app-dialogs";
+
 import type { AvatarKindSetupPanelProps } from "../../contract";
 import {
   ExpressionBindings,
@@ -50,7 +51,7 @@ export function MmdSetupPanel({ owner, config, onChanged }: AvatarKindSetupPanel
   const importModel = (file: File) => importFile.mutate({ kind: "mmd", file });
   const confirmRemove = async () => {
     if (
-      await showConfirmDialog({
+      await confirmItemDelete({
         title: t("avatars.mmd.removeConfirm.title"),
         message: t("avatars.mmd.removeConfirm.message"),
         confirmLabel: t("avatars.mmd.remove"),

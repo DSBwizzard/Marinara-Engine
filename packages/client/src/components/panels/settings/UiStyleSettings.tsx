@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../../lib/confirm-item-delete";
 // ──────────────────────────────────────────────
 // UiStyleSettings: launcher for the floating UI style editor. Pick an element
 // (or choose a part), then restyle it in the card; chips reopen saved parts and blocks.
@@ -154,7 +155,7 @@ export function UiStyleSettings() {
     setSelectedTarget(null);
   };
   const handleDeletePreset = async (preset: UiStylePreset) => {
-    const confirmed = await showConfirmDialog({
+    const confirmed = await confirmItemDelete({
       title: t("settings.controls.uiElementStyles.label"),
       message: t("settings.appearance.uiStyles.deletePresetConfirm", { name: preset.name }),
       confirmLabel: t("settings.appearance.uiStyles.deletePreset"),

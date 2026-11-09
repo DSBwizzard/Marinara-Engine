@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../../lib/confirm-item-delete";
 import {
   MariInstructionDetail,
   MariWorkspaceStatus,
@@ -162,7 +163,14 @@ export function useMariSkillMemoryActions({
     async (id: string) => {
       const skill = skills.find((entry) => entry.id === id);
       if (!skill || skill.origin === "builtin") return;
-      if (!window.confirm(localizeUi("ui.chat.homeprofessormarichat.deleteValue1", { value1: skill.name }))) return;
+      if (
+        !(await confirmItemDelete({
+          message: localizeUi("ui.chat.homeprofessormarichat.deleteValue1", { value1: skill.name }),
+          confirmLabel: localizeUi("lorebook.editor.batch.delete"),
+          tone: "destructive",
+        }))
+      )
+        return;
       setSkillsSaving(true);
       try {
         await api.delete(`/professor-mari/workspace/skills/${id}`);
@@ -308,7 +316,14 @@ export function useMariSkillMemoryActions({
     async (id: string) => {
       const memory = memories.find((entry) => entry.id === id);
       if (!memory) return;
-      if (!window.confirm(localizeUi("ui.chat.homeprofessormarichat.deleteValue1", { value1: memory.name }))) return;
+      if (
+        !(await confirmItemDelete({
+          message: localizeUi("ui.chat.homeprofessormarichat.deleteValue1", { value1: memory.name }),
+          confirmLabel: localizeUi("lorebook.editor.batch.delete"),
+          tone: "destructive",
+        }))
+      )
+        return;
       setMemoriesSaving(true);
       try {
         await api.delete(`/professor-mari/workspace/instructions/${id}`);

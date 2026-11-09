@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 import {
   useCallback,
   useEffect,
@@ -70,7 +71,7 @@ import {
 import { useReducedAmbientEffects } from "../../hooks/use-reduced-ambient-effects";
 import { achievementKeys, trackAchievementEvent } from "../../hooks/use-achievements";
 import { api, ApiError } from "../../lib/api-client";
-import { showConfirmDialog } from "../../lib/app-dialogs";
+
 import { HOME_CHAT_MODE_ACCENTS } from "../../lib/home-chat-mode-style";
 import {
   resolveCapabilityCatalogEntryDisplay,
@@ -1534,7 +1535,7 @@ export function HomeBrowserHub({ pageActive, onOpenCredits }: HomeBrowserHubProp
     animateHomeWidgetReflow(previousRects);
   };
   const deleteCustomWidget = async (widget: HomeCustomWidget) => {
-    const confirmed = await showConfirmDialog({
+    const confirmed = await confirmItemDelete({
       title: t("home.widgets.deleteTitle", { widget: widget.title }),
       message: t("home.widgets.deleteDescription"),
       confirmLabel: t("home.widgets.delete"),

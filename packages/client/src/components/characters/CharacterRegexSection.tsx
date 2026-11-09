@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 // ──────────────────────────────────────────────
 // Character Regex Scripts — scoped-regex manager for the Advanced tab.
 // Lists, creates, edits, deletes, imports and exports the regex scripts that
@@ -336,7 +337,7 @@ export function CharacterRegexSection({
   const handleDelete = useCallback(
     async (script: RegexScriptRow) => {
       if (
-        await showConfirmDialog({
+        await confirmItemDelete({
           title: localizeUi("ui.characters.characterregexsection.deleteRegex_80a90f1"),
           message: localizeUi("ui.characters.characterregexsection.deleteValue1", { value1: script.name }),
           confirmLabel: localizeUi("lorebook.editor.batch.delete"),

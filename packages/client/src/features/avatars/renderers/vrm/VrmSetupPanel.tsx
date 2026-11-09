@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../../../lib/confirm-item-delete";
 // VRM setup on the 3D Avatars agent page (lane: 3D): import a `.vrm` (and an optional `.vrma`), show the
 // author's terms from the file, and check or change which expression shows each face and mouth shape. "Get a 3D
 // model" points to VRoid Studio and the import, with the guide link and a prompt copied from the owner's look.
@@ -10,7 +11,7 @@ import { toast } from "sonner";
 import { type AvatarOwnerRef, type VrmAvatarData, type VrmModelMeta } from "@marinara-engine/shared";
 import { useAvatarModelActions } from "../../../../hooks/use-avatar-models";
 import { useCharacter, usePersona } from "../../../../hooks/use-characters";
-import { showConfirmDialog } from "../../../../lib/app-dialogs";
+
 import { copyToClipboard } from "../../../../lib/utils";
 import { useUIStore } from "../../../../stores/ui.store";
 import type { AvatarKindSetupPanelProps } from "../../contract";
@@ -209,7 +210,7 @@ export function VrmSetupPanel({ owner, config, onChanged }: AvatarKindSetupPanel
     saveData.mutate({ kinds: { vrm: next } });
   };
   const confirmRemove = async () => {
-    const confirmed = await showConfirmDialog({
+    const confirmed = await confirmItemDelete({
       title: t("avatars.vrm.removeConfirm.title"),
       message: t("avatars.vrm.removeConfirm.message"),
       confirmLabel: t("avatars.vrm.remove"),

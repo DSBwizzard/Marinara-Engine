@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../../lib/confirm-item-delete";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Braces, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +11,7 @@ import { chatKeys, useUpdateChatMetadata } from "../../../hooks/use-chats";
 import { useUIStore } from "../../../stores/ui.store";
 import { useChatStore } from "../../../stores/chat.store";
 import { cn } from "../../../lib/utils";
-import { showConfirmDialog } from "../../../lib/app-dialogs";
+
 import { trackChatMetadataSave } from "../../../lib/chat-metadata-save-barrier";
 import {
   buildCommitPatch,
@@ -154,7 +155,7 @@ export function ChatVariablesSection({ sectionId, order, chatId, variables }: Ch
     const name = asked?.name.trim() || asked?.savedName;
     if (
       name &&
-      !(await showConfirmDialog({
+      !(await confirmItemDelete({
         title: localizeUi("ui.chatSettings.chatvariablessection.removeVariable"),
         message: localizeUi("ui.chatSettings.chatvariablessection.removeNameFromThisChat", { name }),
         confirmLabel: localizeUi("ui.chatSettings.chatvariablessection.remove"),

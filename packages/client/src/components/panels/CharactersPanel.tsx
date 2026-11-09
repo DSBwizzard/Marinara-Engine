@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 import { useLibraryFolderDrag } from "../../hooks/use-library-folder-drag";
 import { useLibraryOrder } from "../../hooks/use-library-order";
 // ──────────────────────────────────────────────
@@ -1491,7 +1492,7 @@ export function CharactersPanel() {
                             onClick={async (e) => {
                               e.stopPropagation();
                               if (
-                                !(await showConfirmDialog({
+                                !(await confirmItemDelete({
                                   title: localizeUi("ui.panels.characterspanel.deleteCharacter"),
                                   message: localizeUi("ui.panels.characterspanel.deleteValue1ThisCannotBeUndone", {
                                     value1: memberName,
@@ -1854,7 +1855,7 @@ export function CharactersPanel() {
                     onClick={async (e) => {
                       e.stopPropagation();
                       if (
-                        !(await showConfirmDialog({
+                        !(await confirmItemDelete({
                           title: localizeUi("ui.panels.characterspanel.deleteCharacter"),
                           message: localizeUi("ui.panels.characterspanel.deleteValue1ThisCannotBeUndone", {
                             value1: char.parsed?.name ?? localizeUi("ui.panels.characterspanel.thisCharacter"),

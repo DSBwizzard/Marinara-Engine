@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 import { CardProseSectionHeader, type CardProseSectionHeaderProps } from "../cards/CardProse";
 import { ClassicCardSection } from "../overhaul/ClassicCardSection";
 import { useCardEditorDraft } from "../../hooks/use-card-editor-draft";
@@ -483,7 +484,7 @@ function PersonaGalleryTab({
   const handleDelete = useCallback(
     async (image: PersonaGalleryImage) => {
       if (
-        !(await showConfirmDialog({
+        !(await confirmItemDelete({
           title: localizeUi("ui.personas.personagallerytab.deletePersonaImage"),
           message: localizeUi("ui.personas.personagallerytab.deleteThisPersonaGalleryImage"),
           confirmLabel: localizeUi("lorebook.editor.batch.delete"),
@@ -893,7 +894,7 @@ function PersonaVideosGallery({ personaId, personaName }: { personaId: string; p
     async (clip: CharacterGalleryClip) => {
       if (!canDeletePersonaGalleryClip(clip)) return;
       if (
-        !(await showConfirmDialog({
+        !(await confirmItemDelete({
           title: localizeUi("ui.personas.personavideosgallery.deleteClip"),
           message: localizeUi("ui.personas.personavideosgallery.deleteThisClipEverywhereItAppearsInMarinaraThis"),
           confirmLabel: localizeUi("lorebook.editor.batch.delete"),
@@ -1052,7 +1053,7 @@ function PersonaCallClipsGallery({ personaId, personaName }: { personaId: string
     async (clip: CharacterGalleryClip) => {
       if (!canDeletePersonaGalleryClip(clip)) return;
       if (
-        !(await showConfirmDialog({
+        !(await confirmItemDelete({
           title: localizeUi("ui.personas.personavideosgallery.deleteClip"),
           message: localizeUi("ui.personas.personacallclipsgallery.deleteThisCallClipThisCannotBeUndone"),
           confirmLabel: localizeUi("lorebook.editor.batch.delete"),
@@ -1652,7 +1653,7 @@ export function PersonaEditor() {
     if (!token) return;
     const session = editorSessionRef.current;
     try {
-      const confirmed = await showConfirmDialog({
+      const confirmed = await confirmItemDelete({
         title: localizeUi("ui.ui.avatarcropwidget.removeAvatar"),
         message: localizeUi("persona.avatar.removeConfirm", { name: formDataRef.current?.name ?? "" }),
         confirmLabel: localizeUi("settings.notifications.customSound.actions.remove"),
@@ -1803,7 +1804,7 @@ export function PersonaEditor() {
     const deletedPersonaId = personaId;
     const session = editorSessionRef.current;
     if (
-      !(await showConfirmDialog({
+      !(await confirmItemDelete({
         title: localizeUi("ui.personas.personaeditor.deletePersona_0b2415a"),
         message: localizeUi("dialog.delete.namedPermanent", {
           name: rawPersona?.name || localizeUi("ui.characters.cardlibrarydetailcard.persona"),
@@ -3959,7 +3960,7 @@ function PersonaVersionHistoryPanel({
   };
 
   const handleDeleteVersion = async (version: PersonaCardVersion) => {
-    const confirmed = await showConfirmDialog({
+    const confirmed = await confirmItemDelete({
       title: localizeUi("ui.personas.personaversionhistorypanel.deleteSavedVersion"),
       message: localizeUi("ui.personas.personaversionhistorypanel.deleteValue1FromVersionHistoryThisDoesNotChange", {
         value1: getPersonaVersionTitle(version),

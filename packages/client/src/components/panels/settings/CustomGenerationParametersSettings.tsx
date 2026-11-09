@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../../lib/confirm-item-delete";
 import { useMemo, useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import {
@@ -11,7 +12,7 @@ import {
   useSaveCustomGenerationParameters,
 } from "../../../hooks/use-custom-generation-parameters";
 import { parseGenerationParameterDraft } from "../../../lib/generation-parameter-draft";
-import { showConfirmDialog } from "../../../lib/app-dialogs";
+
 import { cn } from "../../../lib/utils";
 import {
   SETTINGS_BUTTON_CLASS,
@@ -122,7 +123,7 @@ export function CustomGenerationParametersSettings() {
   };
 
   const deleteDefinition = async (definition: ManagedGenerationParameterDefinition) => {
-    const confirmed = await showConfirmDialog({
+    const confirmed = await confirmItemDelete({
       title: t("settings.customGenerationParameters.deleteTitle"),
       message: t("settings.customGenerationParameters.deleteMessage", { name: definition.name }),
       confirmLabel: t("settings.customGenerationParameters.deleteAction"),

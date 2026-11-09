@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 // ──────────────────────────────────────────────
 // Game: HUD Widget Renderers
 //
@@ -12,7 +13,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { HudWidget } from "@marinara-engine/shared";
 import { useUpdateGameWidgets } from "../../hooks/use-game";
-import { showConfirmDialog } from "../../lib/app-dialogs";
+
 import { cn } from "../../lib/utils";
 import { GAME_DIALOG_CLASS } from "../../lib/chat-widget-colors";
 import { useGameModeStore } from "../../stores/game-mode.store";
@@ -856,7 +857,7 @@ export function GameWidgetSessionPrepModal({
     async (widgetId: string) => {
       const target = draftWidgets.find((widget) => widget.id === widgetId);
       if (!target) return;
-      const confirmed = await showConfirmDialog({
+      const confirmed = await confirmItemDelete({
         title: localizeUi("ui.game.gamewidgetsessionprepmodal.removeWidget"),
         message: localizeUi(copy.removeConfirm, { label: target.label }),
         confirmLabel: localizeUi("settings.notifications.customSound.actions.remove"),

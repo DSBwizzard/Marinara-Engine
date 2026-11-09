@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 // ──────────────────────────────────────────────
 // Chat Gallery — Image grid for per-chat generated images
 // ──────────────────────────────────────────────
@@ -526,7 +527,7 @@ export function ChatGallery({
     async (video: GeneratedSceneVideo) => {
       if (!sceneVideosEnabled) return;
       if (
-        !(await showConfirmDialog({
+        !(await confirmItemDelete({
           title: localizeUi("ui.chat.chatgallery.deleteSceneVideo"),
           message: localizeUi("ui.chat.chatgallery.deleteThisVideo"),
           confirmLabel: localizeUi("lorebook.editor.batch.delete"),

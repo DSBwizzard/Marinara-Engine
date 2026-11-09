@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 import { useLibraryFolderDrag } from "../../hooks/use-library-folder-drag";
 import { useLibraryOrder } from "../../hooks/use-library-order";
 // ──────────────────────────────────────────────
@@ -669,7 +670,7 @@ export function LorebooksPanel() {
           }}
           onDelete={async () => {
             if (
-              await showConfirmDialog({
+              await confirmItemDelete({
                 title: localizeUi("ui.panels.lorebookspanel.deleteLorebook"),
                 message: localizeUi("ui.panels.lorebookspanel.deleteValue1AllEntriesWillBeLost", { value1: lb.name }),
                 confirmLabel: localizeUi("lorebook.editor.batch.delete"),

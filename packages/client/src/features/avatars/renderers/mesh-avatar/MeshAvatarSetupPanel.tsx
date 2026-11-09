@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../../../lib/confirm-item-delete";
 // Mesh avatar setup on the 2D Avatars agent page (lane: 2D): import a `.mavatar` and choose the look the
 // avatar shows for each feeling. The runtime itself is not loaded here; the stage loads it to draw.
 import { useRef, useState, type ChangeEvent } from "react";
@@ -6,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { AVATAR_EMOTIONS, type AvatarEmotion } from "@marinara-engine/shared";
 import { useAvatarModelActions } from "../../../../hooks/use-avatar-models";
-import { showConfirmDialog } from "../../../../lib/app-dialogs";
+
 import { SETTINGS_BUTTON_CLASS, SettingsSection } from "../../../../components/panels/settings/SettingControls";
 import type { AvatarKindSetupPanelProps } from "../../contract";
 import { AVATAR_EMOTION_LABEL_KEYS, AVATAR_SETUP_SELECT_CLASS, errorMessage } from "../pngtuber/PngtuberSetupPanel";
@@ -60,7 +61,7 @@ export function MeshAvatarSetupPanel({ owner, config, onChanged }: AvatarKindSet
   };
 
   const onRemove = async () => {
-    const confirmed = await showConfirmDialog({
+    const confirmed = await confirmItemDelete({
       title: t("avatars.meshAvatar.removeTitle"),
       message: t("avatars.meshAvatar.removeConfirm"),
       confirmLabel: t("avatars.meshAvatar.remove"),

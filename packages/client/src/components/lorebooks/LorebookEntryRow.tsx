@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 import { LorebookEntryImages } from "./LorebookEntryImages";
 import { appendLorebookActivationKeys } from "../../lib/lorebook-keys";
 // ──────────────────────────────────────────────
@@ -43,7 +44,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { cn, copyToClipboard } from "../../lib/utils";
-import { showConfirmDialog } from "../../lib/app-dialogs";
+
 import {
   lorebookKeys,
   useUpdateLorebookEntry,
@@ -481,7 +482,7 @@ export function LorebookEntryRow({
     async (e: ReactMouseEvent) => {
       e.stopPropagation();
       if (
-        !(await showConfirmDialog({
+        !(await confirmItemDelete({
           title: localizeUi("ui.lorebooks.lorebookentryrow.deleteEntry_46ca45b"),
           message: localizeUi("dialog.delete.namedPermanent", {
             name: entry.name,

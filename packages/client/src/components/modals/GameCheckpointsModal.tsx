@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 // ──────────────────────────────────────────────
 // Checkpoints — a game's saved rewind points, newest first, with Load and Delete.
 // Opened from Game controls (next to Edit game data). The State Editor takes one
@@ -94,7 +95,7 @@ export function GameCheckpointsModal({ open, onClose, chatId, highlight }: GameC
 
   const remove = useCallback(
     async (checkpoint: GameCheckpoint) => {
-      const confirmed = await showConfirmDialog({
+      const confirmed = await confirmItemDelete({
         title: localizeUi("ui.game.checkpoints.deleteTitle", { label: checkpoint.label }),
         message: localizeUi("ui.game.checkpoints.deleteMessage"),
         confirmLabel: localizeUi("ui.game.checkpoints.delete"),

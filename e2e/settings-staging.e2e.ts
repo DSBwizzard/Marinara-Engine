@@ -250,7 +250,7 @@ for (const permission of ["granted", "denied"] as const) {
       [
         "Confirm before deleting",
         "confirm-before-delete",
-        "This toggle currently changes nothing. Deletion dialogs use their own confirmation rules.",
+        "Shows confirmation before deleting individual items. Bulk deletes, branched chats, resets, account/package removals and dialogs with deletion choices always ask.",
       ],
       [
         "Text Outline / Stroke",

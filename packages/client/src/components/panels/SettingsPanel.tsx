@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 // ──────────────────────────────────────────────
 // Panel: Settings (polished)
 // ──────────────────────────────────────────────
@@ -5920,7 +5921,7 @@ function ThemesSettings({ showIntro = true }: { showIntro?: boolean } = {}) {
                   type="button"
                   onClick={() => {
                     void (async () => {
-                      const confirmed = await showConfirmDialog({
+                      const confirmed = await confirmItemDelete({
                         title: localizeUi("ui.panels.themessettings.deleteTheme"),
                         message: localizeUi(
                           "ui.panels.themessettings.deleteValue1ThisPermanentlyRemovesTheSavedThemeCss",

@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 import { useLibraryFolderDrag } from "../../hooks/use-library-folder-drag";
 import { useLibraryOrder } from "../../hooks/use-library-order";
 // ──────────────────────────────────────────────
@@ -1148,7 +1149,7 @@ export function PresetsPanel() {
                   onClick={async (event) => {
                     event.stopPropagation();
                     if (
-                      await showConfirmDialog({
+                      await confirmItemDelete({
                         title: localizeUi("ui.panels.presetspanel.deletePreset_a513ba6"),
                         message: localizeUi("ui.panels.agentspanel.deleteValue1", { value1: preset.name }),
                         confirmLabel: localizeUi("lorebook.editor.batch.delete"),
@@ -1918,7 +1919,7 @@ function RegexSection({
                       aria-label={localizeUi("ui.characters.characterregexsection.deleteRegex")}
                       onClick={async () => {
                         if (
-                          await showConfirmDialog({
+                          await confirmItemDelete({
                             title: localizeUi("ui.panels.regexsection.deleteRegex"),
                             message: localizeUi("ui.panels.agentspanel.deleteValue1", { value1: script.name }),
                             confirmLabel: localizeUi("lorebook.editor.batch.delete"),
@@ -2263,7 +2264,7 @@ function FunctionsSection({
                     aria-label={localizeUi("ui.agents.tooleditor.deleteFunction")}
                     onClick={async () => {
                       if (
-                        await showConfirmDialog({
+                        await confirmItemDelete({
                           title: localizeUi("ui.panels.functionssection.deleteFunction"),
                           message: localizeUi("ui.panels.agentspanel.deleteValue1", { value1: tool.name }),
                           confirmLabel: localizeUi("lorebook.editor.batch.delete"),

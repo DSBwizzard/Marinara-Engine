@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 import { ChatButtonLayoutSettings } from "../../features/chat-settings/ChatButtonLayoutSettings";
 // ──────────────────────────────────────────────
 // Chat: Settings Drawer — per-chat configuration
@@ -5030,7 +5031,7 @@ export function ChatSettingsDrawer({
 
   const handleDeletePreset = async () => {
     if (!selectedChatPreset || selectedChatPreset.isDefault) return;
-    const ok = await showConfirmDialog({
+    const ok = await confirmItemDelete({
       title: localizeUi("chat.settingsProfile.action.delete"),
       message: localizeUi("dialog.delete.namedPermanent", {
         name: selectedChatPreset.name,
@@ -11088,7 +11089,7 @@ function MemoryRecallMemoriesModal({
   };
 
   const handleDelete = async (memory: ChatMemoryChunk) => {
-    const ok = await showConfirmDialog({
+    const ok = await confirmItemDelete({
       title: localizeUi("ui.chat.memoryrecallmemoriesmodal.forgetMemory"),
       message: localizeUi("ui.chat.memoryrecallmemoriesmodal.removeThisRecallMemoryFromThisChat"),
       confirmLabel: localizeUi("ui.chat.memoryrecallmemoriesmodal.forget"),
@@ -11560,7 +11561,7 @@ function ConversationNotesSection({ chatId }: { chatId: string }) {
   const totalChars = useMemo(() => notes.reduce((acc, n) => acc + n.content.length, 0), [notes]);
 
   const handleDelete = async (note: ConversationNote) => {
-    const ok = await showConfirmDialog({
+    const ok = await confirmItemDelete({
       title: localizeUi("ui.chat.conversationnotessection.deleteNote"),
       message: localizeUi("ui.chat.conversationnotessection.removeThisNoteFromTheConnectedRoleplaySPrompt"),
       confirmLabel: localizeUi("lorebook.editor.batch.delete"),

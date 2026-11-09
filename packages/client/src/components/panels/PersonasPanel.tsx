@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 import { useLibraryFolderDrag } from "../../hooks/use-library-folder-drag";
 import { useLibraryOrder } from "../../hooks/use-library-order";
 // ──────────────────────────────────────────────
@@ -1274,7 +1275,7 @@ export function PersonasPanel() {
                     onClick={async (e) => {
                       e.stopPropagation();
                       if (
-                        !(await showConfirmDialog({
+                        !(await confirmItemDelete({
                           title: localizeUi("ui.panels.personaspanel.deletePersona"),
                           message: localizeUi("ui.panels.characterspanel.deleteValue1ThisCannotBeUndone", {
                             value1: persona.name,

@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 import { CardProseSectionHeader as SectionHeader, CardProseTextarea as TextareaTab } from "../cards/CardProse";
 import { useCardEditorDraft } from "../../hooks/use-card-editor-draft";
 import { useCardEditorSave } from "../../hooks/use-card-editor-save";
@@ -1105,7 +1106,7 @@ export function CharacterEditor() {
       return;
     }
 
-    const confirmed = await showConfirmDialog({
+    const confirmed = await confirmItemDelete({
       title: localizeUi("ui.characters.charactereditor.removeAvatar"),
       message: localizeUi("ui.characters.charactereditor.removeTheAvatarFromValue1ThisClearsTheCharacter", {
         value1: formData?.name || localizeUi("ui.characters.charactereditor.thisCharacter"),
@@ -1130,7 +1131,7 @@ export function CharacterEditor() {
   const handleDelete = async () => {
     if (!characterId) return;
     if (
-      !(await showConfirmDialog({
+      !(await confirmItemDelete({
         title: localizeUi("ui.characters.charactereditor.deleteCharacter_07d0983"),
         message: localizeUi("dialog.delete.namedPermanent", {
           name:
@@ -3000,7 +3001,7 @@ function CharacterVersionHistoryPanel({
   };
 
   const handleDeleteVersion = async (version: CharacterCardVersion) => {
-    const confirmed = await showConfirmDialog({
+    const confirmed = await confirmItemDelete({
       title: localizeUi("ui.characters.characterversionhistorypanel.deleteSavedVersion"),
       message: localizeUi(
         "ui.characters.characterversionhistorypanel.deleteValue1FromVersionHistoryThisDoesNotChange",
@@ -4093,7 +4094,7 @@ function CharacterGalleryTab({
   const handleDelete = useCallback(
     async (image: CharacterGalleryImage) => {
       if (
-        !(await showConfirmDialog({
+        !(await confirmItemDelete({
           title: localizeUi("ui.characters.charactergallerytab.deleteCharacterImage"),
           message: localizeUi("ui.characters.charactergallerytab.deleteThisCharacterGalleryImage"),
           confirmLabel: localizeUi("lorebook.editor.batch.delete"),
@@ -4550,7 +4551,7 @@ function CharacterVideosGallery({ characterId, characterName }: { characterId: s
     async (clip: CharacterGalleryClip) => {
       if (!canDeleteCharacterGalleryClip(clip)) return;
       if (
-        !(await showConfirmDialog({
+        !(await confirmItemDelete({
           title: localizeUi("ui.characters.charactervideosgallery.deleteClip"),
           message: characterGalleryClipDeleteMessage(clip),
           confirmLabel: localizeUi("lorebook.editor.batch.delete"),
@@ -4776,7 +4777,7 @@ function CharacterCallClipsGallery({ characterId, characterName }: { characterId
     async (clip: CharacterGalleryClip) => {
       if (!canDeleteCharacterGalleryClip(clip)) return;
       if (
-        !(await showConfirmDialog({
+        !(await confirmItemDelete({
           title: localizeUi("ui.characters.charactervideosgallery.deleteClip"),
           message: characterGalleryClipDeleteMessage(clip),
           confirmLabel: localizeUi("lorebook.editor.batch.delete"),

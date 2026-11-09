@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 // ──────────────────────────────────────────────
 // Chat Summary — view / edit / generate chat summaries
 // Shown as the Chat Summary drawer in Chat Settings (Roleplay).
@@ -1392,7 +1393,7 @@ export function ChatSummaryPanel({
 
   const handleDeleteEntry = useCallback(
     async (entry: ChatSummaryEntry) => {
-      const confirmed = await showConfirmDialog({
+      const confirmed = await confirmItemDelete({
         title: localizeUi("ui.chat.summarypopover.deleteSummaryEntry"),
         message: localizeUi("chat.summary.deleteEntryConfirmation", {
           title: entry.title,
@@ -1652,7 +1653,7 @@ export function ChatSummaryPanel({
     async (templateId: string) => {
       const target = cleanedPromptTemplates.find((template) => template.id === templateId);
       if (!target) return;
-      const confirmed = await showConfirmDialog({
+      const confirmed = await confirmItemDelete({
         title: localizeUi("ui.chat.summarypopover.deleteSummaryTemplate"),
         message: localizeUi("chat.summary.deleteTemplateConfirmation", {
           name: target.name,

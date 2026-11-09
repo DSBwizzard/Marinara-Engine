@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Download, RefreshCw, Trash2, Upload } from "lucide-react";
@@ -189,7 +190,7 @@ export function AdvancedMemoryInspector({
   }, [focusScene]);
   const focusedScene = focusScene?.sceneId;
   const deleteSummary = async (record: AdvancedMemoryRecord) => {
-    const confirmed = await showConfirmDialog({
+    const confirmed = await confirmItemDelete({
       title: t("chat.advancedMemory.deleteSummary"),
       message: t("chat.advancedMemory.deleteSummaryConfirm", {
         scene: recordTitle(record),
@@ -212,7 +213,7 @@ export function AdvancedMemoryInspector({
   };
   // Saved empty, a recollection is deleted: it leaves prompts and is never written again, until one is typed in.
   const deleteRecollection = async (recollection: AdvancedMemoryRecord, name: string) => {
-    const confirmed = await showConfirmDialog({
+    const confirmed = await confirmItemDelete({
       title: t("chat.advancedMemory.recollections.deleteFor", { name }),
       message: t("chat.advancedMemory.recollections.deleteConfirm"),
       confirmLabel: t("chat.advancedMemory.recollections.delete"),

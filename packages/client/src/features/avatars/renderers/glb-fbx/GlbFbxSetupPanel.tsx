@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../../../lib/confirm-item-delete";
 // GLB and FBX setup on the 3D Avatars agent page (lane: 3D): import a rigged `.glb` or `.fbx`, see how many body
 // bones its rig matched, and check or change which blend shape shows each face and mouth shape. A model whose
 // rig can't be matched is refused at import, and the reason stays on the page.
@@ -7,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { AVATAR_HUMANOID_BONES, type GlbFbxAvatarData } from "@marinara-engine/shared";
 import { useAvatarModelActions } from "../../../../hooks/use-avatar-models";
-import { showConfirmDialog } from "../../../../lib/app-dialogs";
+
 import type { AvatarKindSetupPanelProps } from "../../contract";
 import {
   ExpressionBindings,
@@ -59,7 +60,7 @@ export function GlbFbxSetupPanel({ owner, config, onChanged }: AvatarKindSetupPa
   };
   const confirmRemove = async () => {
     if (
-      await showConfirmDialog({
+      await confirmItemDelete({
         title: t("avatars.glbFbx.removeConfirm.title"),
         message: t("avatars.glbFbx.removeConfirm.message"),
         confirmLabel: t("avatars.glbFbx.remove"),

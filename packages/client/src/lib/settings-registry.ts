@@ -247,7 +247,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     sectionId: "application",
     labelKey: "settings.controls.confirmBeforeDelete.label",
     label: "Confirm before deleting",
-    description: "This preference currently has no effect.",
+    description: "Ask before deleting individual items.",
     descriptionKey: "settings.search.confirmBeforeDelete.description",
     aliases: ["delete", "confirmation", "safety"],
     keywords: ["are you sure", "delete warning"],

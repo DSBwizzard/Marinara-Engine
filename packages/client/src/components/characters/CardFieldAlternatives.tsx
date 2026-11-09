@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { ChevronRight, Plus, Trash2 } from "lucide-react";
@@ -5,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { CardFieldAlternative, CardFieldDraft, CardFieldKey } from "@marinara-engine/shared";
 import { useCardFieldGeneration } from "../../hooks/use-card-field-generation";
 import { api } from "../../lib/api-client";
-import { showConfirmDialog } from "../../lib/app-dialogs";
+
 import { generateClientId } from "../../lib/utils";
 import { useUIStore } from "../../stores/ui.store";
 import { MacroTextarea } from "../ui/MacroTextarea";
@@ -125,7 +126,7 @@ function AlternativeField({
     );
   const remove = async () => {
     if (
-      await showConfirmDialog({
+      await confirmItemDelete({
         title: t("ui.cardFields.alternativeDeleteTitle"),
         message: t("ui.cardFields.alternativeDeleteMessage", { field: props.label, index }),
         confirmLabel: t("ui.cardFields.alternativeDelete"),

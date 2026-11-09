@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../../../lib/confirm-item-delete";
 // PNGTuber setup on the 2D Avatars agent page (lane: 2D): reuse the owner's sprites, pick a face for each
 // feeling (the six, and under "More feelings" the 23 extra ones), tune the hop and blink, and import a
 // PNGTuber Plus `.save`.
@@ -17,7 +18,7 @@ import {
 } from "@marinara-engine/shared";
 import { useAvatarModelActions } from "../../../../hooks/use-avatar-models";
 import { useCharacterSprites } from "../../../../hooks/use-characters";
-import { showConfirmDialog } from "../../../../lib/app-dialogs";
+
 import {
   SETTINGS_BUTTON_CLASS,
   SETTINGS_COMPACT_PRIMARY_BUTTON_CLASS,
@@ -160,7 +161,7 @@ export function PngtuberSetupPanel({ owner, config, onChanged }: AvatarKindSetup
   };
 
   const onRemove = async () => {
-    const confirmed = await showConfirmDialog({
+    const confirmed = await confirmItemDelete({
       title: t("avatars.pngtuber.removeTitle"),
       message: t("avatars.pngtuber.removeConfirm"),
       confirmLabel: t("avatars.pngtuber.remove"),

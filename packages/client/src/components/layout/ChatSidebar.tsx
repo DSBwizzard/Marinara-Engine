@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 import { insertLibraryItems } from "../../lib/library-order";
 import { useLibraryFolderDrag } from "../../hooks/use-library-folder-drag";
 import { useLibraryOrder } from "../../hooks/use-library-order";
@@ -1032,8 +1033,10 @@ export function ChatSidebar() {
   // ── Chat row renderer (shared between unfiled + folder sections) ──
   // ── Deleting one chat (a chat without branches, or a single branch row) ──
   const confirmDeleteChat = async (chatId: string, name: string) => {
+    const target = chats?.find((chat) => chat.id === chatId);
+    const hasBranches = target?.groupId && chats?.some((chat) => chat.id !== chatId && chat.groupId === target.groupId);
     if (
-      await showConfirmDialog({
+      await (hasBranches ? showConfirmDialog : confirmItemDelete)({
         title: localizeUi("ui.layout.chatsidebar.deleteChat"),
         message: localizeUi("dialog.delete.namedPermanent", { name }),
         confirmLabel: localizeUi("lorebook.editor.batch.delete"),

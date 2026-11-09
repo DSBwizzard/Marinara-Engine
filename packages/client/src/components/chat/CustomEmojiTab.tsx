@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 // ──────────────────────────────────────────────
 // Custom Emoji tab — the EmojiPicker's "Custom" panel (Conversation mode).
 // Lists global custom emojis (click → insert :name:), uploads new ones, and
@@ -21,7 +22,7 @@ import {
   validateDimensionsForKind,
   slugifyCustomName,
 } from "../../lib/custom-emoji";
-import { showPromptDialog, showConfirmDialog } from "../../lib/app-dialogs";
+import { showPromptDialog } from "../../lib/app-dialogs";
 import { downloadJsonFile } from "../../lib/download-json";
 import { api } from "../../lib/api-client";
 import { cn } from "../../lib/utils";
@@ -136,7 +137,7 @@ export function CustomEmojiTab({
   const handleDelete = useCallback(
     async (id: string, name: string) => {
       if (
-        await showConfirmDialog({
+        await confirmItemDelete({
           title: localizeUi("ui.chat.customemojitab.deleteEmoji"),
           message: localizeUi("ui.chat.customemojitab.deleteValue1MessagesThatAlreadyUsedItWillShow", { value1: name }),
           confirmLabel: localizeUi("lorebook.editor.batch.delete"),

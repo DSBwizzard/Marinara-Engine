@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../../lib/confirm-item-delete";
 import {
   MariComposerReference,
   MessageExtra,
@@ -91,7 +92,7 @@ export function useMariMessageActions({
   const handleDeleteMessage = useCallback(
     async (messageId: string) => {
       if (!chatId || isBusy) return;
-      const confirmed = await showConfirmDialog({
+      const confirmed = await confirmItemDelete({
         title: localizeUi("ui.chat.homeprofessormarichat.deleteMessage"),
         message: localizeUi("ui.chat.homeprofessormarichat.deleteMessageConfirmation"),
         confirmLabel: localizeUi("lorebook.editor.batch.delete"),
@@ -283,7 +284,7 @@ export function useMariMessageActions({
       if (!chatId || isBusy || attachmentRemovalInFlightRef.current.has(messageId)) return;
       attachmentRemovalInFlightRef.current.add(messageId);
       try {
-        const confirmed = await showConfirmDialog({
+        const confirmed = await confirmItemDelete({
           title: localizeUi("ui.chat.homeprofessormarichat.removeAttachment"),
           message: localizeUi("ui.chat.homeprofessormarichat.removeAttachmentConfirmation"),
           confirmLabel: localizeUi("ui.panels.agentspanel.remove"),

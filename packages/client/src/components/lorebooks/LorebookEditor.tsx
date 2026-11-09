@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 // ──────────────────────────────────────────────
 // Lorebook Editor — Full-page detail view
 // Replaces the chat area when editing a lorebook.
@@ -1850,7 +1851,7 @@ export function LorebookEditor() {
   const handleDelete = useCallback(async () => {
     if (!lorebookId) return;
     if (
-      !(await showConfirmDialog({
+      !(await confirmItemDelete({
         title: localizeUi("ui.lorebooks.lorebookeditor.deleteLorebook_570bd40"),
         message: localizeUi("dialog.delete.namedContents", {
           name: lorebook?.name || localizeUi("ui.lorebooks.lorebookeditor.deleteLorebook"),

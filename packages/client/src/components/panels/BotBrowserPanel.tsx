@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 // ──────────────────────────────────────────────
 // Panel: Browser (sidebar — shows imported characters)
 // ──────────────────────────────────────────────
@@ -10,7 +11,7 @@ import { Search, User, Bot, Trash2, ArrowUpDown } from "lucide-react";
 import { cn, getAvatarCropStyle } from "../../lib/utils";
 import { sortBasicPanelItems } from "../../lib/panel-sort";
 import { ContextMenu, type ContextMenuItem } from "../ui/ContextMenu";
-import { showConfirmDialog } from "../../lib/app-dialogs";
+
 import { useLocalizedUiText } from "../../localization/use-localized-ui-text";
 import { useTranslation as useUiTranslation } from "react-i18next";
 import { ChatModeIcon } from "../chat/ChatModeIcon";
@@ -102,7 +103,7 @@ export function BotBrowserPanel() {
 
   const handleDeleteCharacter = useCallback(
     async (character: { id: string; name: string }) => {
-      const confirmed = await showConfirmDialog({
+      const confirmed = await confirmItemDelete({
         title: localizeUi("ui.panels.botbrowserpanel.deleteImportedCharacter"),
         message: localizeUi("ui.panels.botbrowserpanel.deleteValue1FromYourImportedCharactersThisCannotBe", {
           value1: character.name,

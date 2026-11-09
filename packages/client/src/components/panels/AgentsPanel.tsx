@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 import { useLibraryFolderDrag } from "../../hooks/use-library-folder-drag";
 import { useLibraryOrder } from "../../hooks/use-library-order";
 // ──────────────────────────────────────────────
@@ -661,7 +662,7 @@ export function AgentsPanel() {
       if (!capabilityAgentRegistryReady) return;
       const name = getAgentLibraryDisplayName(agent);
       const packageId = packageIdByAgentType.get(agent.type);
-      const confirmed = await showConfirmDialog({
+      const confirmed = await (packageId || builtInAgentIds.has(agent.type) ? showConfirmDialog : confirmItemDelete)({
         title: packageId
           ? localizeUi("ui.agents.agentcatalogview.uninstallValue1", { value1: name })
           : localizeUi("ui.panels.agentspanel.deleteAgent"),

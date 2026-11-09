@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 import { ActivationQuestionFields } from "./ActivationQuestionFields";
 import { useDecisionCalibration, useHasDecisionModel } from "../../hooks/use-decision-model";
 // ──────────────────────────────────────────────
@@ -2279,7 +2280,7 @@ export function AgentEditor() {
   const handleDelete = async () => {
     if (!dbConfig) return;
     if (
-      !(await showConfirmDialog({
+      !(await (builtIn ? showConfirmDialog : confirmItemDelete)({
         title: localizeUi("ui.agents.agenteditor.deleteAgent_09b378f"),
         message: localizeUi("dialog.delete.namedPermanent", {
           name: dbConfig.name,

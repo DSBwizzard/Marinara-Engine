@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../../lib/confirm-item-delete";
 import { useLibraryFolderDrag } from "../../../hooks/use-library-folder-drag";
 import { useLibraryOrder } from "../../../hooks/use-library-order";
 import { useCallback, useEffect, useMemo, useRef, useState, useId, type DragEvent } from "react";
@@ -34,12 +35,7 @@ import {
   getNextBackgroundFolderName,
   type BackgroundLibrarySort,
 } from "../../../lib/background-library";
-import {
-  confirmNonEmptyFolderDelete,
-  showChoiceDialog,
-  showConfirmDialog,
-  showPromptDialog,
-} from "../../../lib/app-dialogs";
+import { confirmNonEmptyFolderDelete, showChoiceDialog, showPromptDialog } from "../../../lib/app-dialogs";
 import { DEFAULT_ROLEPLAY_BACKGROUND_URL, useUIStore } from "../../../stores/ui.store";
 import { useGameAssetManifest } from "../../../hooks/use-game-assets";
 import { useGameAssetStore } from "../../../stores/game-asset.store";
@@ -684,7 +680,7 @@ export function BackgroundPicker({
   const handleDeleteBackground = useCallback(
     async (background: BackgroundLibraryItem) => {
       const title = getBackgroundLibraryTitle(background);
-      const confirmed = await showConfirmDialog({
+      const confirmed = await confirmItemDelete({
         title: localizeUi("ui.panels.backgroundpicker.deleteBackground_e1c408d"),
         message: localizeUi("ui.panels.backgroundpicker.deleteValue1ThisCannotBeUndone", { value1: title }),
         confirmLabel: localizeUi("lorebook.editor.batch.delete"),

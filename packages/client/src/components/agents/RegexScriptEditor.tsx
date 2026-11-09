@@ -1,9 +1,10 @@
+import { confirmItemDelete } from "../../lib/confirm-item-delete";
 // ──────────────────────────────────────────────
 // Full-Page Regex Script Editor
 // ──────────────────────────────────────────────
 import { useState, useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { useUIStore } from "../../stores/ui.store";
-import { showConfirmDialog } from "../../lib/app-dialogs";
+
 import {
   useRegexScripts,
   useUpdateRegexScript,
@@ -484,7 +485,7 @@ export function RegexScriptEditor() {
   const handleDelete = async () => {
     if (!dbRow) return;
     if (
-      !(await showConfirmDialog({
+      !(await confirmItemDelete({
         title: localizeUi("ui.agents.regexscripteditor.deleteRegexScript_d694998"),
         message: localizeUi("dialog.delete.namedPermanent", {
           name: dbRow.name,

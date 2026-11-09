@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../../lib/confirm-item-delete";
 import { useEffect, useState } from "react";
 import { Copy, RotateCcw, Save, Trash2, X } from "lucide-react";
 import {
@@ -136,7 +137,7 @@ export function ImpersonatePromptTemplateField() {
 
   const handleDeletePromptTemplate = async () => {
     if (!promptTemplateCatalogReady || promptTemplateCatalogBusy || !activePromptTemplate) return;
-    const confirmed = await showConfirmDialog({
+    const confirmed = await (promptIsDirty ? showConfirmDialog : confirmItemDelete)({
       title: localizeUi("ui.chatSettings.impersonatesection.deleteValue1", {
         value1: activePromptTemplate.name,
       }),

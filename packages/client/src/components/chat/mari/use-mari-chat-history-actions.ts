@@ -1,3 +1,4 @@
+import { confirmItemDelete } from "../../../lib/confirm-item-delete";
 import { Chat, MessageExtra, MessageRole } from "@marinara-engine/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { RefObject, Dispatch, SetStateAction, useCallback, useEffect } from "react";
@@ -190,7 +191,7 @@ export function useMariChatHistoryActions({
     async (id: string) => {
       const item = chatHistory.find((chat) => chat.id === id);
       if (!item) return;
-      const confirmed = await showConfirmDialog({
+      const confirmed = await confirmItemDelete({
         title: localizeUi("ui.chat.homeprofessormarichat.deleteValue1", {
           value1: item.name || localizeUi("ui.chat.homeprofessormarichat.thisProfessorMariChat"),
         }),
