@@ -595,6 +595,10 @@ export function OmnibarSettingsSheet({
           <button
             type="button"
             onClick={onClose}
+            onPointerDown={(event) => {
+              // Keep the resize preview from moving Back before the click completes.
+              if (sizingGroup) event.preventDefault();
+            }}
             aria-label={backLabel}
             title={backLabel}
             className="omnibar-settings-menu__trigger"
