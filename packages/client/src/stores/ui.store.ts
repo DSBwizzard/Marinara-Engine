@@ -1298,7 +1298,7 @@ interface UIState {
    * Transient (Q2): the omnibar's settings view is open; `controlId` names the setting to scroll
    * to and focus. Main Settings, search rows and Mari's links open it through `openOmnibarSettings`.
    */
-  omnibarSettings: { controlId: string | null } | null;
+  omnibarSettings: { controlId: string | null; returnToSettings: boolean } | null;
   /** Transient: Mari's pane in the omnibar is open and showing her, so her result counts as seen (P3). */
   mariPaneVisible: boolean;
 
@@ -1583,7 +1583,7 @@ interface UIState {
   setCenterCompact: (v: boolean) => void;
   requestChatModeShortcut: (mode: ChatModeShortcut) => void;
   setOmnibarOpen: (open: boolean) => void;
-  openOmnibarSettings: (controlId?: string | null) => void;
+  openOmnibarSettings: (controlId?: string | null, returnToSettings?: boolean) => void;
   closeOmnibarSettings: () => void;
   setMariPaneVisible: (visible: boolean) => void;
   setVisualTheme: (v: VisualTheme) => void;
@@ -3113,11 +3113,14 @@ export const useUIStore = create<UIState>()(
           if (open && !get().omnibarOpen && get().debugMode) markOmnibarOpenStart();
           set(open ? { omnibarOpen: true } : { omnibarOpen: false, omnibarSettings: null, mariFieldDraft: null });
         },
-        openOmnibarSettings: (controlId = null) => {
+        openOmnibarSettings: (controlId = null, returnToSettings = false) => {
           if (!get().omnibarOpen && get().debugMode) markOmnibarOpenStart();
-          set({ omnibarOpen: true, omnibarSettings: { controlId } });
+          set({ omnibarOpen: true, omnibarSettings: { controlId, returnToSettings } });
         },
-        closeOmnibarSettings: () => set({ omnibarSettings: null }),
+        closeOmnibarSettings: () => {
+          if (get().omnibarSettings?.returnToSettings) get().setOmnibarOpen(false);
+          else set({ omnibarSettings: null });
+        },
         setMariPaneVisible: (visible) => set({ mariPaneVisible: visible }),
 
         // Settings actions

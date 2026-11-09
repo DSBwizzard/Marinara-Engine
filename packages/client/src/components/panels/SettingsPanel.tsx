@@ -171,11 +171,6 @@ import {
   type ExpungeScope,
 } from "../../hooks/use-chats";
 import { useConnections } from "../../hooks/use-connections";
-import { useFeatureModels } from "../../hooks/use-connection-accounts";
-import { useSidecarStore } from "../../stores/sidecar.store";
-import { OmnibarSettingsSheet } from "../layout/omnibar/OmnibarSettingsMenu";
-import { readOmnibarLanguageConnections } from "../../lib/omnibar-entity-rows";
-import { marisConnectionFor } from "../../lib/omnibar-aside-text";
 import { useChatStore } from "../../stores/chat.store";
 import { parseChatMetadata } from "../../lib/chat-display";
 import { useOpenGameAssetsFolder, useRescanGameAssets } from "../../hooks/use-game-assets";
@@ -1540,6 +1535,10 @@ export function SettingsPanel() {
   const jumpToSearchResult = useCallback(
     (result: SettingsSearchResult) => {
       const section = result.section;
+      if (section.id === "omnibar") {
+        useUIStore.getState().openOmnibarSettings(result.type === "control" ? result.control.id : null, true);
+        return;
+      }
       setSearchOpen(false);
       if (result.type === "control" && result.control.home) {
         executeStateNavigation({
@@ -2318,30 +2317,22 @@ function DocsLanguageSetting() {
 }
 
 function SearchAndMariSettingsTopic() {
+  const { t } = useTranslation();
   const localize = useLocalizedUiText();
-  const focused = useContext(SettingsFocusContext);
-  const omnibarOpen = useUIStore((state) => state.omnibarOpen);
-  const mariConnectionId = useFeatureModels().data?.mariConnectionId ?? null;
-  const { data: connections = [] } = useConnections();
-  const languageConnections = readOmnibarLanguageConnections(connections);
   return (
-    <SettingsTopic sectionId="omnibar">
-      {!focused && (
-        <h2 className="mb-2 text-xs font-semibold">{localize(SETTINGS_SECTION_BY_ID.get("omnibar")!.label)}</h2>
-      )}
-      {/* Reconnect server-backed settings when returning from the floating window. */}
-      <Activity mode={!omnibarOpen && (!focused || focused === "omnibar") ? "visible" : "hidden"}>
-        <OmnibarSettingsSheet
-          embedded
-          marisConnectionName={marisConnectionFor(languageConnections, mariConnectionId)?.name}
-          onSetUpLocalModel={
-            import.meta.env.VITE_MARINARA_LITE === "true"
-              ? undefined
-              : () => useSidecarStore.getState().setShowDownloadModal(true)
-          }
-        />
-      </Activity>
-    </SettingsTopic>
+    <SettingsSection
+      title={localize(SETTINGS_SECTION_BY_ID.get("omnibar")!.label)}
+      anchorId={getSettingsSectionAnchorId("omnibar")}
+    >
+      <button
+        type="button"
+        onClick={() => useUIStore.getState().openOmnibarSettings(null, true)}
+        className={SETTINGS_PRIMARY_FULL_BUTTON_CLASS}
+      >
+        {t("settings.navigation.openSearchAndMari")}
+        <ChevronRight size="0.875rem" />
+      </button>
+    </SettingsSection>
   );
 }
 

@@ -2443,6 +2443,11 @@
   --secondary: var(--sidebar);
 }
 
+.mari-settings-panel-chrome,
+.omnibar-settings-sheet {
+  --mari-group-bg: var(--sidebar);
+}
+
 .mari-chrome-text-accent-scope {
   --marinara-chat-chrome-accent: var(--marinara-chat-chrome-text);
 }
@@ -9150,7 +9155,7 @@ html[data-marinara-reduced-effects="true"] .mari-window {
 }
 
 /* Keep the destination visible after opening a search result. */
-.mari-settings-panel-chrome [data-settings-search-target] {
+:is(.mari-settings-panel-chrome, .omnibar-settings-sheet) [data-settings-search-target] {
   outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
   outline-offset: 3px;
   border-radius: 0.5rem;

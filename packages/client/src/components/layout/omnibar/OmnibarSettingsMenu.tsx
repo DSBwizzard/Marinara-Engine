@@ -1,16 +1,6 @@
-// Shared Search and Professor Mari settings, hosted in General and in their floating window.
+// Canonical Search and Professor Mari settings, reached from Settings, Search and Mari.
 
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FocusEvent,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, ChevronLeft, Lock, Settings2 } from "lucide-react";
 import { toast } from "sonner";
@@ -56,8 +46,6 @@ import { seasonalThemeFor } from "../../../lib/seasonal-themes";
 import { useActivityOverview } from "../../../hooks/use-chat-insights";
 import { useFeatureModels, useSetFeatureModels } from "../../../hooks/use-connection-accounts";
 import { ConnectionSelect } from "../../connections/ConnectionSelect";
-import { SETTINGS_BUTTON_CLASS, SettingsSection, ToggleSetting } from "../../panels/settings/SettingControls";
-import { HelpTooltip } from "../../ui/HelpTooltip";
 import { MARI_QUICK_CONNECTION, OMNIBAR_ASIDE_DELAY_CHOICES_MS } from "../../../lib/omnibar-aside-text";
 import { useLocalizedUiText } from "../../../localization/use-localized-ui-text";
 import { cn } from "../../../lib/utils";
@@ -68,9 +56,6 @@ import { readCommandRankingState, writeCommandRankingState } from "../../../lib/
 function anchorId(controlId: string) {
   return `omnibar-setting-${controlId}`;
 }
-
-const SettingsPresentationContext = createContext({ anchorId, embedded: false });
-const panelAnchorId = (controlId: string) => `settings-control-${controlId}`;
 
 /** One titled group of rows; `bare` skips the hairline group for content that brings its own cards. */
 function Section({
@@ -87,14 +72,6 @@ function Section({
   children: ReactNode;
 }) {
   const headingId = useId();
-  const { embedded } = useContext(SettingsPresentationContext);
-  if (embedded) {
-    return (
-      <SettingsSection title={title} help={description} className={className}>
-        {children}
-      </SettingsSection>
-    );
-  }
   return (
     <section aria-labelledby={headingId} className={cn("omnibar-settings-section", className)}>
       <h3 id={headingId} className="omnibar-settings-menu__heading">
@@ -156,15 +133,11 @@ function WindowSizeSlider({
   );
 }
 
-function SettingText({ label, description, htmlFor }: { label: string; description: string; htmlFor?: string }) {
-  const { embedded } = useContext(SettingsPresentationContext);
+function SettingText({ label, description }: { label: string; description: string }) {
   return (
     <span className="min-w-0">
-      <span className={embedded ? "inline-flex items-center gap-1.5 text-xs" : "omnibar-settings-menu__label"}>
-        {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : label}
-        {embedded && <HelpTooltip text={description} />}
-      </span>
-      {!embedded && <span className="omnibar-settings-menu__description">{description}</span>}
+      <span className="omnibar-settings-menu__label">{label}</span>
+      <span className="omnibar-settings-menu__description">{description}</span>
     </span>
   );
 }
@@ -182,18 +155,6 @@ function SettingRow({
   checked: boolean;
   onChange: (next: boolean) => void;
 }) {
-  const { anchorId, embedded } = useContext(SettingsPresentationContext);
-  if (embedded) {
-    return (
-      <ToggleSetting
-        anchorId={anchorId(controlId)}
-        label={label}
-        help={description}
-        checked={checked}
-        onChange={onChange}
-      />
-    );
-  }
   return (
     <label id={anchorId(controlId)} className="omnibar-settings-menu__row">
       <SettingText label={label} description={description} />
@@ -206,7 +167,6 @@ function SettingRow({
 // panel (Q2). Fetched on mount and written through the dedicated validated PUT; a change applies
 // to Mari's next run (an in-flight turn is never aborted by a mode switch).
 function PermissionsModeRow() {
-  const { anchorId } = useContext(SettingsPresentationContext);
   const { t } = useTranslation();
   const localize = useLocalizedUiText();
   const selectId = useId();
@@ -251,11 +211,12 @@ function PermissionsModeRow() {
       id={anchorId("mari-permissions-mode")}
       className="omnibar-settings-menu__row omnibar-settings-menu__row--stacked"
     >
-      <SettingText
-        htmlFor={selectId}
-        label={t("ui.chat.homeprofessormarichat.permissionsMode")}
-        description={localize(MARI_PERMISSIONS_MODE_LABELS[currentMode].description)}
-      />
+      <label htmlFor={selectId} className="min-w-0">
+        <span className="omnibar-settings-menu__label">{t("ui.chat.homeprofessormarichat.permissionsMode")}</span>
+        <span className="omnibar-settings-menu__description">
+          {localize(MARI_PERMISSIONS_MODE_LABELS[currentMode].description)}
+        </span>
+      </label>
       <select
         id={selectId}
         className="mari-chrome-field omnibar-settings-sheet__select"
@@ -326,7 +287,6 @@ function SkillGateRow() {
 // Permissions Mode row above. The workspace status answers for her connection, so it also says
 // when "pi" is selected but the next run falls back to "classic" there.
 function RuntimeRow() {
-  const { anchorId, embedded } = useContext(SettingsPresentationContext);
   const { t } = useTranslation();
   const selectId = useId();
   const helpId = useId();
@@ -373,22 +333,14 @@ function RuntimeRow() {
   };
   return (
     <div id={anchorId("mari-runtime")} className="omnibar-settings-menu__row omnibar-settings-menu__row--stacked">
-      {embedded ? (
-        <SettingText
-          htmlFor={selectId}
-          label={t("omnibar.settings.mariRuntime.label")}
-          description={t("omnibar.settings.mariRuntime.help")}
-        />
-      ) : (
-        <label htmlFor={selectId} className="omnibar-settings-menu__label">
-          {t("omnibar.settings.mariRuntime.label")}
-        </label>
-      )}
+      <label htmlFor={selectId} className="omnibar-settings-menu__label">
+        {t("omnibar.settings.mariRuntime.label")}
+      </label>
       <select
         id={selectId}
         className="mari-chrome-field omnibar-settings-sheet__select"
         value={selected}
-        aria-describedby={!embedded || fellBack ? helpId : undefined}
+        aria-describedby={helpId}
         onChange={(event) => void change(event.target.value as MariRuntime)}
       >
         {MARI_RUNTIMES.map((value) => (
@@ -397,14 +349,12 @@ function RuntimeRow() {
           </option>
         ))}
       </select>
-      {(!embedded || fellBack) && (
-        <span id={helpId} aria-live="polite" className="omnibar-settings-menu__description">
-          {!embedded && t("omnibar.settings.mariRuntime.help")}
-          {fellBack ? (
-            <span className="mt-1 block text-[var(--foreground)]">{t("omnibar.settings.mariRuntime.fallback")}</span>
-          ) : null}
-        </span>
-      )}
+      <span id={helpId} aria-live="polite" className="omnibar-settings-menu__description">
+        {t("omnibar.settings.mariRuntime.help")}
+        {fellBack ? (
+          <span className="mt-1 block text-[var(--foreground)]">{t("omnibar.settings.mariRuntime.fallback")}</span>
+        ) : null}
+      </span>
     </div>
   );
 }
@@ -422,7 +372,6 @@ function RuntimeRow() {
  * that renders, so a stored locked pick shows Basic checked while the pick itself is kept.
  */
 function AppearancePacks() {
-  const { anchorId } = useContext(SettingsPresentationContext);
   const { t } = useTranslation();
   const baseId = useId();
   const unlockedIds = useUIStore((state) => state.mariUnlockedPackIds);
@@ -545,14 +494,12 @@ export function OmnibarSettingsButton({ open, onOpen }: { open: boolean; onOpen:
 }
 
 export function OmnibarSettingsSheet({
-  embedded = false,
   onClose = () => {},
   focusControlId = null,
   marisConnectionName,
   onClearSearchHistory,
   onSetUpLocalModel,
 }: {
-  embedded?: boolean;
   onClose?: () => void;
   /** Scrolls to and focuses this setting on open (a search row, the Settings panel, Mari's link). */
   focusControlId?: string | null;
@@ -609,299 +556,297 @@ export function OmnibarSettingsSheet({
   const usesLocalModel = asideConnectionId === LOCAL_SIDECAR_CONNECTION_ID;
 
   // Focus moves in on open and back to whatever opened the sheet on close; Escape and Tab stay here.
-  const onKeyDown = useInDialogFocusScope(cardRef, onClose, !embedded);
-  const controlAnchorId = embedded ? panelAnchorId : anchorId;
+  const onKeyDown = useInDialogFocusScope(cardRef, onClose);
+  const returnToSettings = useUIStore((state) => state.omnibarSettings?.returnToSettings);
+  const backLabel = t(returnToSettings ? "omnibar.settings.backToSettings" : "omnibar.settings.back");
 
   // A jump to one setting lands on it: scrolled into view, its control focused. Runs after the
   // focus scope's own effect (declared above), so it wins over the default first-control focus.
   useEffect(() => {
     if (!focusControlId) return;
-    const target = cardRef.current?.querySelector<HTMLElement>(`#${controlAnchorId(focusControlId)}`);
+    const target = cardRef.current?.querySelector<HTMLElement>(`#${anchorId(focusControlId)}`);
     if (!target) return;
+    cardRef.current
+      ?.querySelectorAll("[data-settings-search-target]")
+      .forEach((row) => row.removeAttribute("data-settings-search-target"));
+    target.setAttribute("data-settings-search-target", "true");
     target.scrollIntoView({ block: "center" });
-    target
-      .querySelector<HTMLElement>("input:checked, input:not([type='radio']), select, button:not([disabled])")
-      ?.focus({ preventScroll: true });
-  }, [focusControlId, controlAnchorId]);
+    const field = target.querySelector<HTMLElement>(
+      "input:checked:not(:disabled), input:not([type='radio']):not(:disabled), select:not(:disabled), button:not(:disabled)",
+    );
+    if (!field) target.tabIndex = -1;
+    (field ?? target).focus({ preventScroll: true });
+  }, [focusControlId]);
 
   return (
-    <SettingsPresentationContext value={{ anchorId: controlAnchorId, embedded }}>
+    <div
+      className="omnibar-settings-sheet"
+      data-component="GlobalOmnibar.Settings"
+      data-sizing={sizingGroup ?? undefined}
+      onKeyDown={onKeyDown}
+    >
       <div
-        className={embedded ? "omnibar-settings-inline" : "omnibar-settings-sheet"}
-        data-component={embedded ? "Settings.SearchAndMari" : "GlobalOmnibar.Settings"}
-        data-sizing={embedded ? undefined : (sizingGroup ?? undefined)}
-        onKeyDown={embedded ? undefined : onKeyDown}
+        ref={cardRef}
+        role="region"
+        aria-labelledby="omnibar-settings-title"
+        className="omnibar-settings-sheet__card"
       >
-        <div
-          ref={cardRef}
-          role="region"
-          aria-labelledby={embedded ? undefined : "omnibar-settings-title"}
-          aria-label={embedded ? t("omnibar.settings.label", "Search and Professor Mari settings") : undefined}
-          className={embedded ? "omnibar-settings-inline__content" : "omnibar-settings-sheet__card"}
-        >
-          {!embedded && (
-            <header className="omnibar-settings-sheet__header">
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label={t("omnibar.settings.back", "Back")}
-                className="omnibar-settings-menu__trigger"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <h2 id="omnibar-settings-title">{t("omnibar.settings.label", "Search and Professor Mari settings")}</h2>
-            </header>
-          )}
-
-          <Section title={t("omnibar.settings.search.heading", "Search")}>
-            <SettingRow
-              controlId="omnibar-suggestions"
-              label={t("omnibar.settings.suggestions.label", "Offer to improve a field")}
-              description={t(
-                "omnibar.settings.suggestions.description",
-                "Offers Professor Mari's help while you edit a field.",
-              )}
-              checked={suggestionsEnabled}
-              onChange={setSuggestionsEnabled}
-            />
-            <div id={controlAnchorId("omnibar-search-history")} className="omnibar-settings-menu__row">
-              <SettingText
-                label={t("omnibar.settings.history.clear.label", "Search history")}
-                description={t(
-                  "omnibar.settings.history.clear.description",
-                  "Ranks frequently selected results first. Stored on this device.",
-                )}
-              />
-              <button
-                type="button"
-                className={embedded ? SETTINGS_BUTTON_CLASS : "mari-chrome-control mari-chrome-control--compact"}
-                aria-label={t("omnibar.settings.history.clear.action", "Clear search history")}
-                onClick={() => {
-                  clearOmnibarFrecencyHistory();
-                  // Search keeps two ranking stores; clear both from either entry point.
-                  writeCommandRankingState({ ...readCommandRankingState(), recent: [] });
-                  onClearSearchHistory?.();
-                }}
-              >
-                {t("omnibar.settings.history.clear.button", "Clear")}
-              </button>
-            </div>
-          </Section>
-
-          <Section title={t("omnibar.settings.quickAnswers.heading", "Quick answers")}>
-            <SettingRow
-              controlId="quick-answers"
-              label={t("omnibar.settings.aside.label", "Quick answers in Search")}
-              description={t(
-                "omnibar.settings.aside.description",
-                "Answers search questions from the docs in up to three sentences.",
-              )}
-              checked={asideEnabled}
-              onChange={setAsideEnabled}
-            />
-            <div
-              id={controlAnchorId("quick-answer-model")}
-              className="omnibar-settings-menu__row omnibar-settings-menu__row--stacked"
-            >
-              <SettingText
-                htmlFor={connectionSelectId}
-                label={t("omnibar.settings.aside.connection.label", "Answer with")}
-                description={t("omnibar.settings.aside.connection.description", "Receives your search text only.")}
-              />
-              <ConnectionSelect
-                job={t("connections.picker.job.search")}
-                id={connectionSelectId}
-                value={asideConnectionId}
-                disabled={!asideEnabled}
-                onChange={(id) => setAsideConnectionId(id ?? LOCAL_SIDECAR_CONNECTION_ID)}
-                includeLocalSidecar
-                extraOptions={
-                  marisConnectionName
-                    ? [
-                        {
-                          value: MARI_QUICK_CONNECTION,
-                          label: t("omnibar.settings.aside.connection.mari", "Same as Prof. Mari ({{name}})", {
-                            name: marisConnectionName,
-                          }),
-                        },
-                      ]
-                    : []
-                }
-              />
-              {asideEnabled && usesLocalModel && !localModelDownloaded ? (
-                <p className="omnibar-settings-sheet__note">
-                  {t(
-                    "omnibar.settings.aside.localMissingNote",
-                    "Download a local model or choose a connection to enable quick answers.",
-                  )}
-                  {onSetUpLocalModel ? (
-                    <button
-                      type="button"
-                      onClick={onSetUpLocalModel}
-                      className="font-semibold underline underline-offset-2"
-                    >
-                      {t("omnibar.aside.setUpLocalModel", "Set up a local model")}
-                    </button>
-                  ) : null}
-                </p>
-              ) : null}
-              {asideEnabled && !usesLocalModel ? (
-                <p className="omnibar-settings-sheet__note">
-                  {t("omnibar.settings.aside.remoteNote", "One request per quick answer; provider charges may apply.")}
-                </p>
-              ) : null}
-            </div>
-            <div
-              id={controlAnchorId("quick-answer-delay")}
-              className={cn("omnibar-settings-menu__row", embedded && "omnibar-settings-menu__row--stacked")}
-            >
-              <SettingText
-                label={t("omnibar.settings.aside.delay.label", "Wait after typing")}
-                description={t("omnibar.settings.aside.delay.description", "Wait before requesting a quick answer.")}
-              />
-              <span className={embedded ? "flex shrink-0 gap-1" : "omnibar-settings-menu__segmented"}>
-                {OMNIBAR_ASIDE_DELAY_CHOICES_MS.map((delayMs) => (
-                  <button
-                    key={delayMs}
-                    type="button"
-                    className={embedded ? SETTINGS_BUTTON_CLASS : undefined}
-                    aria-pressed={asideDelayMs === delayMs}
-                    disabled={!asideEnabled}
-                    onClick={() => setAsideDelayMs(delayMs)}
-                  >
-                    {t("omnibar.settings.aside.delay.seconds", "{{seconds}} s", { seconds: delayMs / 1_000 })}
-                  </button>
-                ))}
-              </span>
-            </div>
-          </Section>
-
-          <Section title={t("omnibar.settings.searchWindow.heading", "Search window")} className="hidden sm:block">
-            <div className="omnibar-settings-size-row" data-size-group="search" {...sizingFocus("search")}>
-              <WindowSizeSlider
-                anchor={controlAnchorId("omnibar-window-height")}
-                label={t("omnibar.settings.searchWindowHeight.label", "Search window height")}
-                visibleLabel={t("omnibar.settings.windowSize.height", "Height")}
-                min={OMNIBAR_WINDOW_HEIGHT_MIN_REM}
-                max={OMNIBAR_WINDOW_HEIGHT_MAX_REM}
-                value={searchWindowHeightRem ?? OMNIBAR_WINDOW_HEIGHT_MIN_REM}
-                onChange={setSearchWindowHeightRem}
-                unset={searchWindowHeightRem === null}
-                action={
-                  <button
-                    type="button"
-                    aria-pressed={searchWindowHeightRem === null}
-                    onClick={() => setSearchWindowHeightRem(null)}
-                    className={embedded ? SETTINGS_BUTTON_CLASS : "omnibar-settings-size__fit"}
-                  >
-                    {t("omnibar.settings.windowSize.automatic", "Automatic")}
-                  </button>
-                }
-              />
-              <WindowSizeSlider
-                anchor={controlAnchorId("omnibar-window-width")}
-                label={t("omnibar.settings.searchWindowWidth.label", "Search window width")}
-                visibleLabel={t("omnibar.settings.windowSize.width", "Width")}
-                min={OMNIBAR_WINDOW_WIDTH_MIN_REM}
-                max={OMNIBAR_WINDOW_WIDTH_MAX_REM}
-                value={searchWindowWidthRem}
-                onChange={setSearchWindowWidthRem}
-              />
-            </div>
-          </Section>
-
-          <Section
-            title={t("omnibar.settings.mariWindow.heading", "Professor Mari window")}
-            className="hidden sm:block"
+        <header className="omnibar-settings-sheet__header">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={backLabel}
+            title={backLabel}
+            className="omnibar-settings-menu__trigger"
           >
-            <div className="omnibar-settings-size-row" data-size-group="mari" {...sizingFocus("mari")}>
-              <WindowSizeSlider
-                anchor={controlAnchorId("mari-window-height")}
-                label={t("omnibar.settings.windowHeight.label", "Professor Mari window height")}
-                visibleLabel={t("omnibar.settings.windowSize.height", "Height")}
-                min={MARI_WINDOW_HEIGHT_MIN_REM}
-                max={MARI_WINDOW_HEIGHT_MAX_REM}
-                value={windowHeightRem}
-                onChange={setWindowHeightRem}
-              />
-              <WindowSizeSlider
-                anchor={controlAnchorId("mari-window-width")}
-                label={t("omnibar.settings.windowWidth.label", "Professor Mari window width")}
-                visibleLabel={t("omnibar.settings.windowSize.width", "Width")}
-                min={MARI_WINDOW_WIDTH_MIN_REM}
-                max={MARI_WINDOW_WIDTH_MAX_REM}
-                value={windowWidthRem}
-                onChange={setWindowWidthRem}
-              />
-            </div>
-          </Section>
+            <ChevronLeft size={16} />
+          </button>
+          <h2 id="omnibar-settings-title">{t("omnibar.settings.label", "Search and Professor Mari settings")}</h2>
+        </header>
 
-          <Section title={t("omnibar.settings.mari.heading", "Professor Mari")}>
-            <PermissionsModeRow />
-            <RuntimeRow />
-            <SkillGateRow />
-            <SettingRow
-              controlId="professor-mari-suggestions"
-              label={t("settings.controls.professorMariSuggestions.label")}
-              description={t("settings.controls.professorMariSuggestions.help")}
-              checked={mariSuggestionsEnabled}
-              onChange={setMariSuggestionsEnabled}
-            />
-            <div id={controlAnchorId("mari-edit-view")} className="omnibar-settings-menu__row">
-              <SettingText
-                label={t("omnibar.settings.editView.label", "Change cards open in")}
-                description={t("omnibar.settings.editView.description", "Easy shows a summary. Raw shows every field.")}
-              />
-              <span className={embedded ? "flex shrink-0 gap-1" : "omnibar-settings-menu__segmented"}>
-                {(["easy", "raw"] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={embedded ? SETTINGS_BUTTON_CLASS : undefined}
-                    aria-pressed={editViewMode === mode}
-                    onClick={() => setEditViewMode(mode)}
-                  >
-                    {mode === "easy"
-                      ? t("ui.chat.databaseworkspaceapprovalcard.easyView")
-                      : t("ui.chat.databaseworkspaceapprovalcard.rawView")}
-                  </button>
-                ))}
-              </span>
-            </div>
-            <SettingRow
-              controlId="mari-send-on-enter"
-              label={t("omnibar.settings.sendOnEnter.label", "Enter sends to Professor Mari")}
-              description={t(
-                "omnibar.settings.sendOnEnter.description",
-                "When off, Enter adds a new line and Ctrl/Command+Enter sends.",
-              )}
-              checked={enterToSendMari}
-              onChange={setEnterToSendMari}
-            />
-          </Section>
-
-          <Section title={t("omnibar.settings.around.heading", "Around the app")}>
-            <SettingRow
-              controlId="mini-mari"
-              label={t("settings.controls.miniMari.label")}
-              description={t("settings.controls.miniMari.help")}
-              checked={miniMariEnabled}
-              onChange={setMiniMariEnabled}
-            />
-          </Section>
-
-          <Section
-            bare
-            title={t("omnibar.settings.appearance.heading", "Appearance")}
+        <Section title={t("omnibar.settings.search.heading", "Search")}>
+          <SettingRow
+            controlId="omnibar-suggestions"
+            label={t("omnibar.settings.suggestions.label", "Offer to improve a field")}
             description={t(
-              "omnibar.settings.appearance.description",
-              "Applies to her chat, Search, Home and the top bar.",
+              "omnibar.settings.suggestions.description",
+              "Offers Professor Mari's help while you edit a field.",
             )}
+            checked={suggestionsEnabled}
+            onChange={setSuggestionsEnabled}
+          />
+          <div id={anchorId("omnibar-search-history")} className="omnibar-settings-menu__row">
+            <SettingText
+              label={t("omnibar.settings.history.clear.label", "Search history")}
+              description={t(
+                "omnibar.settings.history.clear.description",
+                "Ranks frequently selected results first. Stored on this device.",
+              )}
+            />
+            <button
+              type="button"
+              className="mari-chrome-control mari-chrome-control--compact"
+              aria-label={t("omnibar.settings.history.clear.action", "Clear search history")}
+              onClick={() => {
+                clearOmnibarFrecencyHistory();
+                // Search keeps two ranking stores; clear both from either entry point.
+                writeCommandRankingState({ ...readCommandRankingState(), recent: [] });
+                onClearSearchHistory?.();
+              }}
+            >
+              {t("omnibar.settings.history.clear.button", "Clear")}
+            </button>
+          </div>
+        </Section>
+
+        <Section title={t("omnibar.settings.quickAnswers.heading", "Quick answers")}>
+          <SettingRow
+            controlId="quick-answers"
+            label={t("omnibar.settings.aside.label", "Quick answers in Search")}
+            description={t(
+              "omnibar.settings.aside.description",
+              "Answers search questions from the docs in up to three sentences.",
+            )}
+            checked={asideEnabled}
+            onChange={setAsideEnabled}
+          />
+          <div
+            id={anchorId("quick-answer-model")}
+            className="omnibar-settings-menu__row omnibar-settings-menu__row--stacked"
           >
-            <AppearancePacks />
-          </Section>
-        </div>
+            <label htmlFor={connectionSelectId} className="min-w-0">
+              <span className="omnibar-settings-menu__label">
+                {t("omnibar.settings.aside.connection.label", "Answer with")}
+              </span>
+              <span className="omnibar-settings-menu__description">
+                {t("omnibar.settings.aside.connection.description", "Receives your search text only.")}
+              </span>
+            </label>
+            <ConnectionSelect
+              job={t("connections.picker.job.search")}
+              id={connectionSelectId}
+              value={asideConnectionId}
+              disabled={!asideEnabled}
+              onChange={(id) => setAsideConnectionId(id ?? LOCAL_SIDECAR_CONNECTION_ID)}
+              includeLocalSidecar
+              extraOptions={
+                marisConnectionName
+                  ? [
+                      {
+                        value: MARI_QUICK_CONNECTION,
+                        label: t("omnibar.settings.aside.connection.mari", "Same as Prof. Mari ({{name}})", {
+                          name: marisConnectionName,
+                        }),
+                      },
+                    ]
+                  : []
+              }
+            />
+            {asideEnabled && usesLocalModel && !localModelDownloaded ? (
+              <p className="omnibar-settings-sheet__note">
+                {t(
+                  "omnibar.settings.aside.localMissingNote",
+                  "Download a local model or choose a connection to enable quick answers.",
+                )}
+                {onSetUpLocalModel ? (
+                  <button
+                    type="button"
+                    onClick={onSetUpLocalModel}
+                    className="font-semibold underline underline-offset-2"
+                  >
+                    {t("omnibar.aside.setUpLocalModel", "Set up a local model")}
+                  </button>
+                ) : null}
+              </p>
+            ) : null}
+            {asideEnabled && !usesLocalModel ? (
+              <p className="omnibar-settings-sheet__note">
+                {t("omnibar.settings.aside.remoteNote", "One request per quick answer; provider charges may apply.")}
+              </p>
+            ) : null}
+          </div>
+          <div id={anchorId("quick-answer-delay")} className="omnibar-settings-menu__row">
+            <SettingText
+              label={t("omnibar.settings.aside.delay.label", "Wait after typing")}
+              description={t("omnibar.settings.aside.delay.description", "Wait before requesting a quick answer.")}
+            />
+            <span className="omnibar-settings-menu__segmented">
+              {OMNIBAR_ASIDE_DELAY_CHOICES_MS.map((delayMs) => (
+                <button
+                  key={delayMs}
+                  type="button"
+                  aria-pressed={asideDelayMs === delayMs}
+                  disabled={!asideEnabled}
+                  onClick={() => setAsideDelayMs(delayMs)}
+                >
+                  {t("omnibar.settings.aside.delay.seconds", "{{seconds}} s", { seconds: delayMs / 1_000 })}
+                </button>
+              ))}
+            </span>
+          </div>
+        </Section>
+
+        <Section title={t("omnibar.settings.searchWindow.heading", "Search window")} className="hidden sm:block">
+          <div className="omnibar-settings-size-row" data-size-group="search" {...sizingFocus("search")}>
+            <WindowSizeSlider
+              anchor={anchorId("omnibar-window-height")}
+              label={t("omnibar.settings.searchWindowHeight.label", "Search window height")}
+              visibleLabel={t("omnibar.settings.windowSize.height", "Height")}
+              min={OMNIBAR_WINDOW_HEIGHT_MIN_REM}
+              max={OMNIBAR_WINDOW_HEIGHT_MAX_REM}
+              value={searchWindowHeightRem ?? OMNIBAR_WINDOW_HEIGHT_MIN_REM}
+              onChange={setSearchWindowHeightRem}
+              unset={searchWindowHeightRem === null}
+              action={
+                <button
+                  type="button"
+                  aria-pressed={searchWindowHeightRem === null}
+                  onClick={() => setSearchWindowHeightRem(null)}
+                  className="omnibar-settings-size__fit"
+                >
+                  {t("omnibar.settings.windowSize.automatic", "Automatic")}
+                </button>
+              }
+            />
+            <WindowSizeSlider
+              anchor={anchorId("omnibar-window-width")}
+              label={t("omnibar.settings.searchWindowWidth.label", "Search window width")}
+              visibleLabel={t("omnibar.settings.windowSize.width", "Width")}
+              min={OMNIBAR_WINDOW_WIDTH_MIN_REM}
+              max={OMNIBAR_WINDOW_WIDTH_MAX_REM}
+              value={searchWindowWidthRem}
+              onChange={setSearchWindowWidthRem}
+            />
+          </div>
+        </Section>
+
+        <Section title={t("omnibar.settings.mariWindow.heading", "Professor Mari window")} className="hidden sm:block">
+          <div className="omnibar-settings-size-row" data-size-group="mari" {...sizingFocus("mari")}>
+            <WindowSizeSlider
+              anchor={anchorId("mari-window-height")}
+              label={t("omnibar.settings.windowHeight.label", "Professor Mari window height")}
+              visibleLabel={t("omnibar.settings.windowSize.height", "Height")}
+              min={MARI_WINDOW_HEIGHT_MIN_REM}
+              max={MARI_WINDOW_HEIGHT_MAX_REM}
+              value={windowHeightRem}
+              onChange={setWindowHeightRem}
+            />
+            <WindowSizeSlider
+              anchor={anchorId("mari-window-width")}
+              label={t("omnibar.settings.windowWidth.label", "Professor Mari window width")}
+              visibleLabel={t("omnibar.settings.windowSize.width", "Width")}
+              min={MARI_WINDOW_WIDTH_MIN_REM}
+              max={MARI_WINDOW_WIDTH_MAX_REM}
+              value={windowWidthRem}
+              onChange={setWindowWidthRem}
+            />
+          </div>
+        </Section>
+
+        <Section title={t("omnibar.settings.mari.heading", "Professor Mari")}>
+          <PermissionsModeRow />
+          <RuntimeRow />
+          <SkillGateRow />
+          <SettingRow
+            controlId="professor-mari-suggestions"
+            label={t("settings.controls.professorMariSuggestions.label")}
+            description={t("settings.controls.professorMariSuggestions.help")}
+            checked={mariSuggestionsEnabled}
+            onChange={setMariSuggestionsEnabled}
+          />
+          <div id={anchorId("mari-edit-view")} className="omnibar-settings-menu__row">
+            <SettingText
+              label={t("omnibar.settings.editView.label", "Change cards open in")}
+              description={t("omnibar.settings.editView.description", "Easy shows a summary. Raw shows every field.")}
+            />
+            <span className="omnibar-settings-menu__segmented">
+              {(["easy", "raw"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={editViewMode === mode}
+                  onClick={() => setEditViewMode(mode)}
+                >
+                  {mode === "easy"
+                    ? t("ui.chat.databaseworkspaceapprovalcard.easyView")
+                    : t("ui.chat.databaseworkspaceapprovalcard.rawView")}
+                </button>
+              ))}
+            </span>
+          </div>
+          <SettingRow
+            controlId="mari-send-on-enter"
+            label={t("omnibar.settings.sendOnEnter.label", "Enter sends to Professor Mari")}
+            description={t(
+              "omnibar.settings.sendOnEnter.description",
+              "When off, Enter adds a new line and Ctrl/Command+Enter sends.",
+            )}
+            checked={enterToSendMari}
+            onChange={setEnterToSendMari}
+          />
+        </Section>
+
+        <Section title={t("omnibar.settings.around.heading", "Around the app")}>
+          <SettingRow
+            controlId="mini-mari"
+            label={t("settings.controls.miniMari.label")}
+            description={t("settings.controls.miniMari.help")}
+            checked={miniMariEnabled}
+            onChange={setMiniMariEnabled}
+          />
+        </Section>
+
+        <Section
+          bare
+          title={t("omnibar.settings.appearance.heading", "Appearance")}
+          description={t(
+            "omnibar.settings.appearance.description",
+            "Applies to her chat, Search, Home and the top bar.",
+          )}
+        >
+          <AppearancePacks />
+        </Section>
       </div>
-    </SettingsPresentationContext>
+    </div>
   );
 }

@@ -116,29 +116,31 @@ test("Settings topics retain every registered destination", async ({ page }) => 
   expect([...seen].sort()).toEqual(SETTINGS_SECTIONS.map((section) => `settings-topic-${section.id}`).sort());
 });
 
-for (const entry of ["topic", "search", "return-from-all-settings"] as const) {
-  test(`Search and Professor Mari settings open inline from ${entry}`, async ({ page }) => {
+for (const entry of ["topic", "search", "all-settings"] as const) {
+  test(`Search and Professor Mari settings open canonically from ${entry} and return`, async ({ page }) => {
+    let opener;
     if (entry === "search") {
       await page.getByRole("searchbox", { name: "Search all settings", exact: true }).fill("Search and Professor Mari");
-      await page.locator("#settings-search-results button").first().click();
-    } else {
-      if (entry === "return-from-all-settings") {
-        await page.getByRole("button", { name: "All settings", exact: true }).click();
-        await expect(page.locator('[data-component="Settings.SearchAndMari"]')).toBeVisible();
-        await page.getByRole("button", { name: "Topics", exact: true }).click();
-      }
-      await page.locator("#settings-topic-omnibar").focus();
-      await page.keyboard.press("Enter");
-    }
-    await expect(page.locator('[data-component="Settings.SearchAndMari"]')).toBeVisible();
+      opener = page.locator("#settings-search-results button").first();
+    } else if (entry === "all-settings") {
+      await page.getByRole("button", { name: "All settings", exact: true }).click();
+      opener = page.getByRole("button", { name: "Open Search and Professor Mari settings", exact: true });
+    } else opener = page.locator("#settings-topic-omnibar");
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    const sheet = page.locator('[data-component="GlobalOmnibar.Settings"]');
+    await expect(sheet).toBeVisible();
+    await expect(page.locator('[data-component="Settings.SearchAndMari"]')).toHaveCount(0);
+    await sheet.getByRole("button", { name: "Back to Settings", exact: true }).click();
     await expect(page.locator('[data-component="GlobalOmnibar"]')).toHaveCount(0);
-    const back = page.getByRole("button", {
-      name: entry === "search" ? "Back to search results" : "Back to topics",
-      exact: true,
-    });
-    await back.click();
-    if (entry === "search") await expect(page.locator("#settings-search-results")).toBeVisible();
-    else await expect(page.locator("#settings-topic-omnibar")).toBeFocused();
+    await expect(opener).toBeFocused();
+    if (entry === "search") {
+      await expect(page.locator("#settings-search-results")).toBeVisible();
+      await expect(page.getByRole("searchbox", { name: "Search all settings", exact: true })).toHaveValue(
+        "Search and Professor Mari",
+      );
+    } else if (entry === "all-settings")
+      await expect(page.getByRole("button", { name: "Topics", exact: true })).toBeVisible();
   });
 }
 
