@@ -23,21 +23,23 @@ async function closeSheet(page: Page) {
 }
 
 async function inventory(root: Locator) {
-  return root.locator(".omnibar-settings-section").evaluateAll((sections) =>
-    sections.map((section) => ({
-      title: section.querySelector("h3")?.textContent,
-      controls: Array.from(section.querySelectorAll("input, select, button")).map((control) => ({
-        tag: control.tagName,
-        type: control.getAttribute("type"),
-        text: control.tagName === "BUTTON" ? control.textContent : null,
-        min: control.getAttribute("min"),
-        max: control.getAttribute("max"),
-        step: control.getAttribute("step"),
-        options:
-          control instanceof HTMLSelectElement
-            ? Array.from(control.options).map((o) => ({ value: o.value, label: o.text }))
-            : null,
-      })),
+  return root.locator('[id^="settings-control-"], [id^="omnibar-setting-"]').evaluateAll((rows) =>
+    rows.map((row) => ({
+      id: row.id.replace(/^(settings-control-|omnibar-setting-)/, ""),
+      controls: Array.from(row.querySelectorAll("input, select, button"))
+        .filter((control) => !control.matches("button.cursor-help"))
+        .map((control) => ({
+          tag: control.tagName,
+          type: control.getAttribute("type"),
+          text: control.tagName === "BUTTON" ? control.textContent : null,
+          min: control.getAttribute("min"),
+          max: control.getAttribute("max"),
+          step: control.getAttribute("step"),
+          options:
+            control instanceof HTMLSelectElement
+              ? Array.from(control.options).map((o) => ({ value: o.value, label: o.text }))
+              : null,
+        })),
     })),
   );
 }
@@ -105,6 +107,37 @@ test("General and the Search/Mari window retain the same unique controls and cho
   await expect(page.locator('[data-component="GlobalOmnibar"]')).toHaveCount(0);
 });
 
+test("General uses Settings controls and help without hiding required status", async ({ page }, testInfo) => {
+  const inline = page.locator('[data-component="Settings.SearchAndMari"]');
+  await expect(inline.locator(".mari-settings-section")).toHaveCount(7);
+  await expect(inline.locator(".omnibar-settings-menu__description")).toHaveCount(0);
+  const suggestions = inline.locator("#settings-control-omnibar-suggestions");
+  await expect(suggestions.locator("[data-settings-switch-track]")).toHaveCount(1);
+  const checked = await suggestions.locator("input").isChecked();
+  await suggestions.getByRole("button").click();
+  await expect(page.getByRole("tooltip")).toHaveText("Offers Professor Mari's help while you edit a field.");
+  await expect(suggestions.locator("input")).toBeChecked({ checked });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await expect(inline).toBeVisible();
+  await expect(inline.getByLabel("Permissions mode", { exact: true })).toHaveValue("auto");
+  await expect(inline.getByLabel("Runtime", { exact: true })).toHaveValue("pi");
+  await page.screenshot({ path: testInfo.outputPath("general-search-mari.png") });
+  await inline.locator("#settings-control-quick-answers input").check();
+  await expect(
+    inline.getByText("Download a local model or choose a connection to enable quick answers.", { exact: true }),
+  ).toBeVisible();
+  await page.route("**/api/professor-mari/workspace/status*", (route) =>
+    route.fulfill({ json: { runtimeSelected: "pi", runtimeActive: "classic", pendingApprovals: [] } }),
+  );
+  const sheet = await openSheet(page);
+  await expect(sheet.locator(".omnibar-settings-menu__description").first()).toBeVisible();
+  await closeSheet(page);
+  await expect(
+    inline.getByText("This provider cannot run Pi, so Professor Mari uses Classic.", { exact: true }),
+  ).toBeVisible();
+});
+
 test("Edits are shared through General, Search and Mari and inline Tab leaves the settings rows", async ({
   page,
   isMobile,
@@ -141,7 +174,12 @@ test("Edits are shared through General, Search and Mari and inline Tab leaves th
   await quick.setChecked(false);
   await page.getByRole("button", { name: "All settings", exact: true }).focus();
   await page.keyboard.press("Tab");
+  const help = inline.locator("#settings-control-omnibar-suggestions button");
+  await expect(help).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(suggestions).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(help).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(page.getByRole("button", { name: "All settings", exact: true })).toBeFocused();
 });

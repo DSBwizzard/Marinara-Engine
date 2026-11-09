@@ -56,6 +56,8 @@ import { seasonalThemeFor } from "../../../lib/seasonal-themes";
 import { useActivityOverview } from "../../../hooks/use-chat-insights";
 import { useFeatureModels, useSetFeatureModels } from "../../../hooks/use-connection-accounts";
 import { ConnectionSelect } from "../../connections/ConnectionSelect";
+import { SETTINGS_BUTTON_CLASS, SettingsSection, ToggleSetting } from "../../panels/settings/SettingControls";
+import { HelpTooltip } from "../../ui/HelpTooltip";
 import { MARI_QUICK_CONNECTION, OMNIBAR_ASIDE_DELAY_CHOICES_MS } from "../../../lib/omnibar-aside-text";
 import { useLocalizedUiText } from "../../../localization/use-localized-ui-text";
 import { cn } from "../../../lib/utils";
@@ -67,7 +69,7 @@ function anchorId(controlId: string) {
   return `omnibar-setting-${controlId}`;
 }
 
-const SettingsAnchorContext = createContext(anchorId);
+const SettingsPresentationContext = createContext({ anchorId, embedded: false });
 const panelAnchorId = (controlId: string) => `settings-control-${controlId}`;
 
 /** One titled group of rows; `bare` skips the hairline group for content that brings its own cards. */
@@ -85,6 +87,14 @@ function Section({
   children: ReactNode;
 }) {
   const headingId = useId();
+  const { embedded } = useContext(SettingsPresentationContext);
+  if (embedded) {
+    return (
+      <SettingsSection title={title} help={description} className={className}>
+        {children}
+      </SettingsSection>
+    );
+  }
   return (
     <section aria-labelledby={headingId} className={cn("omnibar-settings-section", className)}>
       <h3 id={headingId} className="omnibar-settings-menu__heading">
@@ -146,11 +156,15 @@ function WindowSizeSlider({
   );
 }
 
-function SettingText({ label, description }: { label: string; description: string }) {
+function SettingText({ label, description, htmlFor }: { label: string; description: string; htmlFor?: string }) {
+  const { embedded } = useContext(SettingsPresentationContext);
   return (
     <span className="min-w-0">
-      <span className="omnibar-settings-menu__label">{label}</span>
-      <span className="omnibar-settings-menu__description">{description}</span>
+      <span className={embedded ? "inline-flex items-center gap-1.5 text-xs" : "omnibar-settings-menu__label"}>
+        {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : label}
+        {embedded && <HelpTooltip text={description} />}
+      </span>
+      {!embedded && <span className="omnibar-settings-menu__description">{description}</span>}
     </span>
   );
 }
@@ -168,7 +182,18 @@ function SettingRow({
   checked: boolean;
   onChange: (next: boolean) => void;
 }) {
-  const anchorId = useContext(SettingsAnchorContext);
+  const { anchorId, embedded } = useContext(SettingsPresentationContext);
+  if (embedded) {
+    return (
+      <ToggleSetting
+        anchorId={anchorId(controlId)}
+        label={label}
+        help={description}
+        checked={checked}
+        onChange={onChange}
+      />
+    );
+  }
   return (
     <label id={anchorId(controlId)} className="omnibar-settings-menu__row">
       <SettingText label={label} description={description} />
@@ -181,7 +206,7 @@ function SettingRow({
 // panel (Q2). Fetched on mount and written through the dedicated validated PUT; a change applies
 // to Mari's next run (an in-flight turn is never aborted by a mode switch).
 function PermissionsModeRow() {
-  const anchorId = useContext(SettingsAnchorContext);
+  const { anchorId } = useContext(SettingsPresentationContext);
   const { t } = useTranslation();
   const localize = useLocalizedUiText();
   const selectId = useId();
@@ -226,12 +251,11 @@ function PermissionsModeRow() {
       id={anchorId("mari-permissions-mode")}
       className="omnibar-settings-menu__row omnibar-settings-menu__row--stacked"
     >
-      <label htmlFor={selectId} className="min-w-0">
-        <span className="omnibar-settings-menu__label">{t("ui.chat.homeprofessormarichat.permissionsMode")}</span>
-        <span className="omnibar-settings-menu__description">
-          {localize(MARI_PERMISSIONS_MODE_LABELS[currentMode].description)}
-        </span>
-      </label>
+      <SettingText
+        htmlFor={selectId}
+        label={t("ui.chat.homeprofessormarichat.permissionsMode")}
+        description={localize(MARI_PERMISSIONS_MODE_LABELS[currentMode].description)}
+      />
       <select
         id={selectId}
         className="mari-chrome-field omnibar-settings-sheet__select"
@@ -302,7 +326,7 @@ function SkillGateRow() {
 // Permissions Mode row above. The workspace status answers for her connection, so it also says
 // when "pi" is selected but the next run falls back to "classic" there.
 function RuntimeRow() {
-  const anchorId = useContext(SettingsAnchorContext);
+  const { anchorId, embedded } = useContext(SettingsPresentationContext);
   const { t } = useTranslation();
   const selectId = useId();
   const helpId = useId();
@@ -349,14 +373,22 @@ function RuntimeRow() {
   };
   return (
     <div id={anchorId("mari-runtime")} className="omnibar-settings-menu__row omnibar-settings-menu__row--stacked">
-      <label htmlFor={selectId} className="omnibar-settings-menu__label">
-        {t("omnibar.settings.mariRuntime.label")}
-      </label>
+      {embedded ? (
+        <SettingText
+          htmlFor={selectId}
+          label={t("omnibar.settings.mariRuntime.label")}
+          description={t("omnibar.settings.mariRuntime.help")}
+        />
+      ) : (
+        <label htmlFor={selectId} className="omnibar-settings-menu__label">
+          {t("omnibar.settings.mariRuntime.label")}
+        </label>
+      )}
       <select
         id={selectId}
         className="mari-chrome-field omnibar-settings-sheet__select"
         value={selected}
-        aria-describedby={helpId}
+        aria-describedby={!embedded || fellBack ? helpId : undefined}
         onChange={(event) => void change(event.target.value as MariRuntime)}
       >
         {MARI_RUNTIMES.map((value) => (
@@ -365,12 +397,14 @@ function RuntimeRow() {
           </option>
         ))}
       </select>
-      <span id={helpId} aria-live="polite" className="omnibar-settings-menu__description">
-        {t("omnibar.settings.mariRuntime.help")}
-        {fellBack ? (
-          <span className="mt-1 block text-[var(--foreground)]">{t("omnibar.settings.mariRuntime.fallback")}</span>
-        ) : null}
-      </span>
+      {(!embedded || fellBack) && (
+        <span id={helpId} aria-live="polite" className="omnibar-settings-menu__description">
+          {!embedded && t("omnibar.settings.mariRuntime.help")}
+          {fellBack ? (
+            <span className="mt-1 block text-[var(--foreground)]">{t("omnibar.settings.mariRuntime.fallback")}</span>
+          ) : null}
+        </span>
+      )}
     </div>
   );
 }
@@ -388,7 +422,7 @@ function RuntimeRow() {
  * that renders, so a stored locked pick shows Basic checked while the pick itself is kept.
  */
 function AppearancePacks() {
-  const anchorId = useContext(SettingsAnchorContext);
+  const { anchorId } = useContext(SettingsPresentationContext);
   const { t } = useTranslation();
   const baseId = useId();
   const unlockedIds = useUIStore((state) => state.mariUnlockedPackIds);
@@ -591,7 +625,7 @@ export function OmnibarSettingsSheet({
   }, [focusControlId, controlAnchorId]);
 
   return (
-    <SettingsAnchorContext value={controlAnchorId}>
+    <SettingsPresentationContext value={{ anchorId: controlAnchorId, embedded }}>
       <div
         className={embedded ? "omnibar-settings-inline" : "omnibar-settings-sheet"}
         data-component={embedded ? "Settings.SearchAndMari" : "GlobalOmnibar.Settings"}
@@ -640,7 +674,7 @@ export function OmnibarSettingsSheet({
               />
               <button
                 type="button"
-                className="mari-chrome-control mari-chrome-control--compact"
+                className={embedded ? SETTINGS_BUTTON_CLASS : "mari-chrome-control mari-chrome-control--compact"}
                 aria-label={t("omnibar.settings.history.clear.action", "Clear search history")}
                 onClick={() => {
                   clearOmnibarFrecencyHistory();
@@ -669,14 +703,11 @@ export function OmnibarSettingsSheet({
               id={controlAnchorId("quick-answer-model")}
               className="omnibar-settings-menu__row omnibar-settings-menu__row--stacked"
             >
-              <label htmlFor={connectionSelectId} className="min-w-0">
-                <span className="omnibar-settings-menu__label">
-                  {t("omnibar.settings.aside.connection.label", "Answer with")}
-                </span>
-                <span className="omnibar-settings-menu__description">
-                  {t("omnibar.settings.aside.connection.description", "Receives your search text only.")}
-                </span>
-              </label>
+              <SettingText
+                htmlFor={connectionSelectId}
+                label={t("omnibar.settings.aside.connection.label", "Answer with")}
+                description={t("omnibar.settings.aside.connection.description", "Receives your search text only.")}
+              />
               <ConnectionSelect
                 job={t("connections.picker.job.search")}
                 id={connectionSelectId}
@@ -725,11 +756,12 @@ export function OmnibarSettingsSheet({
                 label={t("omnibar.settings.aside.delay.label", "Wait after typing")}
                 description={t("omnibar.settings.aside.delay.description", "Wait before requesting a quick answer.")}
               />
-              <span className="omnibar-settings-menu__segmented">
+              <span className={embedded ? "flex shrink-0 gap-1" : "omnibar-settings-menu__segmented"}>
                 {OMNIBAR_ASIDE_DELAY_CHOICES_MS.map((delayMs) => (
                   <button
                     key={delayMs}
                     type="button"
+                    className={embedded ? SETTINGS_BUTTON_CLASS : undefined}
                     aria-pressed={asideDelayMs === delayMs}
                     disabled={!asideEnabled}
                     onClick={() => setAsideDelayMs(delayMs)}
@@ -757,7 +789,7 @@ export function OmnibarSettingsSheet({
                     type="button"
                     aria-pressed={searchWindowHeightRem === null}
                     onClick={() => setSearchWindowHeightRem(null)}
-                    className="omnibar-settings-size__fit"
+                    className={embedded ? SETTINGS_BUTTON_CLASS : "omnibar-settings-size__fit"}
                   >
                     {t("omnibar.settings.windowSize.automatic", "Automatic")}
                   </button>
@@ -817,11 +849,12 @@ export function OmnibarSettingsSheet({
                 label={t("omnibar.settings.editView.label", "Change cards open in")}
                 description={t("omnibar.settings.editView.description", "Easy shows a summary. Raw shows every field.")}
               />
-              <span className="omnibar-settings-menu__segmented">
+              <span className={embedded ? "flex shrink-0 gap-1" : "omnibar-settings-menu__segmented"}>
                 {(["easy", "raw"] as const).map((mode) => (
                   <button
                     key={mode}
                     type="button"
+                    className={embedded ? SETTINGS_BUTTON_CLASS : undefined}
                     aria-pressed={editViewMode === mode}
                     onClick={() => setEditViewMode(mode)}
                   >
@@ -866,6 +899,6 @@ export function OmnibarSettingsSheet({
           </Section>
         </div>
       </div>
-    </SettingsAnchorContext>
+    </SettingsPresentationContext>
   );
 }
