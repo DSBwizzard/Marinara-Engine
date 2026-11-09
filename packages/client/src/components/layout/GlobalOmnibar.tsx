@@ -203,6 +203,8 @@ export function GlobalOmnibarDialog({ onClose }: { onClose: () => void }) {
   // Opened by the pull-to-open gesture, whose circle pops the panel open: skip the
   // pop-in and hand the panel over before the first paint, so it can be clipped.
   const [fromPull] = useState(isPullHandoffPending);
+  // Direct Settings opens skip the Search intro without replaying it when returning to Search.
+  const [openedWithSettings] = useState(() => useUIStore.getState().omnibarSettings !== null);
   // L8: opened over the game setup wizard, the surface is the game setup. The
   // omnibar covers the wizard, so its step cannot change while this is open.
   const [gameSetupStep] = useState(
@@ -2003,8 +2005,8 @@ export function GlobalOmnibarDialog({ onClose }: { onClose: () => void }) {
       }
       // An empty bar sits lower, near the middle, so the hint field below it has
       // room; it rides back up as soon as results need the space.
-      style={{ "--omnibar-top": idle && !mariSurface ? "26vh" : "10vh" } as React.CSSProperties}
-      initial={{ opacity: 0 }}
+      style={{ "--omnibar-top": idle && !mariSurface && !settingsOpen ? "26vh" : "10vh" } as React.CSSProperties}
+      initial={openedWithSettings ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.12, ease: "easeOut" }}
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
@@ -2041,7 +2043,7 @@ export function GlobalOmnibarDialog({ onClose }: { onClose: () => void }) {
         className={
           companion
             ? "mari-companion-panel mari-workspace-shell isolate flex flex-col overflow-hidden bg-[var(--card)]"
-            : `relative isolate flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--card)] shadow-2xl ${fromPull ? "" : "motion-safe:animate-omnibar-in"} ${pane === "mari" ? "sm:max-w-[max(44rem,min(var(--mari-window-width),92vw))]" : "sm:max-w-[max(44rem,min(var(--omnibar-window-width),92vw))]"} sm:rounded-2xl sm:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.55)] sm:ring-1 sm:ring-[var(--border)]/60 sm:motion-safe:transition-[height,max-height,max-width] sm:motion-safe:duration-300 sm:motion-safe:ease-out motion-reduce:transition-none ${
+            : `relative isolate flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--card)] shadow-2xl ${fromPull || openedWithSettings ? "" : "motion-safe:animate-omnibar-in"} ${pane === "mari" ? "sm:max-w-[max(44rem,min(var(--mari-window-width),92vw))]" : "sm:max-w-[max(44rem,min(var(--omnibar-window-width),92vw))]"} sm:rounded-2xl sm:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.55)] sm:ring-1 sm:ring-[var(--border)]/60 sm:motion-safe:transition-[height,max-height,max-width] sm:motion-safe:duration-300 sm:motion-safe:ease-out motion-reduce:transition-none ${
                 pane === "mari"
                   ? "mari-workspace-shell sm:h-[min(var(--mari-window-height),var(--mari-window-viewport-height))] sm:max-h-[min(var(--mari-window-height),var(--mari-window-viewport-height))]"
                   : omnibarWindowHeightRem !== null

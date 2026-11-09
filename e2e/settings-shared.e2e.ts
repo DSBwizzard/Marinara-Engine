@@ -275,3 +275,74 @@ test("Clearing history from General clears both existing ranking stores", async 
     await page.evaluate(() => JSON.parse(localStorage.getItem("marinara:command-center:ranking:v1")!).recent),
   ).toEqual([]);
 });
+
+test("Direct Settings opens immediately and stays stable on repeated opens", async ({ page }, info) => {
+  for (let opening = 0; opening < 2; opening++) {
+    await page.evaluate(() => {
+      const frames: Array<{
+        opacity: number;
+        panelOpacity: number;
+        animation: string;
+        padding: number;
+        height: number;
+        width: number;
+        missing?: boolean;
+      }> = [];
+      Reflect.set(window, "settingsOpeningFrames", frames);
+      Reflect.set(window, "settingsOpeningDone", false);
+      let start: number | null = null;
+      const sample = (time: number) => {
+        const root = document.querySelector<HTMLElement>('[data-component="GlobalOmnibar"]');
+        const panel = document.querySelector<HTMLElement>('[data-component="GlobalOmnibar.Panel"]');
+        const sheet = document.querySelector('[data-component="GlobalOmnibar.Settings"]');
+        if (root && panel && sheet) {
+          if (start === null) start = time;
+          const rootStyle = getComputedStyle(root),
+            panelStyle = getComputedStyle(panel);
+          frames.push({
+            opacity: Number(rootStyle.opacity),
+            panelOpacity: Number(panelStyle.opacity),
+            animation: panelStyle.animationName,
+            padding: parseFloat(rootStyle.paddingTop),
+            height: panel.offsetHeight,
+            width: panel.offsetWidth,
+          });
+        } else if (start !== null)
+          frames.push({
+            opacity: 0,
+            panelOpacity: 0,
+            animation: "none",
+            padding: 0,
+            height: 0,
+            width: 0,
+            missing: true,
+          });
+        if (start === null || time - start < 350) requestAnimationFrame(sample);
+        else Reflect.set(window, "settingsOpeningDone", true);
+      };
+      requestAnimationFrame(sample);
+    });
+    await openFromGeneral(page);
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, "settingsOpeningDone"))).toBe(true);
+    const frames = (await page.evaluate(() => Reflect.get(window, "settingsOpeningFrames"))) as Array<{
+      opacity: number;
+      panelOpacity: number;
+      animation: string;
+      padding: number;
+      height: number;
+      width: number;
+      missing?: boolean;
+    }>;
+    await info.attach(`settings-opening-${opening}`, { body: JSON.stringify(frames), contentType: "application/json" });
+    expect(frames.length).toBeGreaterThan(1);
+    expect(frames.some((frame) => frame.missing)).toBe(false);
+    expect(Math.min(...frames.map((frame) => frame.opacity))).toBe(1);
+    expect(Math.min(...frames.map((frame) => frame.panelOpacity))).toBe(1);
+    expect(frames.every((frame) => frame.animation === "none")).toBe(true);
+    for (const dimension of ["padding", "height", "width"] as const)
+      expect(
+        Math.max(...frames.map((frame) => frame[dimension])) - Math.min(...frames.map((frame) => frame[dimension])),
+      ).toBeLessThanOrEqual(1);
+    await returnToGeneral(page);
+  }
+});
