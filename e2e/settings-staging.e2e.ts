@@ -314,10 +314,7 @@ for (const permission of ["granted", "denied"] as const) {
     const browserHelp = browser.getByRole("button", { name: "Show help", exact: true });
     await browserHelp.click();
     await expect(
-      page.getByText(
-        "Shows a browser notification when an autonomous Conversation reply arrives while Marinara is hidden or unfocused.",
-        { exact: false },
-      ),
+      page.getByText("Shows a browser notification when an automatic Conversation reply arrives.", { exact: false }),
     ).toBeVisible();
     if (permission === "denied" && (await page.evaluate(() => "Notification" in window))) {
       await expect(
@@ -376,3 +373,95 @@ for (const storedUnfocusedOnly of [false, true]) {
     await expect(input).toBeChecked({ checked: original });
   });
 }
+
+test("System notifications share a positive focus setting and keep delivery switches independent", async ({
+  page,
+}, info) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "Notification", {
+      configurable: true,
+      value: class {
+        static permission = "granted";
+      },
+    });
+    Object.defineProperty(window, "MarinaraAndroid", {
+      configurable: true,
+      value: {
+        getNotificationPermission: () => "granted",
+        requestNotificationPermission: () => {},
+        showNotification: () => {},
+      },
+    });
+  });
+  await page.reload();
+  const pane = page.locator(".mari-settings-panel-chrome");
+  await pane.locator("#settings-topic-notifications").click();
+  await expect(pane.getByText("Automatic Reply Notifications", { exact: true })).toBeVisible();
+  const generationHeading = pane.getByText("Generation Completion Notifications", { exact: true });
+  await generationHeading.scrollIntoViewIfNeeded();
+  const focusRow = pane.locator("#settings-control-notifications-when-focused");
+  const focused = focusRow.locator("input");
+  await expect(focused).not.toBeChecked();
+  const soundOnlyWhenUnfocused = await page.evaluate(
+    (name) => JSON.parse(localStorage.getItem(name)!).state.notificationSoundsOnlyWhenUnfocused,
+    UI_PERSISTENCE.name,
+  );
+  const deliveries = [
+    ["browser-background-notifications", "Show browser notifications"],
+    ["mobile-background-notifications", "Show Android notifications"],
+    ["browser-generation-notifications", "Show browser notifications"],
+    ["mobile-generation-notifications", "Show Android notifications"],
+  ] as const;
+  for (const [id, label] of deliveries) {
+    const row = pane.locator(`#settings-control-${id}`);
+    await expect(row.locator("input")).not.toBeChecked();
+    await row.getByText(label, { exact: true }).click();
+    await expect(row.locator("input")).toBeChecked();
+  }
+  await focusRow.getByText("Show notifications when Marinara is focused", { exact: true }).click();
+  await expect(focused).toBeChecked();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (name) => JSON.parse(localStorage.getItem(name)!).state.notificationsWhenFocused,
+        UI_PERSISTENCE.name,
+      ),
+    )
+    .toBe(true);
+  await page.screenshot({ path: info.outputPath("system-notifications.png"), animations: "disabled" });
+  const restored = await page.context().newPage();
+  await mockLoopbackAccess(restored);
+  await isolateSyncedUISettings(restored);
+  await restored.goto("/");
+  await restored.locator("#settings-topic-notifications").click();
+  await expect(restored.locator("#settings-control-notifications-when-focused input")).toBeChecked();
+  await restored.close();
+  await page.keyboard.press("Control+k");
+  const dialog = page.locator('[data-component="GlobalOmnibar"]');
+  await dialog
+    .getByRole("searchbox", { name: "Search Marinara", exact: true })
+    .fill("Show notifications when Marinara is focused");
+  const quickToggle = dialog
+    .locator('[data-result-id="settings-control:notifications-when-focused"]')
+    .getByRole("switch");
+  await expect(quickToggle).toBeChecked();
+  await quickToggle.press("Space");
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(focused).not.toBeChecked();
+  for (const [id] of deliveries) await expect(pane.locator(`#settings-control-${id} input`)).toBeChecked();
+  expect(
+    await page.evaluate(
+      (name) => JSON.parse(localStorage.getItem(name)!).state.notificationSoundsOnlyWhenUnfocused,
+      UI_PERSISTENCE.name,
+    ),
+  ).toBe(soundOnlyWhenUnfocused);
+  const search = pane.getByRole("searchbox", { name: "Search all settings", exact: true });
+  for (const [query, id] of [
+    ["Generation completion browser notifications", "browser-generation-notifications"],
+    ["Generation completion Android notifications", "mobile-generation-notifications"],
+  ] as const) {
+    await search.fill(query);
+    await search.press("Enter");
+    await expect(pane.locator(`#settings-control-${id}`)).toHaveAttribute("data-settings-search-target", "true");
+  }
+});

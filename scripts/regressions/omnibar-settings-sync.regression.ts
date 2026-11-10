@@ -51,6 +51,14 @@ try {
   );
 
   const synced = pickSyncedSettings(useUIStore.getState());
+  assert.equal(
+    useUIStore.getState().notificationsWhenFocused,
+    false,
+    "older profiles keep background-only notifications",
+  );
+  useUIStore.getState().setNotificationsWhenFocused(true);
+  assert.equal(pickPersistedUIState(useUIStore.getState()).notificationsWhenFocused, true);
+  assert.equal(pickSyncedSettings(useUIStore.getState()).notificationsWhenFocused, true);
   const persistedKeys = Object.keys(pickPersistedUIState(useUIStore.getState()));
   const omnibarOrMariKeys = persistedKeys.filter((key) => /omnibar|mari/iu.test(key));
   for (const key of omnibarOrMariKeys) {

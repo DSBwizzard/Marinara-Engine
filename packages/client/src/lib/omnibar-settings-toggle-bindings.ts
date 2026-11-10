@@ -50,6 +50,10 @@ export const OMNIBAR_SETTINGS_TOGGLE_BINDINGS: Readonly<Record<string, OmnibarSe
     get: (state) => !state.notificationSoundsOnlyWhenUnfocused,
     set: (value) => useUIStore.getState().setNotificationSoundsOnlyWhenUnfocused(!value),
   },
+  "notifications-when-focused": {
+    get: (state) => state.notificationsWhenFocused,
+    set: (value) => useUIStore.getState().setNotificationsWhenFocused(value),
+  },
   "show-message-timestamps": {
     get: (state) => state.showTimestamps,
     set: (value) => useUIStore.getState().setShowTimestamps(value),

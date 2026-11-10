@@ -179,6 +179,8 @@ export function ConversationSoundSetting() {
   const setGenerationBrowserNotifications = useUIStore((s) => s.setGenerationBrowserNotifications);
   const generationMobileNotifications = useUIStore((s) => s.generationMobileNotifications);
   const setGenerationMobileNotifications = useUIStore((s) => s.setGenerationMobileNotifications);
+  const notificationsWhenFocused = useUIStore((s) => s.notificationsWhenFocused);
+  const setNotificationsWhenFocused = useUIStore((s) => s.setNotificationsWhenFocused);
   const [browserPermission, setBrowserPermission] = useState<LocalNotificationPermission>("default");
   const [nativeNotificationsAvailable, setNativeNotificationsAvailable] = useState(hasNativeNotificationBridge);
   const [nativePermission, setNativePermission] = useState<NativeNotificationPermission>(() =>
@@ -332,12 +334,12 @@ export function ConversationSoundSetting() {
       <CustomNotificationSoundSetting />
       <div className="mt-1 flex items-center gap-1.5">
         <Bell size="0.75rem" className="text-[var(--muted-foreground)]" />
-        <span className="text-xs font-medium">{localize("Background Notifications")}</span>
-        <HelpTooltip text={localizeUi("settings.help.backgroundNotifications")} />
+        <span className="text-xs font-medium">{localizeUi("settings.notifications.automaticReplies.title")}</span>
+        <HelpTooltip text={localizeUi("settings.notifications.automaticReplies.help")} />
       </div>
       <ToggleSetting
         anchorId="settings-control-browser-background-notifications"
-        label={localizeUi("settings.notifications.browser")}
+        label={localizeUi("settings.notifications.showBrowser")}
         checked={conversationBrowserNotifications && browserPermission === "granted"}
         onChange={(enabled) =>
           handleBrowserNotificationToggle(
@@ -355,7 +357,7 @@ export function ConversationSoundSetting() {
       />
       <ToggleSetting
         anchorId="settings-control-mobile-background-notifications"
-        label={localizeUi("settings.notifications.mobileApp")}
+        label={localizeUi("settings.notifications.showAndroid")}
         checked={conversationMobileNotifications && nativePermission === "granted"}
         onChange={(enabled) =>
           handleMobileNotificationToggle(
@@ -380,7 +382,7 @@ export function ConversationSoundSetting() {
       </div>
       <ToggleSetting
         anchorId="settings-control-browser-generation-notifications"
-        label={localizeUi("settings.notifications.browser")}
+        label={localizeUi("settings.notifications.showBrowser")}
         checked={generationBrowserNotifications && browserPermission === "granted"}
         onChange={(enabled) =>
           handleBrowserNotificationToggle(
@@ -398,7 +400,7 @@ export function ConversationSoundSetting() {
       />
       <ToggleSetting
         anchorId="settings-control-mobile-generation-notifications"
-        label={localizeUi("settings.notifications.mobileApp")}
+        label={localizeUi("settings.notifications.showAndroid")}
         checked={generationMobileNotifications && nativePermission === "granted"}
         onChange={(enabled) =>
           handleMobileNotificationToggle(
@@ -415,6 +417,13 @@ export function ConversationSoundSetting() {
         ]
           .filter(Boolean)
           .join(" ")}
+      />
+      <ToggleSetting
+        anchorId="settings-control-notifications-when-focused"
+        label={localizeUi("settings.notifications.showWhenFocused")}
+        checked={notificationsWhenFocused}
+        onChange={setNotificationsWhenFocused}
+        help={localizeUi("settings.notifications.showWhenFocused.help")}
       />
     </div>
   );
