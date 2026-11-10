@@ -1895,7 +1895,6 @@ function SettingsSearchHighlight({ text, query }: { text: string; query: string 
 
 function QuickRepliesSetting() {
   const { t: localizeUi } = useUiTranslation();
-  const localize = useLocalizedUiText();
   const showQuickRepliesMenu = useUIStore((s) => s.showQuickRepliesMenu);
   const setShowQuickRepliesMenu = useUIStore((s) => s.setShowQuickRepliesMenu);
   const showQuickReplyPostOnly = useUIStore((s) => s.showQuickReplyPostOnly);
@@ -1904,143 +1903,38 @@ function QuickRepliesSetting() {
   const setShowQuickReplyGuide = useUIStore((s) => s.setShowQuickReplyGuide);
   const showQuickReplyImpersonate = useUIStore((s) => s.showQuickReplyImpersonate);
   const setShowQuickReplyImpersonate = useUIStore((s) => s.setShowQuickReplyImpersonate);
-  const [drawerOpen, setDrawerOpen] = useState(true);
-
-  const handleEnabledChange = (enabled: boolean) => {
-    setShowQuickRepliesMenu(enabled);
-    if (enabled) setDrawerOpen(true);
-  };
 
   return (
-    <div
-      id={getSettingsControlAnchorId(QUICK_REPLIES_SETTINGS_CONTROL_ID)}
-      className={cn(
-        "scroll-mt-3 overflow-hidden rounded-xl border transition-colors",
-        showQuickRepliesMenu
-          ? "border-[var(--primary)]/30 bg-[var(--secondary)]/15"
-          : "border-transparent bg-transparent hover:bg-[var(--accent)]/30",
-      )}
-    >
-      <div className="flex min-h-9 items-stretch">
-        <div className="flex min-w-0 items-center gap-1.5 py-2 pl-1.5 pr-2">
-          <label className="flex min-w-0 cursor-pointer items-center gap-2.5">
-            <input
-              type="checkbox"
-              checked={showQuickRepliesMenu}
-              onChange={(event) => handleEnabledChange(event.target.checked)}
-              className="h-3.5 w-3.5 shrink-0 rounded border-[var(--border)] accent-[var(--primary)]"
+    <div className="min-w-0 divide-y divide-[var(--mari-divider)]">
+      <ToggleSetting
+        anchorId={getSettingsControlAnchorId(QUICK_REPLIES_SETTINGS_CONTROL_ID)}
+        label={localizeUi("settings.quickReplies.label")}
+        checked={showQuickRepliesMenu}
+        onChange={setShowQuickRepliesMenu}
+        help={localizeUi("settings.help.quickReplies")}
+      />
+      {showQuickRepliesMenu && (
+        <div className="min-w-0" role="group" aria-label={localizeUi("settings.quickReplies.roleGroup")}>
+          <div className="divide-y divide-[var(--mari-divider)]">
+            <ToggleSetting
+              label={localizeUi("settings.quickReplies.postOnly.label")}
+              checked={showQuickReplyPostOnly}
+              onChange={setShowQuickReplyPostOnly}
+              help={localizeUi("settings.quickReplies.postOnly.description")}
             />
-            <span className="min-w-0 text-xs">{localize("Quick replies")}</span>
-          </label>
-          <span className="shrink-0" onClick={(event) => event.preventDefault()}>
-            <HelpTooltip text={localizeUi("settings.help.quickReplies")} />
-          </span>
-        </div>
-        <button
-          type="button"
-          onMouseDown={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            event.stopPropagation();
-            if (!showQuickRepliesMenu) return;
-            setDrawerOpen((open) => !open);
-          }}
-          aria-disabled={!showQuickRepliesMenu}
-          aria-controls="quick-replies-actions-drawer"
-          aria-expanded={showQuickRepliesMenu && drawerOpen}
-          aria-label={localize(
-            !showQuickRepliesMenu
-              ? "Quick replies options disabled"
-              : drawerOpen
-                ? "Collapse Quick replies options"
-                : "Expand Quick replies options",
-          )}
-          title={localize(
-            !showQuickRepliesMenu
-              ? "Enable Quick replies to configure options"
-              : drawerOpen
-                ? "Collapse options"
-                : "Expand options",
-          )}
-          className={cn(
-            "flex min-w-10 flex-1 items-center justify-end py-2 pl-2 pr-2 text-[var(--muted-foreground)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
-            showQuickRepliesMenu && drawerOpen ? "rounded-tr-xl" : "rounded-r-xl",
-            showQuickRepliesMenu
-              ? "cursor-pointer hover:bg-[var(--accent)]/35 hover:text-[var(--foreground)] active:scale-[0.99]"
-              : "cursor-not-allowed opacity-35",
-          )}
-          tabIndex={showQuickRepliesMenu ? 0 : -1}
-        >
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg">
-            <ChevronDown
-              size="0.875rem"
-              aria-hidden="true"
-              className={cn("transition-transform", showQuickRepliesMenu && drawerOpen ? "" : "-rotate-90")}
+            <ToggleSetting
+              label={localizeUi("settings.quickReplies.guide.label")}
+              checked={showQuickReplyGuide}
+              onChange={setShowQuickReplyGuide}
+              help={localizeUi("settings.quickReplies.guide.description")}
             />
-          </span>
-        </button>
-      </div>
-      {showQuickRepliesMenu && drawerOpen && (
-        <div
-          id="quick-replies-actions-drawer"
-          className="grid min-w-0 max-w-full gap-1 overflow-hidden border-t border-[var(--border)]/60 bg-[var(--background)]/25 p-1"
-          role="group"
-          aria-label={localize("Quick replies actions to include")}
-        >
-          {[
-            {
-              label: "Post only",
-              checked: showQuickReplyPostOnly,
-              onChange: setShowQuickReplyPostOnly,
-              description: "Add persona message without triggering a reply.",
-              icon: FileText,
-            },
-            {
-              label: "Guide reply",
-              checked: showQuickReplyGuide,
-              onChange: setShowQuickReplyGuide,
-              description: "Use draft as /guided direction.",
-              icon: WandSparkles,
-            },
-            {
-              label: "Impersonate",
-              checked: showQuickReplyImpersonate,
-              onChange: setShowQuickReplyImpersonate,
-              description: "Generate a persona-side user reply.",
-              icon: UserCheck,
-            },
-          ].map((option) => {
-            const Icon = option.icon;
-            return (
-              <button
-                type="button"
-                key={option.label}
-                aria-pressed={option.checked}
-                onClick={() => option.onChange(!option.checked)}
-                className={SETTINGS_CHOICE_CARD_CLASS}
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[var(--secondary)]/35 ring-1 ring-[var(--border)]/60">
-                    <Icon size="0.8125rem" aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-semibold">{localize(option.label)}</span>
-                    <span className="block text-[0.65rem] leading-tight text-[var(--muted-foreground)]">
-                      {localize(option.description)}
-                    </span>
-                  </span>
-                  <span
-                    className={cn(
-                      "flex h-4 w-4 shrink-0 items-center justify-center rounded-full ring-1 ring-[var(--border)]/70",
-                      !option.checked && "text-transparent",
-                    )}
-                    aria-hidden="true"
-                  >
-                    <Check size="0.625rem" strokeWidth={3} />
-                  </span>
-                </div>
-              </button>
-            );
-          })}
+            <ToggleSetting
+              label={localizeUi("settings.quickReplies.impersonate.label")}
+              checked={showQuickReplyImpersonate}
+              onChange={setShowQuickReplyImpersonate}
+              help={localizeUi("settings.quickReplies.impersonate.description")}
+            />
+          </div>
           <CustomQuickRepliesManager />
         </div>
       )}

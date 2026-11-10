@@ -551,3 +551,55 @@ test("System notifications share a positive focus setting and keep delivery swit
     await expect(pane.locator(`#settings-control-${id}`)).toHaveAttribute("data-settings-search-target", "true");
   }
 });
+
+test("Quick replies use standard switches and keep the custom reply editor", async ({ page }, info) => {
+  if (info.project.name.startsWith("mobile")) await page.setViewportSize({ width: 320, height: 800 });
+  const pane = page.locator(".mari-settings-panel-chrome");
+  const search = pane.getByRole("searchbox", { name: "Search all settings", exact: true });
+  await search.fill("Quick replies");
+  await search.press("Enter");
+  const master = pane.locator("#settings-control-quick-replies");
+  await expect(master).toHaveAttribute("data-settings-search-target", "true");
+  const enabled = master.getByRole("checkbox", { name: "Quick replies", exact: true });
+  const actions = pane.getByRole("group", { name: "Quick replies actions to include", exact: true });
+  await expect(enabled).not.toBeChecked();
+  await expect(actions).toBeHidden();
+  await enabled.press("Space");
+  await expect(actions).toBeVisible();
+
+  const switches = ["Post only", "Guide reply", "Impersonate"].map((name) =>
+    actions.getByRole("checkbox", { name, exact: true }),
+  );
+  const expected = await Promise.all(switches.map(async (control) => !(await control.isChecked())));
+  for (const [index, control] of switches.entries()) {
+    await control.press("Space");
+    await expect(control).toBeChecked({ checked: expected[index] });
+  }
+
+  await actions.getByRole("button", { name: "Add", exact: true }).click();
+  const label = actions.getByPlaceholder("Button label");
+  const content = actions.getByPlaceholder("Message, macro, or /slash command to send");
+  await label.fill("Preview check");
+  await content.fill("A saved custom reply.");
+  const icon = actions.getByRole("button", { name: "Choose quick reply icon", exact: true });
+  await icon.click();
+  const emoji = page.locator("[data-emoji-picker]");
+  await emoji.getByPlaceholder("Search emojis").fill("rocket");
+  await emoji.getByRole("button", { name: /^rocket$/i }).click();
+  await expect(icon).toHaveText("🚀");
+
+  await enabled.press("Space");
+  await expect(actions).toBeHidden();
+  await enabled.press("Space");
+  for (const [index, control] of switches.entries()) {
+    await expect(control).toBeChecked({ checked: expected[index] });
+  }
+  await expect(label).toHaveValue("Preview check");
+  await expect(content).toHaveValue("A saved custom reply.");
+  await expect(icon).toHaveText("🚀");
+  expect(await actions.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await label.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("quick-replies.png"), animations: "disabled" });
+  await actions.getByRole("button", { name: "Remove quick reply", exact: true }).click();
+  await expect(label).toHaveCount(0);
+});

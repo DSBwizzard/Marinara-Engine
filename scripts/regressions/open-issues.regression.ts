@@ -10030,11 +10030,6 @@ assert.equal(({} as { tags?: string[] }).tags, undefined, "Background metadata m
   );
   assert.match(
     settingsPanelSource,
-    /id="quick-replies-actions-drawer"[\s\S]{0,180}grid min-w-0 max-w-full[\s\S]{0,80}overflow-hidden/u,
-    "Quick reply actions must shrink within narrow settings panels",
-  );
-  assert.match(
-    settingsPanelSource,
     /CustomQuickRepliesManager[\s\S]{0,900}mt-1 min-w-0 max-w-full overflow-hidden/u,
     "Custom quick replies must contain their fields and destructive controls at narrow widths",
   );
