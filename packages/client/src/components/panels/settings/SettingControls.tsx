@@ -515,7 +515,7 @@ function CustomNotificationSoundSetting() {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex min-w-0 items-center gap-1.5 text-[0.6875rem] font-medium">
-              <span className="min-w-0">{t("settings.notifications.customSound.description")}</span>
+              <span className="min-w-0">{t("settings.notifications.customSound.label")}</span>
               <HelpTooltip text={t("settings.notifications.customSound.help")} />
             </span>
             <span className="rounded-full bg-[var(--background)] px-1.5 py-0.5 text-[0.5625rem] text-[var(--muted-foreground)] ring-1 ring-[var(--border)]">

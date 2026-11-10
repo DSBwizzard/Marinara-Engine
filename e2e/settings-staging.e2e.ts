@@ -300,12 +300,12 @@ for (const permission of ["granted", "denied"] as const) {
     await headingHelp.click();
     await expect(page.getByText("Play a sound when a new chat message is received.", { exact: true })).toBeVisible();
     await headingHelp.press("Escape");
-    const sharedSound = pane.getByText("Shared by notification sounds on every device connected to this server.", {
+    const replySound = pane.getByText("Reply sound", {
       exact: true,
     });
-    await expect(sharedSound).toHaveCount(1);
-    await expect(pane.getByText("MP3, WAV, OGG, M4A/MP4, or WebM · up to 10 MB", { exact: true })).toBeVisible();
-    const customSoundHelp = sharedSound.locator("..").getByRole("button", { name: "Show help", exact: true });
+    await expect(replySound).toHaveCount(1);
+    await expect(pane.getByText("MP3 / WAV / OGG / M4A / MP4 / WebM - up to 10 MB", { exact: true })).toBeVisible();
+    const customSoundHelp = replySound.locator("..").getByRole("button", { name: "Show help", exact: true });
     await customSoundHelp.click();
     await expect(
       page.getByText("The sound that plays when you receive a message reply.", { exact: true }),
