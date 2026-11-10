@@ -2606,6 +2606,7 @@ function GeneralSettings() {
             label={localizeUi("settings.controls.addCyoaChoicesToMessage.label")}
             checked={addCyoaChoicesToMessage}
             onChange={setAddCyoaChoicesToMessage}
+            help={localizeUi("settings.search.addCyoaChoicesToMessage.description")}
           />
 
           <QuickRepliesSetting />

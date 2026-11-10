@@ -274,6 +274,21 @@ for (const permission of ["granted", "denied"] as const) {
         "text-outline-width",
         "Adds an outline around chat text. Set the width to 0 to turn it off.",
       ],
+      [
+        "Add CYOA choices to draft",
+        "add-cyoa-choices-to-message",
+        "Adds selected CYOA choices to your draft so you can edit or combine them before sending.",
+      ],
+      [
+        "Reroll past the newest swipe",
+        "reroll-past-newest-swipe",
+        "Creates another AI response when you press Right Arrow or swipe left past the newest alternative. Requires intuitive swipe navigation.",
+      ],
+      [
+        "Up arrow edits last message",
+        "up-arrow-edits-last-message",
+        "Press the up arrow in an empty message box to edit the latest message, including AI replies. Works in Conversation and Roleplay.",
+      ],
     ] as const) {
       await search.fill(query);
       await search.press("Enter");
@@ -354,9 +369,7 @@ for (const permission of ["granted", "denied"] as const) {
     await expect(table.locator("#settings-control-mobile-background-notifications input")).toBeDisabled();
     await expect(table.locator("#settings-control-mobile-generation-notifications input")).toBeDisabled();
     await androidHelp.click();
-    await expect(
-      page.getByText("Requires the updated Android app. In a browser or PWA, use the Browser column.", { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText("Requires the Marinara Android app.", { exact: true })).toBeVisible();
     await androidHelp.press("Escape");
     expect(await checkbox.isChecked()).toBe(wasChecked);
     await expect(pane).toBeVisible();
@@ -448,6 +461,11 @@ test("System notifications share a positive focus setting and keep delivery swit
     ),
   ).toBe(true);
   const focusRow = system.locator("#settings-control-notifications-when-focused");
+  const focusLabel = await focusRow
+    .getByText("Show notifications when Marinara is focused", { exact: true })
+    .boundingBox();
+  const eventHeader = await table.getByRole("columnheader", { name: "Notify me about", exact: true }).boundingBox();
+  expect(Math.abs(focusLabel!.x - eventHeader!.x)).toBeLessThanOrEqual(1);
   const focused = focusRow.locator("input");
   await expect(focused).not.toBeChecked();
   const soundOnlyWhenUnfocused = await page.evaluate(

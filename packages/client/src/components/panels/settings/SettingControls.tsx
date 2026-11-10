@@ -345,12 +345,15 @@ export function ConversationSoundSetting() {
             {localizeUi("settings.notifications.system.title")}
           </span>
         </div>
-        <ToggleSetting
+        <SettingsSwitch
           anchorId="settings-control-notifications-when-focused"
           label={localizeUi("settings.notifications.showWhenFocused")}
           checked={notificationsWhenFocused}
           onChange={setNotificationsWhenFocused}
           help={localizeUi("settings.notifications.showWhenFocused.help")}
+          labelPosition="start"
+          labelClassName="text-xs"
+          className="justify-between px-0 py-1.5"
         />
         <table className="mt-3 w-full table-fixed text-xs">
           <caption className="sr-only">{localizeUi("settings.notifications.system.title")}</caption>

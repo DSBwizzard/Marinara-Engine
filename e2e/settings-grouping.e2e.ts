@@ -212,7 +212,7 @@ test("Settings search focuses each field, including an anchor on the field itsel
     ["Google Fonts", "google-fonts", "input"],
     ["Background Blur", "background-blur", "input"],
     ["Conversation background image opacity", "conversation-background-image-opacity", "input"],
-    ["Speech-to-text microphone", "speech-to-text", "input"],
+    ["Speech-to-text", "speech-to-text", "input"],
   ] as const) {
     await search.fill(query);
     await search.press("Enter");
@@ -239,7 +239,7 @@ test("Global Search has one voice result and keeps inline toggles and Settings n
   await page.keyboard.press("Escape");
   await expect(voiceSetup).toBeHidden();
   for (const [query, id, oldId] of [
-    ["Speech-to-text microphone", "speech-to-text", "speechToTextEnabled"],
+    ["Speech-to-text", "speech-to-text", "speechToTextEnabled"],
     ["Music player", "music-player", "musicPlayerEnabled"],
     ["Play sounds when Marinara is focused", "notification-unfocused-only", "notificationSoundsOnlyWhenUnfocused"],
     ["Show notifications when Marinara is focused", "notifications-when-focused", "notificationsWhenFocused"],
