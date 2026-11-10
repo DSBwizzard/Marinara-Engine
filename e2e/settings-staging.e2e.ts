@@ -300,6 +300,17 @@ for (const permission of ["granted", "denied"] as const) {
     await headingHelp.click();
     await expect(page.getByText("Play a sound when a new chat message is received.", { exact: true })).toBeVisible();
     await headingHelp.press("Escape");
+    const sharedSound = pane.getByText("Shared by notification sounds on every device connected to this server.", {
+      exact: true,
+    });
+    await expect(sharedSound).toHaveCount(1);
+    await expect(pane.getByText("MP3, WAV, OGG, M4A/MP4, or WebM · up to 10 MB", { exact: true })).toBeVisible();
+    const customSoundHelp = sharedSound.locator("..").getByRole("button", { name: "Show help", exact: true });
+    await customSoundHelp.click();
+    await expect(
+      page.getByText("The sound that plays when you receive a message reply.", { exact: true }),
+    ).toBeVisible();
+    await customSoundHelp.press("Escape");
     const soundHelp = pane
       .locator("#settings-control-notification-unfocused-only")
       .getByRole("button", { name: "Show help", exact: true });
@@ -320,11 +331,11 @@ for (const permission of ["granted", "denied"] as const) {
     ).toBeVisible();
     await automaticHelp.press("Escape");
     const requestedHelp = table
-      .getByRole("rowheader", { name: /^Replies I requested/ })
+      .getByRole("rowheader", { name: /^Generation completions/ })
       .getByRole("button", { name: "Show help", exact: true });
     await requestedHelp.click();
     await expect(
-      page.getByText("Shows a notification when a reply you requested finishes.", { exact: true }),
+      page.getByText("Shows a notification when a generation you requested finishes.", { exact: true }),
     ).toBeVisible();
     await requestedHelp.press("Escape");
     if (permission === "denied" && (await page.evaluate(() => "Notification" in window))) {
@@ -427,7 +438,7 @@ test("System notifications share a positive focus setting and keep delivery swit
   const system = pane.getByRole("group", { name: "System Notifications", exact: true });
   const table = system.getByRole("table", { name: "System Notifications", exact: true });
   await expect(table.getByRole("columnheader")).toHaveText(["Notify me about", "Browser", "Android"]);
-  await expect(table.getByRole("rowheader")).toHaveText(["Automatic Conversation replies", "Replies I requested"]);
+  await expect(table.getByRole("rowheader")).toHaveText(["Automatic Conversation replies", "Generation completions"]);
   await expect(system.locator("#settings-control-notifications-when-focused + table")).toHaveCount(1);
   expect(
     await table.evaluate(
@@ -444,18 +455,35 @@ test("System notifications share a positive focus setting and keep delivery swit
     UI_PERSISTENCE.name,
   );
   const deliveries = [
-    ["browser-background-notifications", "Automatic reply browser notifications"],
-    ["mobile-background-notifications", "Automatic reply Android notifications"],
-    ["browser-generation-notifications", "Generation completion browser notifications"],
-    ["mobile-generation-notifications", "Generation completion Android notifications"],
+    [
+      "browser-background-notifications",
+      "Automatic reply browser notifications",
+      "Browser notifications enabled for autonomous messages.",
+    ],
+    [
+      "mobile-background-notifications",
+      "Automatic reply Android notifications",
+      "Android notifications enabled for autonomous messages.",
+    ],
+    [
+      "browser-generation-notifications",
+      "Generation completion browser notifications",
+      "Browser notifications enabled for generation completions.",
+    ],
+    [
+      "mobile-generation-notifications",
+      "Generation completion Android notifications",
+      "Android notifications enabled for generation completions.",
+    ],
   ] as const;
-  for (const [id, label] of deliveries) {
+  for (const [id, label, confirmation] of deliveries) {
     const row = table.locator(`#settings-control-${id}`);
     const control = row.getByRole("checkbox", { name: label, exact: true });
     await expect(control).not.toBeChecked();
     if (id === "mobile-generation-notifications") await control.press("Space");
     else await row.locator("label").click();
     await expect(control).toBeChecked();
+    await expect(page.getByText(confirmation, { exact: true })).toBeVisible();
   }
   await focusRow.getByText("Show notifications when Marinara is focused", { exact: true }).click();
   await expect(focused).toBeChecked();

@@ -407,7 +407,7 @@ export function ConversationSoundSetting() {
                     handleMobileNotificationToggle(
                       enabled,
                       setConversationMobileNotifications,
-                      "Mobile notifications enabled for autonomous messages.",
+                      "Android notifications enabled for autonomous messages.",
                     )
                   }
                   disabled={!nativeNotificationsAvailable}
@@ -446,7 +446,7 @@ export function ConversationSoundSetting() {
                     handleMobileNotificationToggle(
                       enabled,
                       setGenerationMobileNotifications,
-                      "Mobile notifications enabled for generation completions.",
+                      "Android notifications enabled for generation completions.",
                     )
                   }
                   disabled={!nativeNotificationsAvailable}
@@ -514,7 +514,10 @@ function CustomNotificationSoundSetting() {
       <div>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[0.6875rem] font-medium">{t("settings.notifications.customSound.label")}</span>
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-[0.6875rem] font-medium">
+              <span className="min-w-0">{t("settings.notifications.customSound.description")}</span>
+              <HelpTooltip text={t("settings.notifications.customSound.help")} />
+            </span>
             <span className="rounded-full bg-[var(--background)] px-1.5 py-0.5 text-[0.5625rem] text-[var(--muted-foreground)] ring-1 ring-[var(--border)]">
               {isLoading
                 ? t("settings.notifications.customSound.status.loading")
@@ -523,9 +526,6 @@ function CustomNotificationSoundSetting() {
                   : t("settings.notifications.customSound.status.default")}
             </span>
           </div>
-          <p className="mt-1 text-[0.625rem] leading-relaxed text-[var(--muted-foreground)]">
-            {t("settings.notifications.customSound.description")}
-          </p>
           <p className="mt-0.5 text-[0.5625rem] text-[var(--muted-foreground)]/80">
             {t("settings.notifications.customSound.formats")}
           </p>
