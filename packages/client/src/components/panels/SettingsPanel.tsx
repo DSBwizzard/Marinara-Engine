@@ -2452,12 +2452,18 @@ function GeneralSettings() {
         icon={<Bell size="0.875rem" />}
         {...getSettingsSectionAnchorProps("notifications")}
       >
-        <label
+        <div
           id={getSettingsControlAnchorId("notification-position")}
           className="mb-3 flex scroll-mt-3 flex-col gap-1.5 text-xs"
         >
-          <span>{localizeUi("settings.notifications.position.label")}</span>
+          <div className="flex items-center gap-1.5">
+            <label htmlFor="settings-notification-position">
+              {localizeUi("settings.notifications.position.label")}
+            </label>
+            <HelpTooltip text={localizeUi("settings.notifications.position.help")} />
+          </div>
           <select
+            id="settings-notification-position"
             value={notificationPosition}
             onChange={(event) => setNotificationPosition(event.target.value === "bottom" ? "bottom" : "top")}
             className="w-full rounded-lg bg-[var(--secondary)] px-3 py-2 ring-1 ring-[var(--border)]"
@@ -2465,8 +2471,7 @@ function GeneralSettings() {
             <option value="top">{localizeUi("settings.notifications.position.top")}</option>
             <option value="bottom">{localizeUi("settings.notifications.position.bottom")}</option>
           </select>
-          <span className="text-[var(--muted-foreground)]">{localizeUi("settings.notifications.position.help")}</span>
-        </label>
+        </div>
         <ConversationSoundSetting />
       </SettingsSection>
 

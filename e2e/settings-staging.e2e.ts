@@ -286,8 +286,20 @@ for (const permission of ["granted", "denied"] as const) {
     }
     await pane.getByRole("tab", { name: "General", exact: true }).click();
     await pane.locator("#settings-topic-notifications").click();
-    const soundHeading = pane.getByText("Message reply sounds", { exact: true }).locator("..");
-    await expect(soundHeading.getByRole("button")).toHaveCount(0);
+    const position = pane.locator("#settings-control-notification-position");
+    const positionCopy = "Choose where error messages and other notifications appear.";
+    await expect(position.getByText(positionCopy, { exact: true })).toHaveCount(0);
+    const positionHelp = position.getByRole("button", { name: "Show help", exact: true });
+    await positionHelp.click();
+    await expect(page.getByText(positionCopy, { exact: true })).toBeVisible();
+    await positionHelp.press("Escape");
+    await expect(page.getByText(positionCopy, { exact: true })).toBeHidden();
+    await expect(position.getByRole("combobox", { name: "Notification position", exact: true })).toBeVisible();
+    const soundHeading = pane.getByText("Message Reply Sounds", { exact: true }).locator("..");
+    const headingHelp = soundHeading.getByRole("button", { name: "Show help", exact: true });
+    await headingHelp.click();
+    await expect(page.getByText("Play a sound when a new chat message is received.", { exact: true })).toBeVisible();
+    await headingHelp.press("Escape");
     const soundHelp = pane
       .locator("#settings-control-notification-unfocused-only")
       .getByRole("button", { name: "Show help", exact: true });

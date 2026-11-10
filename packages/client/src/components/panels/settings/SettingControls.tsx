@@ -290,9 +290,10 @@ export function ConversationSoundSetting() {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-1.5">
+      <div className="mt-1 flex items-center gap-1.5">
         <Volume2 size="0.75rem" className="text-[var(--muted-foreground)]" />
         <span className="text-xs font-medium">{localizeUi("settings.notifications.sounds.title")}</span>
+        <HelpTooltip text={localizeUi("settings.notifications.sounds.description")} />
       </div>
       <ToggleSetting
         anchorId="settings-control-notification-conversation-sound"
