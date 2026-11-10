@@ -337,10 +337,17 @@ for (const storedUnfocusedOnly of [false, true]) {
         (name) => JSON.parse(localStorage.getItem(name)!).state.notificationSoundsOnlyWhenUnfocused,
         UI_PERSISTENCE.name,
       );
-    expect(await stored()).toBe(original);
-    await page.reload();
-    await page.locator("#settings-topic-notifications").click();
-    await expect(input).toBeChecked({ checked: !original });
+    await expect.poll(stored).toBe(original);
+    // A fresh page reads the save without this page's init script reseeding it.
+    const restored = await page.context().newPage();
+    await mockLoopbackAccess(restored);
+    await isolateSyncedUISettings(restored);
+    await restored.goto("/");
+    await restored.locator("#settings-topic-notifications").click();
+    await expect(restored.locator("#settings-control-notification-unfocused-only input")).toBeChecked({
+      checked: !original,
+    });
+    await restored.close();
     await page.keyboard.press("Control+k");
     const dialog = page.locator('[data-component="GlobalOmnibar"]');
     await dialog
@@ -352,7 +359,7 @@ for (const storedUnfocusedOnly of [false, true]) {
     await expect(quickToggle).toBeChecked({ checked: !original });
     await quickToggle.press("Space");
     await expect(quickToggle).toBeChecked({ checked: original });
-    expect(await stored()).toBe(storedUnfocusedOnly);
+    await expect.poll(stored).toBe(storedUnfocusedOnly);
     await dialog.getByRole("button", { name: "Close", exact: true }).click();
     await expect(input).toBeChecked({ checked: original });
   });
