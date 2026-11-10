@@ -45,9 +45,10 @@ export const OMNIBAR_SETTINGS_TOGGLE_BINDINGS: Readonly<Record<string, OmnibarSe
     get: (state) => state.speechToTextEnabled,
     set: (value) => useUIStore.getState().setSpeechToTextEnabled(value),
   },
+  // Keep the stored inverse preference for existing profiles.
   "notification-unfocused-only": {
-    get: (state) => state.notificationSoundsOnlyWhenUnfocused,
-    set: (value) => useUIStore.getState().setNotificationSoundsOnlyWhenUnfocused(value),
+    get: (state) => !state.notificationSoundsOnlyWhenUnfocused,
+    set: (value) => useUIStore.getState().setNotificationSoundsOnlyWhenUnfocused(!value),
   },
   "show-message-timestamps": {
     get: (state) => state.showTimestamps,

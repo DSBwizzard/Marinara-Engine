@@ -82,6 +82,8 @@ import {
   visibleOmnibarTryKinds,
 } from "../../packages/client/src/lib/omnibar-empty-state.js";
 import { OMNIBAR_SETTINGS_TOGGLE_BINDINGS } from "../../packages/client/src/lib/omnibar-settings-toggle-bindings.js";
+import { useUIStore } from "../../packages/client/src/stores/ui.store.js";
+import { shouldPlayNotificationPing } from "../../packages/client/src/lib/notification-sound.js";
 import {
   OMNIBAR_SETTINGS_SECTION_ID,
   SETTINGS_SEARCHABLE_CONTROLS,
@@ -4649,3 +4651,32 @@ assert.deepEqual(
   ]),
   [{ id: "chat", name: "Language", model: "fixture", isDefault: false, defaultForAgents: true }],
 );
+
+// The positive UI preserves the stored inverse flag and still allows sounds in the background.
+{
+  const binding = OMNIBAR_SETTINGS_TOGGLE_BINDINGS["notification-unfocused-only"]!;
+  const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, "document");
+  let focused = true;
+  const documentStub = { visibilityState: "visible", hasFocus: () => focused };
+  Object.defineProperty(globalThis, "document", { configurable: true, value: documentStub });
+  try {
+    for (const onlyWhenUnfocused of [false, true]) {
+      const allowFocused = binding.get({
+        ...useUIStore.getState(),
+        notificationSoundsOnlyWhenUnfocused: onlyWhenUnfocused,
+      });
+      assert.equal(allowFocused, !onlyWhenUnfocused);
+      focused = true;
+      documentStub.visibilityState = "visible";
+      assert.equal(shouldPlayNotificationPing({ onlyWhenUnfocused }), allowFocused);
+      focused = false;
+      assert.equal(shouldPlayNotificationPing({ onlyWhenUnfocused }), true);
+      focused = true;
+      documentStub.visibilityState = "hidden";
+      assert.equal(shouldPlayNotificationPing({ onlyWhenUnfocused }), true);
+    }
+  } finally {
+    if (documentDescriptor) Object.defineProperty(globalThis, "document", documentDescriptor);
+    else Reflect.deleteProperty(globalThis, "document");
+  }
+}

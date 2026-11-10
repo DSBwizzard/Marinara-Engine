@@ -93,7 +93,7 @@ for (const theme of ["dark", "light"] as const) {
   });
 }
 
-test("Documentation language help explains scope without changing the language", async ({ page }) => {
+test("Language and image settings use the requested wording and language grouping", async ({ page }, info) => {
   const writes: string[] = [];
   page.on("request", (request) => {
     if (request.url().includes("/api/docs/language") && request.method() !== "GET") writes.push(request.url());
@@ -106,18 +106,35 @@ test("Documentation language help explains scope without changing the language",
   const help = pane
     .locator("#settings-control-docs-language")
     .getByRole("button", { name: "Documentation language help" });
-  const copy = page.getByText(
-    "Sets the language of built-in guides on every device. Untranslated guides use English.",
-    {
-      exact: true,
-    },
-  );
+  const copy = page.getByText("Language for built-in guides and documentation.", {
+    exact: true,
+  });
   await help.focus();
   await expect(copy).toBeVisible();
   await help.press("Escape");
   await expect(copy).toBeHidden();
   await help.click();
   await expect(copy).toBeVisible();
+  await help.press("Escape");
+  const language = pane.locator("#settings-control-language");
+  await language.getByRole("button", { name: "Show help", exact: true }).click();
+  await expect(
+    page.getByText("Language that Marinara Engine uses. Does not affect chat messages or AI prompts.", { exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  const docs = pane.locator("#settings-control-docs-language");
+  expect(await docs.evaluate((element) => element.previousElementSibling?.id)).toBe("settings-control-language");
+  await expect(docs).toHaveCSS("border-top-width", "0px");
+  await expect(docs.getByText("Missing translations use English.", { exact: true })).toBeVisible();
+  await expect(pane.getByText("Missing translations use English.", { exact: true })).toHaveCount(1);
+  await expect(
+    pane.getByText("Downloads the selected pack for offline use. Missing translations use English.", { exact: true }),
+  ).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("language-group.png"), animations: "disabled" });
+  const images = pane.locator("#settings-control-load-remote-message-images");
+  await expect(images.getByText("Automatically load external images", { exact: true })).toBeVisible();
+  await images.getByRole("button", { name: "Show help", exact: true }).click();
+  await expect(page.getByText("Automatically loads external images in chat messages.", { exact: true })).toBeVisible();
   expect(writes).toEqual([]);
 });
 
@@ -269,16 +286,14 @@ for (const permission of ["granted", "denied"] as const) {
     }
     await pane.getByRole("tab", { name: "General", exact: true }).click();
     await pane.locator("#settings-topic-notifications").click();
+    const soundHeading = pane.getByText("Message reply sounds", { exact: true }).locator("..");
+    await expect(soundHeading.getByRole("button")).toHaveCount(0);
     const soundHelp = pane
-      .getByText("Notification Sounds", { exact: true })
-      .locator("..")
+      .locator("#settings-control-notification-unfocused-only")
       .getByRole("button", { name: "Show help", exact: true });
     await soundHelp.click();
     await expect(
-      page.getByText(
-        "Plays a sound when a reply arrives in the chat modes you enable below, including the chat you're viewing.",
-        { exact: true },
-      ),
+      page.getByText("Allows notification sounds when Marinara is your active window.", { exact: true }),
     ).toBeVisible();
     await soundHelp.press("Escape");
     const browser = pane.locator("#settings-control-browser-background-notifications");
@@ -300,5 +315,45 @@ for (const permission of ["granted", "denied"] as const) {
     expect(await checkbox.isChecked()).toBe(wasChecked);
     await browserHelp.press("Escape");
     await expect(pane).toBeVisible();
+  });
+}
+
+for (const storedUnfocusedOnly of [false, true]) {
+  test(`Focused reply sounds preserve stored behavior and agree with Search (stored ${storedUnfocusedOnly})`, async ({
+    page,
+  }, info) => {
+    await seedUIState(page, { notificationSoundsOnlyWhenUnfocused: storedUnfocusedOnly }, "merge");
+    await page.reload();
+    await page.locator("#settings-topic-notifications").click();
+    const row = page.locator("#settings-control-notification-unfocused-only");
+    const input = row.locator("input");
+    const original = !storedUnfocusedOnly;
+    await expect(input).toBeChecked({ checked: original });
+    await page.screenshot({ path: info.outputPath("message-reply-sounds.png"), animations: "disabled" });
+    await row.getByText("Play sounds when Marinara is focused", { exact: true }).click();
+    await expect(input).toBeChecked({ checked: !original });
+    const stored = () =>
+      page.evaluate(
+        (name) => JSON.parse(localStorage.getItem(name)!).state.notificationSoundsOnlyWhenUnfocused,
+        UI_PERSISTENCE.name,
+      );
+    expect(await stored()).toBe(original);
+    await page.reload();
+    await page.locator("#settings-topic-notifications").click();
+    await expect(input).toBeChecked({ checked: !original });
+    await page.keyboard.press("Control+k");
+    const dialog = page.locator('[data-component="GlobalOmnibar"]');
+    await dialog
+      .getByRole("searchbox", { name: "Search Marinara", exact: true })
+      .fill("Play sounds when Marinara is focused");
+    const quickToggle = dialog
+      .locator('[data-result-id="settings-control:notification-unfocused-only"]')
+      .getByRole("switch");
+    await expect(quickToggle).toBeChecked({ checked: !original });
+    await quickToggle.press("Space");
+    await expect(quickToggle).toBeChecked({ checked: original });
+    expect(await stored()).toBe(storedUnfocusedOnly);
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(input).toBeChecked({ checked: original });
   });
 }

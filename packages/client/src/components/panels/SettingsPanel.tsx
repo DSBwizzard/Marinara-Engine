@@ -2245,11 +2245,9 @@ function DocsLanguageSetting() {
           })}
         </p>
       ) : null}
-      {(pendingSwitch && selection !== "en") || active !== "en" ? (
-        <p className="text-[0.625rem] text-[var(--muted-foreground)]">
-          {localizeUi("settings.application.docsLanguage.fallbackNote")}
-        </p>
-      ) : null}
+      <p className="text-[0.625rem] text-[var(--muted-foreground)]">
+        {localizeUi("settings.application.docsLanguage.fallbackNote")}
+      </p>
       {needsDownload ? (
         <p className="text-[0.625rem] text-[var(--muted-foreground)]">
           {localizeUi("settings.application.docsLanguage.downloadNote")}
@@ -2401,9 +2399,10 @@ function GeneralSettings() {
         {...getSettingsSectionAnchorProps("application")}
       >
         <div className="flex flex-col gap-2.5">
-          <UILanguageSetting anchorId={getSettingsControlAnchorId("language")} />
-
-          <DocsLanguageSetting />
+          <div className="flex flex-col gap-2.5">
+            <UILanguageSetting anchorId={getSettingsControlAnchorId("language")} />
+            <DocsLanguageSetting />
+          </div>
 
           <ToggleSetting
             anchorId={getSettingsControlAnchorId("confirm-before-delete")}

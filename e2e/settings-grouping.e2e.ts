@@ -241,7 +241,7 @@ test("Global Search has one voice result and keeps inline toggles and Settings n
   for (const [query, id, oldId] of [
     ["Speech-to-text microphone", "speech-to-text", "speechToTextEnabled"],
     ["Music player", "music-player", "musicPlayerEnabled"],
-    ["Sounds only when unfocused", "notification-unfocused-only", "notificationSoundsOnlyWhenUnfocused"],
+    ["Play sounds when Marinara is focused", "notification-unfocused-only", "notificationSoundsOnlyWhenUnfocused"],
     ["Show message timestamps", "show-message-timestamps", "showTimestamps"],
     ["Show model name", "show-model-name", "showModelName"],
     ["Show token usage", "show-token-usage", "showTokenUsage"],
