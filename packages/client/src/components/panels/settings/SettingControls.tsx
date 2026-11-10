@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } from "react";
-import { Bell, BellRing, Loader2, Play, Trash2, Upload, Volume2 } from "lucide-react";
+import { Bell, Loader2, Play, Trash2, Upload, Volume2 } from "lucide-react";
 import { useTranslation, useTranslation as useUiTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useUIStore } from "../../../stores/ui.store";
@@ -291,140 +291,172 @@ export function ConversationSoundSetting() {
   };
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="mt-1 flex items-center gap-1.5">
-        <Volume2 size="0.75rem" className="text-[var(--muted-foreground)]" />
-        <span className="text-xs font-medium">{localizeUi("settings.notifications.sounds.title")}</span>
-        <HelpTooltip text={localizeUi("settings.notifications.sounds.description")} />
+    <div className="divide-y divide-[var(--mari-divider)]">
+      <div role="group" aria-labelledby="settings-reply-sounds-title" className="pb-3">
+        <div className="mb-2 flex items-center gap-1.5">
+          <Volume2 size="0.75rem" className="text-[var(--muted-foreground)]" />
+          <span id="settings-reply-sounds-title" className="text-xs font-medium">
+            {localizeUi("settings.notifications.sounds.title")}
+          </span>
+          <HelpTooltip text={localizeUi("settings.notifications.sounds.description")} />
+        </div>
+        <div className="divide-y divide-[var(--mari-divider)] [&>div]:py-2">
+          <ToggleSetting
+            anchorId="settings-control-notification-unfocused-only"
+            label={localizeUi("settings.notifications.whenFocused")}
+            checked={!notificationSoundsOnlyWhenUnfocused}
+            onChange={(enabled) => setNotificationSoundsOnlyWhenUnfocused(!enabled)}
+            help={localizeUi("settings.notifications.whenFocused.help")}
+          />
+          <ToggleSetting
+            anchorId="settings-control-notification-conversation-sound"
+            label={localizeUi("settings.notifications.conversationMode")}
+            checked={convoNotificationSound}
+            onChange={(v) => {
+              setConvoNotificationSound(v);
+              if (v) playNotificationPing();
+            }}
+          />
+          <ToggleSetting
+            anchorId="settings-control-notification-roleplay-sound"
+            label={localizeUi("settings.notifications.roleplayMode")}
+            checked={rpNotificationSound}
+            onChange={(v) => {
+              setRpNotificationSound(v);
+              if (v) playNotificationPing();
+            }}
+          />
+          <ToggleSetting
+            anchorId="settings-control-notification-game-sound"
+            label={localizeUi("settings.notifications.gameMode")}
+            checked={gameNotificationSound}
+            onChange={(v) => {
+              setGameNotificationSound(v);
+              if (v) playNotificationPing();
+            }}
+          />
+          <CustomNotificationSoundSetting />
+        </div>
       </div>
-      <ToggleSetting
-        anchorId="settings-control-notification-conversation-sound"
-        label={localizeUi("settings.notifications.conversationMode")}
-        checked={convoNotificationSound}
-        onChange={(v) => {
-          setConvoNotificationSound(v);
-          if (v) playNotificationPing();
-        }}
-      />
-      <ToggleSetting
-        anchorId="settings-control-notification-roleplay-sound"
-        label={localizeUi("settings.notifications.roleplayMode")}
-        checked={rpNotificationSound}
-        onChange={(v) => {
-          setRpNotificationSound(v);
-          if (v) playNotificationPing();
-        }}
-      />
-      <ToggleSetting
-        anchorId="settings-control-notification-game-sound"
-        label={localizeUi("settings.notifications.gameMode")}
-        checked={gameNotificationSound}
-        onChange={(v) => {
-          setGameNotificationSound(v);
-          if (v) playNotificationPing();
-        }}
-      />
-      <ToggleSetting
-        anchorId="settings-control-notification-unfocused-only"
-        label={localizeUi("settings.notifications.whenFocused")}
-        checked={!notificationSoundsOnlyWhenUnfocused}
-        onChange={(enabled) => setNotificationSoundsOnlyWhenUnfocused(!enabled)}
-        help={localizeUi("settings.notifications.whenFocused.help")}
-      />
-      <CustomNotificationSoundSetting />
-      <div className="mt-1 flex items-center gap-1.5">
-        <Bell size="0.75rem" className="text-[var(--muted-foreground)]" />
-        <span className="text-xs font-medium">{localizeUi("settings.notifications.automaticReplies.title")}</span>
-        <HelpTooltip text={localizeUi("settings.notifications.automaticReplies.help")} />
+      <div role="group" aria-labelledby="settings-system-notifications-title" className="pt-3">
+        <div className="mb-2 flex items-center gap-1.5">
+          <Bell size="0.75rem" className="text-[var(--muted-foreground)]" />
+          <span id="settings-system-notifications-title" className="text-xs font-medium">
+            {localizeUi("settings.notifications.system.title")}
+          </span>
+        </div>
+        <ToggleSetting
+          anchorId="settings-control-notifications-when-focused"
+          label={localizeUi("settings.notifications.showWhenFocused")}
+          checked={notificationsWhenFocused}
+          onChange={setNotificationsWhenFocused}
+          help={localizeUi("settings.notifications.showWhenFocused.help")}
+        />
+        <table className="mt-3 w-full table-fixed text-xs">
+          <caption className="sr-only">{localizeUi("settings.notifications.system.title")}</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="pb-2 text-left font-medium">
+                {localizeUi("settings.notifications.events.label")}
+              </th>
+              <th scope="col" className="w-16 pb-2 text-center font-medium">
+                <span className="inline-flex flex-wrap items-center justify-center gap-1">
+                  <span>{localizeUi("settings.notifications.browser")}</span>
+                  {browserNotificationHelp && <HelpTooltip text={localize(browserNotificationHelp)} />}
+                </span>
+              </th>
+              <th scope="col" className="w-16 pb-2 text-center font-medium">
+                <span className="inline-flex flex-wrap items-center justify-center gap-1">
+                  <span>{localizeUi("settings.notifications.android")}</span>
+                  {!nativeNotificationsAvailable && (
+                    <HelpTooltip text={localizeUi("settings.notifications.android.help")} />
+                  )}
+                </span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--mari-divider)]">
+            <tr>
+              <th scope="row" className="py-2 text-left font-normal">
+                <span className="flex items-center gap-1">
+                  <span className="min-w-0 break-words">{localizeUi("settings.notifications.events.automatic")}</span>
+                  <HelpTooltip text={localizeUi("settings.notifications.automaticReplies.help")} />
+                </span>
+              </th>
+              <td>
+                <SettingsSwitch
+                  anchorId="settings-control-browser-background-notifications"
+                  ariaLabel={localizeUi("settings.search.browserBackgroundNotifications.label")}
+                  checked={conversationBrowserNotifications && browserPermission === "granted"}
+                  onChange={(enabled) =>
+                    handleBrowserNotificationToggle(
+                      enabled,
+                      setConversationBrowserNotifications,
+                      "Browser notifications enabled for autonomous messages.",
+                    )
+                  }
+                  className="justify-center p-0 [&_label]:size-11 [&_label]:items-center [&_label]:justify-center"
+                />
+              </td>
+              <td>
+                <SettingsSwitch
+                  anchorId="settings-control-mobile-background-notifications"
+                  ariaLabel={localizeUi("settings.search.mobileBackgroundNotifications.label")}
+                  checked={conversationMobileNotifications && nativePermission === "granted"}
+                  onChange={(enabled) =>
+                    handleMobileNotificationToggle(
+                      enabled,
+                      setConversationMobileNotifications,
+                      "Mobile notifications enabled for autonomous messages.",
+                    )
+                  }
+                  disabled={!nativeNotificationsAvailable}
+                  className="justify-center p-0 [&_label]:size-11 [&_label]:items-center [&_label]:justify-center"
+                />
+              </td>
+            </tr>
+            <tr>
+              <th scope="row" className="py-2 text-left font-normal">
+                <span className="flex items-center gap-1">
+                  <span className="min-w-0 break-words">{localizeUi("settings.notifications.events.requested")}</span>
+                  <HelpTooltip text={localizeUi("settings.help.generationCompletionNotifications")} />
+                </span>
+              </th>
+              <td>
+                <SettingsSwitch
+                  anchorId="settings-control-browser-generation-notifications"
+                  ariaLabel={localizeUi("settings.search.browserGenerationNotifications.label")}
+                  checked={generationBrowserNotifications && browserPermission === "granted"}
+                  onChange={(enabled) =>
+                    handleBrowserNotificationToggle(
+                      enabled,
+                      setGenerationBrowserNotifications,
+                      "Browser notifications enabled for generation completions.",
+                    )
+                  }
+                  className="justify-center p-0 [&_label]:size-11 [&_label]:items-center [&_label]:justify-center"
+                />
+              </td>
+              <td>
+                <SettingsSwitch
+                  anchorId="settings-control-mobile-generation-notifications"
+                  ariaLabel={localizeUi("settings.search.mobileGenerationNotifications.label")}
+                  checked={generationMobileNotifications && nativePermission === "granted"}
+                  onChange={(enabled) =>
+                    handleMobileNotificationToggle(
+                      enabled,
+                      setGenerationMobileNotifications,
+                      "Mobile notifications enabled for generation completions.",
+                    )
+                  }
+                  disabled={!nativeNotificationsAvailable}
+                  className="justify-center p-0 [&_label]:size-11 [&_label]:items-center [&_label]:justify-center"
+                />
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-      <ToggleSetting
-        anchorId="settings-control-browser-background-notifications"
-        label={localizeUi("settings.notifications.showBrowser")}
-        checked={conversationBrowserNotifications && browserPermission === "granted"}
-        onChange={(enabled) =>
-          handleBrowserNotificationToggle(
-            enabled,
-            setConversationBrowserNotifications,
-            "Browser notifications enabled for autonomous messages.",
-          )
-        }
-        help={[
-          localizeUi("settings.notifications.browser.backgroundHelp"),
-          browserNotificationHelp && localize(browserNotificationHelp),
-        ]
-          .filter(Boolean)
-          .join(" ")}
-      />
-      <ToggleSetting
-        anchorId="settings-control-mobile-background-notifications"
-        label={localizeUi("settings.notifications.showAndroid")}
-        checked={conversationMobileNotifications && nativePermission === "granted"}
-        onChange={(enabled) =>
-          handleMobileNotificationToggle(
-            enabled,
-            setConversationMobileNotifications,
-            "Mobile notifications enabled for autonomous messages.",
-          )
-        }
-        disabled={!nativeNotificationsAvailable}
-        help={[
-          localizeUi("settings.notifications.mobileApp.backgroundHelp"),
-          !nativeNotificationsAvailable &&
-            localizeUi("ui.panels.conversationsoundsetting.availableInTheUpdatedMarinaraAndroidApkBrowserAnd"),
-        ]
-          .filter(Boolean)
-          .join(" ")}
-      />
-      <div className="mt-1 flex items-center gap-1.5">
-        <BellRing size="0.75rem" className="text-[var(--muted-foreground)]" />
-        <span className="text-xs font-medium">{localize("Generation Completion Notifications")}</span>
-        <HelpTooltip text={localizeUi("settings.help.generationCompletionNotifications")} />
-      </div>
-      <ToggleSetting
-        anchorId="settings-control-browser-generation-notifications"
-        label={localizeUi("settings.notifications.showBrowser")}
-        checked={generationBrowserNotifications && browserPermission === "granted"}
-        onChange={(enabled) =>
-          handleBrowserNotificationToggle(
-            enabled,
-            setGenerationBrowserNotifications,
-            "Browser notifications enabled for generation completions.",
-          )
-        }
-        help={[
-          localizeUi("settings.notifications.browser.generationHelp"),
-          browserNotificationHelp && localize(browserNotificationHelp),
-        ]
-          .filter(Boolean)
-          .join(" ")}
-      />
-      <ToggleSetting
-        anchorId="settings-control-mobile-generation-notifications"
-        label={localizeUi("settings.notifications.showAndroid")}
-        checked={generationMobileNotifications && nativePermission === "granted"}
-        onChange={(enabled) =>
-          handleMobileNotificationToggle(
-            enabled,
-            setGenerationMobileNotifications,
-            "Mobile notifications enabled for generation completions.",
-          )
-        }
-        disabled={!nativeNotificationsAvailable}
-        help={[
-          localizeUi("settings.notifications.mobileApp.generationHelp"),
-          !nativeNotificationsAvailable &&
-            localizeUi("ui.panels.conversationsoundsetting.availableInTheUpdatedMarinaraAndroidApkBrowserAnd"),
-        ]
-          .filter(Boolean)
-          .join(" ")}
-      />
-      <ToggleSetting
-        anchorId="settings-control-notifications-when-focused"
-        label={localizeUi("settings.notifications.showWhenFocused")}
-        checked={notificationsWhenFocused}
-        onChange={setNotificationsWhenFocused}
-        help={localizeUi("settings.notifications.showWhenFocused.help")}
-      />
     </div>
   );
 }

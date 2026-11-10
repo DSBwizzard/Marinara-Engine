@@ -308,21 +308,46 @@ for (const permission of ["granted", "denied"] as const) {
       page.getByText("Allows notification sounds when Marinara is your active window.", { exact: true }),
     ).toBeVisible();
     await soundHelp.press("Escape");
-    const browser = pane.locator("#settings-control-browser-background-notifications");
-    const checkbox = browser.locator("input[type=checkbox]");
+    const table = pane.getByRole("table", { name: "System Notifications", exact: true });
+    const checkbox = table.locator("#settings-control-browser-background-notifications input");
     const wasChecked = await checkbox.isChecked();
-    const browserHelp = browser.getByRole("button", { name: "Show help", exact: true });
-    await browserHelp.click();
+    const automaticHelp = table
+      .getByRole("rowheader", { name: /^Automatic Conversation replies/ })
+      .getByRole("button", { name: "Show help", exact: true });
+    await automaticHelp.click();
     await expect(
-      page.getByText("Shows a browser notification when an automatic Conversation reply arrives.", { exact: false }),
+      page.getByText("Shows a notification when an automatic Conversation reply arrives.", { exact: true }),
     ).toBeVisible();
+    await automaticHelp.press("Escape");
+    const requestedHelp = table
+      .getByRole("rowheader", { name: /^Replies I requested/ })
+      .getByRole("button", { name: "Show help", exact: true });
+    await requestedHelp.click();
+    await expect(
+      page.getByText("Shows a notification when a reply you requested finishes.", { exact: true }),
+    ).toBeVisible();
+    await requestedHelp.press("Escape");
     if (permission === "denied" && (await page.evaluate(() => "Notification" in window))) {
+      const browserHelp = table
+        .getByRole("columnheader", { name: /^Browser/ })
+        .getByRole("button", { name: "Show help", exact: true });
+      await browserHelp.click();
       await expect(
         page.getByText(/Browser notifications are blocked\. Reset this site's notification permission/),
       ).toBeVisible();
+      await browserHelp.press("Escape");
     }
+    const androidHelp = table
+      .getByRole("columnheader", { name: /^Android/ })
+      .getByRole("button", { name: "Show help", exact: true });
+    await expect(table.locator("#settings-control-mobile-background-notifications input")).toBeDisabled();
+    await expect(table.locator("#settings-control-mobile-generation-notifications input")).toBeDisabled();
+    await androidHelp.click();
+    await expect(
+      page.getByText("Requires the updated Android app. In a browser or PWA, use the Browser column.", { exact: true }),
+    ).toBeVisible();
+    await androidHelp.press("Escape");
     expect(await checkbox.isChecked()).toBe(wasChecked);
-    await browserHelp.press("Escape");
     await expect(pane).toBeVisible();
   });
 }
@@ -377,6 +402,7 @@ for (const storedUnfocusedOnly of [false, true]) {
 test("System notifications share a positive focus setting and keep delivery switches independent", async ({
   page,
 }, info) => {
+  if (info.project.name.startsWith("mobile")) await page.setViewportSize({ width: 320, height: 800 });
   await page.addInitScript(() => {
     Object.defineProperty(window, "Notification", {
       configurable: true,
@@ -396,10 +422,21 @@ test("System notifications share a positive focus setting and keep delivery swit
   await page.reload();
   const pane = page.locator(".mari-settings-panel-chrome");
   await pane.locator("#settings-topic-notifications").click();
-  await expect(pane.getByText("Automatic Reply Notifications", { exact: true })).toBeVisible();
-  const generationHeading = pane.getByText("Generation Completion Notifications", { exact: true });
-  await generationHeading.scrollIntoViewIfNeeded();
-  const focusRow = pane.locator("#settings-control-notifications-when-focused");
+  const sounds = pane.getByRole("group", { name: "Message Reply Sounds", exact: true });
+  await expect(sounds.locator("#settings-control-notification-unfocused-only")).toBeVisible();
+  const system = pane.getByRole("group", { name: "System Notifications", exact: true });
+  const table = system.getByRole("table", { name: "System Notifications", exact: true });
+  await expect(table.getByRole("columnheader")).toHaveText(["Notify me about", "Browser", "Android"]);
+  await expect(table.getByRole("rowheader")).toHaveText(["Automatic Conversation replies", "Replies I requested"]);
+  await expect(system.locator("#settings-control-notifications-when-focused + table")).toHaveCount(1);
+  expect(
+    await table.evaluate(
+      (element) =>
+        element.scrollWidth <= element.clientWidth &&
+        element.getBoundingClientRect().right <= element.parentElement!.getBoundingClientRect().right + 1,
+    ),
+  ).toBe(true);
+  const focusRow = system.locator("#settings-control-notifications-when-focused");
   const focused = focusRow.locator("input");
   await expect(focused).not.toBeChecked();
   const soundOnlyWhenUnfocused = await page.evaluate(
@@ -407,16 +444,18 @@ test("System notifications share a positive focus setting and keep delivery swit
     UI_PERSISTENCE.name,
   );
   const deliveries = [
-    ["browser-background-notifications", "Show browser notifications"],
-    ["mobile-background-notifications", "Show Android notifications"],
-    ["browser-generation-notifications", "Show browser notifications"],
-    ["mobile-generation-notifications", "Show Android notifications"],
+    ["browser-background-notifications", "Automatic reply browser notifications"],
+    ["mobile-background-notifications", "Automatic reply Android notifications"],
+    ["browser-generation-notifications", "Generation completion browser notifications"],
+    ["mobile-generation-notifications", "Generation completion Android notifications"],
   ] as const;
   for (const [id, label] of deliveries) {
-    const row = pane.locator(`#settings-control-${id}`);
-    await expect(row.locator("input")).not.toBeChecked();
-    await row.getByText(label, { exact: true }).click();
-    await expect(row.locator("input")).toBeChecked();
+    const row = table.locator(`#settings-control-${id}`);
+    const control = row.getByRole("checkbox", { name: label, exact: true });
+    await expect(control).not.toBeChecked();
+    if (id === "mobile-generation-notifications") await control.press("Space");
+    else await row.locator("label").click();
+    await expect(control).toBeChecked();
   }
   await focusRow.getByText("Show notifications when Marinara is focused", { exact: true }).click();
   await expect(focused).toBeChecked();
@@ -428,6 +467,7 @@ test("System notifications share a positive focus setting and keep delivery swit
       ),
     )
     .toBe(true);
+  await table.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("system-notifications.png"), animations: "disabled" });
   const restored = await page.context().newPage();
   await mockLoopbackAccess(restored);
