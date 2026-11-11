@@ -7107,7 +7107,7 @@
   "settings.controls.gameGeneration.label": "Game",
   "settings.controls.gameInstantText.help": "Shows each Game narration segment immediately, without gradually revealing its text. Also hides the narration speed control.",
   "settings.controls.gameInstantText.label": "Instantly reveal game text",
-  "settings.controls.gameMouseNavigation.help": "Scroll to review Game turns; click the background to advance. While reviewing, click the background or press Return to resume your reading position.",
+  "settings.controls.gameMouseNavigation.help": "Scroll up for earlier Game entries and down to go forward. Click the background to reveal text or advance. The on-screen Return button takes you back to where you left off.",
   "settings.controls.gameMouseNavigation.label": "Mouse-wheel + click navigation",
   "settings.controls.gameTextEffects.help": "Animates emphasized words, asides and text-effect tags.",
   "settings.controls.gameTextEffects.label": "Game text effects",
