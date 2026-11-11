@@ -747,7 +747,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     label: "Use solid colors for inline names",
     description: "Replace gradient name colors with the brightest solid color inline.",
     descriptionKey: "settings.search.disableInlineNameGradients.description",
-    aliases: ["gradient", "solid", "names", "readability"],
+    aliases: ["Force Solid Colors for Inline Names", "gradient", "solid", "names", "readability"],
     kind: "Toggle",
   },
   {
@@ -811,6 +811,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     description: "Review generated image and Gallery video prompts before sending.",
     descriptionKey: "settings.search.imagePromptReview.description",
     aliases: [
+      "Expose media prompts before sending",
       "image",
       "video",
       "media",
@@ -997,7 +998,14 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     label: "Reduce motion and effects",
     description: "Stop decorative animation, particles, and text reveal.",
     descriptionKey: "settings.search.reduceAmbientEffects.description",
-    aliases: ["reduced motion", "reduced effects", "animation", "particles", "effects"],
+    aliases: [
+      "Reduce Ambient Animations & Effects",
+      "reduced motion",
+      "reduced effects",
+      "animation",
+      "particles",
+      "effects",
+    ],
     keywords: ["reduced ambient effects", "less motion"],
     kind: "Toggle",
   },
@@ -1085,7 +1093,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     label: "Border and button color",
     description: "Set chat widget outlines and button icon colors.",
     descriptionKey: "settings.search.chatWidgetBorderColor.description",
-    aliases: ["widget", "window", "drawer", "color", "gradient"],
+    aliases: ["Border & Buttons Color", "widget", "window", "drawer", "color", "gradient"],
     kind: "Picker",
   },
   {
@@ -1157,7 +1165,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     label: "Use widget font in chat",
     description: "Use the selected widget font for chat messages, input boxes and controls.",
     descriptionKey: "settings.search.chatWidgetApplyFont.description",
-    aliases: ["widget", "message", "composer", "typography", "dottore", "mari"],
+    aliases: ["Apply preset font", "widget", "message", "composer", "typography", "dottore", "mari"],
     kind: "Toggle",
   },
   {
@@ -1167,7 +1175,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     label: "Use widget shape in chat",
     description: "Use widget shapes for chat boxes and controls. Conversation messages keep their own shape.",
     descriptionKey: "settings.search.chatWidgetApplyShape.description",
-    aliases: ["widget", "message", "composer", "rounded", "cut corner", "arched"],
+    aliases: ["Apply preset shape", "widget", "message", "composer", "rounded", "cut corner", "arched"],
     kind: "Toggle",
   },
   {
@@ -1177,7 +1185,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     label: "Use widget colors in chat",
     description: "Use widget colors and custom gradients for chat messages, input boxes and controls.",
     descriptionKey: "settings.search.chatWidgetApplyColors.description",
-    aliases: ["widget", "message", "composer", "gradient", "dottore", "mari"],
+    aliases: ["Apply preset colors", "widget", "message", "composer", "gradient", "dottore", "mari"],
     kind: "Toggle",
   },
   {
@@ -1263,7 +1271,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     description:
       "Keeps controls for alternate AI replies visible. Turn off to show them only after a reply is regenerated.",
     descriptionKey: "settings.controls.alwaysDisplaySwipeMenu.help",
-    aliases: ["conversation", "swipe", "regenerate", "arrows"],
+    aliases: ["Always display swipe menu", "conversation", "swipe", "regenerate", "arrows"],
     kind: "Toggle",
   },
   {
@@ -1274,7 +1282,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     description:
       "Keeps controls for alternate AI replies visible. Turn off to show them only after a reply is regenerated.",
     descriptionKey: "settings.controls.alwaysDisplaySwipeMenu.help",
-    aliases: ["roleplay", "swipe", "regenerate", "arrows"],
+    aliases: ["Always display swipe menu", "roleplay", "swipe", "regenerate", "arrows"],
     kind: "Toggle",
   },
   {
@@ -1477,7 +1485,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     label: "Simplify Roleplay effects",
     description: "Flatten costly Roleplay transparency, shadows, and scene overlays.",
     descriptionKey: "settings.search.roleplayReducedPaintEffects.description",
-    aliases: ["roleplay", "performance", "firefox", "slow", "paint", "effects"],
+    aliases: ["Reduced paint effects", "roleplay", "performance", "firefox", "slow", "paint", "effects"],
     keywords: ["performance mode", "low end gpu"],
     kind: "Toggle",
   },
@@ -1499,7 +1507,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     label: "Keep reasoning expanded",
     description: "Keep inline model reasoning expanded when the response starts.",
     descriptionKey: "settings.search.keepRoleplayThinkingExpanded.description",
-    aliases: ["roleplay", "reasoning", "thinking", "collapse", "expanded"],
+    aliases: ["Don't Collapse Thinking", "roleplay", "reasoning", "thinking", "collapse", "expanded"],
     kind: "Toggle",
   },
   {
@@ -1509,7 +1517,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     label: "Keep avatars in view",
     description: "Keep roleplay avatars visible while scrolling long messages.",
     descriptionKey: "settings.search.scrollableAvatars.description",
-    aliases: ["roleplay", "avatars", "sticky"],
+    aliases: ["Scrollable Avatars", "roleplay", "avatars", "sticky"],
     kind: "Toggle",
   },
   {
@@ -1519,7 +1527,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     label: "Cycle Narrator avatars",
     description: "Cycle Narrator avatars or show active characters together.",
     descriptionKey: "settings.search.narratorCyclingAvatars.description",
-    aliases: ["roleplay", "narrator", "avatars", "cycle", "group"],
+    aliases: ["Narrator's Cycling Avatars", "roleplay", "narrator", "avatars", "cycle", "group"],
     kind: "Toggle",
   },
   {
@@ -1529,7 +1537,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     label: "Color Narrator avatar borders",
     description: "Outline Narrator avatars in each character's name color.",
     descriptionKey: "settings.search.narratorAvatarBorders.description",
-    aliases: ["roleplay", "narrator", "avatars", "border", "outline", "group"],
+    aliases: ["Narrator's Avatar Borders", "roleplay", "narrator", "avatars", "border", "outline", "group"],
     keywords: ["name color", "portrait border", "glued side panel"],
     kind: "Toggle",
   },
@@ -1621,7 +1629,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     label: "Weather effects",
     description: "Show the story’s weather in Roleplay and Game. Requires the World State agent.",
     descriptionKey: "settings.search.weatherEffects.description",
-    aliases: ["weather", "rain", "snow", "fog"],
+    aliases: ["Dynamic weather effects", "weather", "rain", "snow", "fog"],
     keywords: ["rain effect", "snow effect", "weather animation"],
     kind: "Toggle",
   },
@@ -1738,7 +1746,15 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     label: "Show when older messages were left out",
     description: "Warn under a reply when the prompt budget left older messages out.",
     descriptionKey: "settings.search.showHistoryTrimNotice.description",
-    aliases: ["not sent", "trimmed", "dropped", "context", "long chat", "warning"],
+    aliases: [
+      'Show "older messages not sent" note',
+      "not sent",
+      "trimmed",
+      "dropped",
+      "context",
+      "long chat",
+      "warning",
+    ],
     kind: "Toggle",
   },
   {
@@ -1748,7 +1764,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     label: "Use drafts to guide replies",
     description: "Uses your unsent draft when you regenerate or request a character reply.",
     descriptionKey: "settings.search.guideGenerations.description",
-    aliases: ["guided", "regenerate", "swipes"],
+    aliases: ["Guide swipes/regens with chat input", "guided", "regenerate", "swipes"],
     kind: "Toggle",
   },
   {

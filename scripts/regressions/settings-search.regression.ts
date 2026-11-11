@@ -53,6 +53,9 @@ for (const [query, id] of [
   ["Google Fonts", "google-fonts"],
   ["Background Blur", "background-blur"],
   ["Conversation background image opacity", "conversation-background-image-opacity"],
+  ["Narrator's Avatar Borders", "narrator-avatar-borders"],
+  ["Expose media prompts before sending", "image-prompt-review"],
+  ["Reduced paint effects", "roleplay-reduced-paint-effects"],
 ] as const) {
   assert.deepEqual(controlIds(search(query)).slice(0, 1), [id], query + " opens its precise control");
 }
