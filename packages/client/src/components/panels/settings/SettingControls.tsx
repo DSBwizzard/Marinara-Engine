@@ -67,17 +67,6 @@ export function SettingsTopic({
   );
 }
 
-export function SettingsIntro({ children, overviewOnly = false }: { children: ReactNode; overviewOnly?: boolean }) {
-  const localize = useLocalizedUiText();
-  const focused = useContext(SettingsFocusContext);
-  if (overviewOnly && focused) return null;
-  return (
-    <p className="text-xs leading-relaxed text-[var(--marinara-chat-chrome-panel-muted)]">
-      {localizeStringNode(children, localize)}
-    </p>
-  );
-}
-
 export function SettingsSection({
   title,
   description,

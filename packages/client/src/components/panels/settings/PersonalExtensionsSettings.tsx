@@ -58,6 +58,7 @@ import {
 } from "../../../lib/personal-extension-import";
 import { downloadZipFile } from "../../../lib/download-zip";
 import { formatBytes } from "../../../lib/format";
+import { HelpTooltip } from "../../ui/HelpTooltip";
 import {
   getPersonalExtensionTraffic,
   subscribePersonalExtensionTraffic,
@@ -71,7 +72,6 @@ import {
   SETTINGS_COMPACT_PRIMARY_BUTTON_CLASS,
   SETTINGS_ICON_BUTTON_CLASS,
   SETTINGS_PRIMARY_FULL_BUTTON_CLASS,
-  SettingsIntro,
   SettingsSection,
 } from "./SettingControls";
 
@@ -227,12 +227,14 @@ export function ExtensionRevisionHistorySettings({ anchorId }: { anchorId?: stri
       title={t("settings.extensions.revisionHistory.title")}
       icon={<History size="0.875rem" />}
     >
-      <p className="text-xs text-[var(--muted-foreground)]">{t("settings.extensions.revisionHistory.description")}</p>
       <div
         id="settings-control-extension-revision-limit"
         className="flex scroll-mt-3 items-center justify-between gap-3 text-xs"
       >
-        <label htmlFor={limitId}>{t("settings.extensions.revisionHistory.limit")}</label>
+        <div className="flex items-center gap-1">
+          <label htmlFor={limitId}>{t("settings.extensions.revisionHistory.limit")}</label>
+          <HelpTooltip text={t("settings.extensions.revisionHistory.description")} />
+        </div>
         <select
           id={limitId}
           value={data?.limit ?? PERSONAL_EXTENSION_DEFAULT_REVISIONS}
@@ -259,15 +261,15 @@ export function ExtensionRevisionHistorySettings({ anchorId }: { anchorId?: stri
   );
 }
 
-export function PersonalExtensionsSettings({ showIntro = true }: { showIntro?: boolean }) {
-  return <ExtensionSettings showIntro={showIntro} mode="personal" />;
+export function PersonalExtensionsSettings() {
+  return <ExtensionSettings mode="personal" />;
 }
 
-export function ExternalExtensionsSettings({ showIntro = false }: { showIntro?: boolean }) {
-  return <ExtensionSettings showIntro={showIntro} mode="external" />;
+export function ExternalExtensionsSettings() {
+  return <ExtensionSettings mode="external" />;
 }
 
-function ExtensionSettings({ showIntro, mode }: { showIntro: boolean; mode: ExtensionSettingsMode }) {
+function ExtensionSettings({ mode }: { mode: ExtensionSettingsMode }) {
   const { t: localizeUi } = useUiTranslation();
   const { t } = useTranslation();
   const { data: allExtensions = [], isLoading, error } = usePersonalExtensions();
@@ -279,7 +281,6 @@ function ExtensionSettings({ showIntro, mode }: { showIntro: boolean; mode: Exte
     [allExtensions, mode],
   );
   const isExternal = mode === "external";
-  const emptyPersonal = !isExternal && !isLoading && !error && extensions.length === 0;
   const createExtension = useCreatePersonalExtension();
   const updateExtension = useUpdatePersonalExtension();
   const approveExtension = useApprovePersonalExtension();
@@ -949,21 +950,9 @@ function ExtensionSettings({ showIntro, mode }: { showIntro: boolean; mode: Exte
 
   return (
     <div className="flex flex-col gap-3">
-      {showIntro && !emptyPersonal && (
-        <SettingsIntro>
-          {isExternal ? t("settings.externalExtensions.intro") : t("settings.personalExtensions.empty.description")}
-        </SettingsIntro>
-      )}
       <SettingsSection
         title={
           isExternal ? t("settings.externalExtensions.title") : localizeUi("settings.sections.personalExtensions.title")
-        }
-        description={
-          isExternal
-            ? undefined
-            : showIntro || emptyPersonal
-              ? undefined
-              : t("settings.personalExtensions.empty.description")
         }
         icon={isExternal ? <ShieldAlert size="0.875rem" /> : <Code2 size="0.875rem" />}
         anchorId={isExternal ? "settings-section-external-extensions" : "settings-section-personal-extensions"}
@@ -1037,11 +1026,11 @@ function ExtensionSettings({ showIntro, mode }: { showIntro: boolean; mode: Exte
                   ? t("settings.externalExtensions.empty.title")
                   : localizeUi("ui.panels.extensionsettings.noPersonalExtensionsYet")}
               </div>
-              <p className="max-w-md text-[0.6875rem] leading-relaxed text-[var(--muted-foreground)]">
-                {isExternal
-                  ? t("settings.externalExtensions.empty.description")
-                  : t("settings.personalExtensions.empty.description")}
-              </p>
+              {!isExternal && (
+                <p className="max-w-md text-[0.6875rem] leading-relaxed text-[var(--muted-foreground)]">
+                  {t("settings.personalExtensions.empty.description")}
+                </p>
+              )}
             </div>
           ) : (
             <div className="flex flex-col gap-1.5">

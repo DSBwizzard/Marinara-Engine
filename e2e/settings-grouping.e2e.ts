@@ -36,6 +36,7 @@ test("Moved settings retain their controls and old section destinations", async 
   await pane.getByRole("tab", { name: "General", exact: true }).click();
   await pane.locator("#settings-topic-input-editing").click();
   await expect(pane.locator("#settings-control-game-middle-mouse-navigation")).toBeVisible();
+  await expect(pane.getByRole("checkbox", { name: "Double-click edits messages in Roleplay" })).toBeVisible();
   await expect(pane.locator("#settings-control-speech-to-text input")).not.toBeChecked();
   for (const [query, section, control] of [
     ["Quote style", "text-scale", "quote-style"],
@@ -90,8 +91,8 @@ test("Images and video remain configurable without Illustrator and prompt lists 
     await expect(pane.locator(`#settings-section-${id}`)).toBeVisible();
   await expect(pane.locator("#settings-control-image-background-size input").first()).toBeEnabled();
   const overrides = pane.locator("#settings-section-prompt-overrides");
-  await overrides.getByRole("button", { name: "Video Generation Prompt Overrides", exact: true }).click();
-  await overrides.getByRole("button", { name: "Image Generation Prompt Overrides", exact: true }).click();
+  await overrides.getByRole("button", { name: "Video prompt templates", exact: true }).click();
+  await overrides.getByRole("button", { name: "Image prompt templates", exact: true }).click();
   const lists = overrides.locator("select");
   await expect(lists).toHaveCount(2);
   await expect(lists.nth(0).locator("option")).toHaveText(["game.video"]);
@@ -166,6 +167,12 @@ test("Data keeps backup settings and storage cleanup confirmation", async ({ pag
   await pane.getByRole("tab", { name: "Data", exact: true }).click();
   await pane.locator("#settings-topic-backup-export").click();
   await expect(pane.getByLabel("Number of automatic backups kept")).toHaveValue("3");
+  const retentionHelp = pane
+    .locator("#settings-control-automatic-backups-kept")
+    .getByRole("button", { name: "Show help" });
+  await retentionHelp.click();
+  await expect(page.getByText("Keeps 1–9999 automatic backups. Manual backups are unaffected.")).toBeVisible();
+  await retentionHelp.press("Escape");
   await pane.getByRole("button", { name: "Weekly", exact: true }).click();
   await expect.poll(() => backup.frequency).toBe("weekly");
   await pane.getByRole("button", { name: "All settings", exact: true }).click();

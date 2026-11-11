@@ -191,7 +191,6 @@ import {
   SETTINGS_ICON_BUTTON_CLASS,
   SETTINGS_PRIMARY_BUTTON_CLASS,
   SETTINGS_PRIMARY_FULL_BUTTON_CLASS,
-  SettingsIntro,
   SettingsFocusContext,
   SettingsTopic,
   SettingsSection,
@@ -2563,7 +2562,6 @@ function OverallGenerationSettings() {
   return (
     <SettingsSection
       title={localizeUi("settings.sections.overallGenerations.title")}
-      description={localizeUi("settings.sections.overallGenerations.componentDescription")}
       icon={<WandSparkles size="0.875rem" />}
       {...getSettingsSectionAnchorProps("overall-generations")}
     >
@@ -2824,8 +2822,10 @@ function VideoGenerationSettings() {
                 />
               </div>
               <div className="mt-1 text-[0.625rem] text-[var(--muted-foreground)]">
-                {localizeUi("ui.panels.videogenerationsettings.secondsClampedFrom")} {VIDEO_SCENE_DURATION_MIN}{" "}
-                {localizeUi("ui.noodle.wizardfooter.to")} {VIDEO_SCENE_DURATION_MAX}.
+                {localizeUi("ui.panels.videogenerationsettings.durationRange", {
+                  min: VIDEO_SCENE_DURATION_MIN,
+                  max: VIDEO_SCENE_DURATION_MAX,
+                })}
               </div>
             </div>
             <div className="grid grid-cols-[minmax(0,4rem)_auto] items-center gap-1.5 sm:w-28">
@@ -2835,7 +2835,7 @@ function VideoGenerationSettings() {
                 max={VIDEO_SCENE_DURATION_MAX}
                 onCommit={handleSceneDurationChange}
                 className="min-w-0 rounded-md border border-[var(--border)] bg-[var(--secondary)] px-2 py-1 text-xs"
-                ariaLabel="Scene video fallback length in seconds"
+                ariaLabel={localizeUi("ui.panels.videogenerationsettings.sceneVideoLengthLabel")}
               />
               <span className="text-[0.625rem] text-[var(--muted-foreground)]">
                 {localizeUi("ui.noodle.stageprofileview.s")}
@@ -2904,10 +2904,11 @@ function VideoGenerationSettings() {
               </span>
             </label>
             <div className="mt-2 text-[0.625rem] text-[var(--muted-foreground)]">
-              {localizeUi("ui.panels.videogenerationsettings.callClipsAreClampedFrom")} {VIDEO_CALL_CLIP_DURATION_MIN}{" "}
-              {localizeUi("ui.noodle.wizardfooter.to")} {VIDEO_CALL_CLIP_DURATION_MAX}{" "}
-              {localizeUi("ui.panels.videogenerationsettings.seconds")}
-              {saveVideoSettings.isPending ? localizeUi("chat.settings.inlineEditor.saving") : ""}
+              {localizeUi("ui.panels.videogenerationsettings.durationRange", {
+                min: VIDEO_CALL_CLIP_DURATION_MIN,
+                max: VIDEO_CALL_CLIP_DURATION_MAX,
+              })}
+              {saveVideoSettings.isPending && <> · {localizeUi("chat.settings.inlineEditor.saving")}</>}
             </div>
           </div>
 
@@ -2925,9 +2926,10 @@ function VideoGenerationSettings() {
                 />
               </div>
               <div className="mt-1 text-[0.625rem] text-[var(--muted-foreground)]">
-                {localizeUi("ui.panels.videogenerationsettings.secondsClampedFrom")}{" "}
-                {VIDEO_ANIMATED_EXPRESSION_CLIP_DURATION_MIN} {localizeUi("ui.noodle.wizardfooter.to")}{" "}
-                {VIDEO_ANIMATED_EXPRESSION_CLIP_DURATION_MAX}.
+                {localizeUi("ui.panels.videogenerationsettings.durationRange", {
+                  min: VIDEO_ANIMATED_EXPRESSION_CLIP_DURATION_MIN,
+                  max: VIDEO_ANIMATED_EXPRESSION_CLIP_DURATION_MAX,
+                })}
               </div>
             </div>
             <div className="grid grid-cols-[minmax(0,4rem)_auto] items-center gap-1.5 sm:w-28">
@@ -3676,9 +3678,6 @@ function AppearanceSettings() {
               <label htmlFor="desktop-sidebar-width" className="text-xs font-medium">
                 {localizeUi("settings.appearance.sidebarWidth")}
               </label>
-              <span className="text-[0.625rem] text-[var(--muted-foreground)]">
-                {localizeUi("settings.appearance.sidebarWidthHelp")}
-              </span>
               <span className="flex min-w-0 items-center gap-2">
                 <input
                   id="desktop-sidebar-width"
@@ -3713,9 +3712,6 @@ function AppearanceSettings() {
               <div className="flex items-center gap-1.5">
                 <Paintbrush size="0.75rem" className="text-[var(--marinara-chat-chrome-button-text-active)]" />
                 <span className="text-xs font-medium">{localizeUi("ui.panels.appearancesettings.visualStyle")}</span>
-                <HelpTooltip
-                  text={localizeUi("ui.panels.appearancesettings.chooseHowTheEntireAppLooksMarinaraUsesA")}
-                />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {(
@@ -3723,12 +3719,12 @@ function AppearanceSettings() {
                     {
                       id: "default" as VisualTheme,
                       label: "Default (Marinara)",
-                      desc: "Y2K / retro aesthetic with glow effects",
+                      desc: "Retro layout with glow effects",
                     },
                     {
                       id: "sillytavern" as VisualTheme,
                       label: "SillyTavern",
-                      desc: "Classic SillyTavern look — clean & minimal",
+                      desc: "Classic SillyTavern layout",
                     },
                   ] as const
                 ).map((opt) => (
@@ -4045,7 +4041,7 @@ function AppearanceSettings() {
           </div>
         </SettingsSection>
         <div hidden={!!focused && focused !== "theme-library"}>
-          <ThemesSettings showIntro={false} />
+          <ThemesSettings />
         </div>
 
         <SettingsSection
@@ -4335,30 +4331,13 @@ function AppearanceSettings() {
           icon={<CloudRain size="0.875rem" />}
           {...getSettingsSectionAnchorProps("motion-backgrounds")}
         >
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center gap-1.5">
-                <CloudRain size="0.75rem" className="text-[var(--muted-foreground)]" />
-                <span className="text-xs font-medium">{localizeUi("ui.panels.appearancesettings.effects")}</span>
-                <HelpTooltip
-                  text={localizeUi(
-                    "ui.panels.appearancesettings.visualEffectsThatEnhanceTheRoleplayAtmosphereWeatherParticles",
-                  )}
-                />
-              </div>
-              <ToggleSetting
-                anchorId={getSettingsControlAnchorId("weather-effects")}
-                label={localizeUi("settings.controls.weatherEffects.label")}
-                checked={weatherEffects}
-                onChange={setWeatherEffects}
-              />
-              <p className="text-[0.625rem] text-[var(--muted-foreground)] pl-6">
-                {localizeUi("ui.panels.appearancesettings.showsAnimatedWeatherParticlesBasedOnInStoryWeather")}{" "}
-                <span className="font-medium">{localizeUi("ui.panels.appearancesettings.worldState")}</span>{" "}
-                {localizeUi("ui.panels.appearancesettings.agentToBeEnabledSoWeatherDataIsExtracted")}
-              </p>
-            </div>
-          </div>
+          <ToggleSetting
+            anchorId={getSettingsControlAnchorId("weather-effects")}
+            label={localizeUi("settings.controls.weatherEffects.label")}
+            help={localizeUi("settings.controls.weatherEffects.help")}
+            checked={weatherEffects}
+            onChange={setWeatherEffects}
+          />
         </SettingsSection>
 
         <SettingsSection
@@ -4602,7 +4581,7 @@ function AppearanceSettings() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
                   <Palette size="0.75rem" className="text-[var(--muted-foreground)]" />
-                  <span className="text-xs font-medium">{localizeUi("settings.sections.conversationTheme.title")}</span>
+                  <span className="text-xs font-medium">{localizeUi("settings.appearance.conversationGradient")}</span>
                   <HelpTooltip
                     text={localizeUi("ui.panels.appearancesettings.setABackgroundGradientForAllConversationModeChats")}
                   />
@@ -5350,7 +5329,7 @@ function AddonsSettings() {
   return (
     <div className="flex flex-col gap-3">
       <ExtensionRevisionHistorySettings {...getSettingsSectionAnchorProps("extension-history")} />
-      <PersonalExtensionsSettings showIntro={false} />
+      <PersonalExtensionsSettings />
       {extensionPolicy?.externalExtensionsEnabled && <ExternalExtensionsSettings />}
     </div>
   );
@@ -5358,7 +5337,7 @@ function AddonsSettings() {
 
 const THEME_PREVIEW_DEBOUNCE_MS = 300;
 
-function ThemesSettings({ showIntro = true }: { showIntro?: boolean } = {}) {
+function ThemesSettings() {
   const { t: localizeUi } = useUiTranslation();
   const { data: syncedThemes = [], isLoading } = useThemes();
   const createTheme = useCreateTheme();
@@ -5675,12 +5654,6 @@ function ThemesSettings({ showIntro = true }: { showIntro?: boolean } = {}) {
   // ── Theme List View ──
   return (
     <div className="flex flex-col gap-3">
-      {showIntro && (
-        <SettingsIntro overviewOnly>
-          {localizeUi("ui.panels.themessettings.createOrImportCustomCssThemesThemesSyncAcross")}
-        </SettingsIntro>
-      )}
-
       <SettingsSection
         title={localizeUi("settings.sections.themeLibrary.title")}
 
@@ -5688,8 +5661,8 @@ function ThemesSettings({ showIntro = true }: { showIntro?: boolean } = {}) {
         {...getSettingsSectionAnchorProps("theme-library")}
       >
         <div className="flex flex-col gap-3">
-          {/* Action buttons */}
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
+            <HelpTooltip text={localizeUi("ui.panels.themessettings.createOrImportCustomCssThemesThemesSyncAcross")} />
             <button type="button" onClick={openNewTheme} className={cn(SETTINGS_BUTTON_CLASS, "flex-1")}>
               <Plus size="0.75rem" />
               {localizeUi("ui.panels.themessettings.createTheme")}
@@ -6502,13 +6475,9 @@ function ImportSettings() {
 
   return (
     <div className="flex flex-col gap-3">
-      <SettingsIntro overviewOnly>
-        {localizeUi("ui.panels.importsettings.importDataFromMarinaraExportsSillytavernOrAssetFolders")}
-      </SettingsIntro>
-
       <SettingsSection
         title={localizeUi("settings.sections.profileMarinara.title")}
-        description={localizeUi("settings.sections.profileMarinara.description")}
+        description={localizeUi("ui.panels.importsettings.importDataFromMarinaraExportsSillytavernOrAssetFolders")}
         icon={<Download size="0.875rem" />}
         {...getSettingsSectionAnchorProps("profile-marinara")}
       >
@@ -6980,7 +6949,6 @@ function BackupExportSettings() {
               <ToggleSetting
                 anchorId={getSettingsControlAnchorId("automatic-backups")}
                 label={localizeUi("ui.panels.advancedsettings.automaticBackups")}
-                help={localizeUi("ui.panels.advancedsettings.automaticBackupsDescription")}
                 checked={automaticBackupQuery.data.enabled}
                 onChange={(enabled) => updateAutomaticBackup({ enabled })}
                 disabled={automaticBackupMutation.isPending}
@@ -7003,16 +6971,14 @@ function BackupExportSettings() {
                 id={getSettingsControlAnchorId("automatic-backups-kept")}
                 className="mt-2 grid scroll-mt-3 gap-2 border-t border-[var(--border)]/60 pt-2 sm:grid-cols-[minmax(0,1fr)_5.5rem] sm:items-center"
               >
-                <div className="min-w-0">
+                <div className="flex min-w-0 items-center gap-1">
                   <label
                     htmlFor="automatic-backup-retention-count"
                     className="text-[0.6875rem] font-medium text-[var(--foreground)]"
                   >
                     {localizeUi("ui.panels.advancedsettings.automaticBackupsKept")}
                   </label>
-                  <p className="mt-0.5 text-[0.625rem] leading-relaxed text-[var(--muted-foreground)]">
-                    {localizeUi("ui.panels.advancedsettings.automaticBackupsKeptDescription")}
-                  </p>
+                  <HelpTooltip text={localizeUi("ui.panels.advancedsettings.automaticBackupsKeptDescription")} />
                 </div>
                 <DraftNumberInput
                   id="automatic-backup-retention-count"
@@ -7026,19 +6992,21 @@ function BackupExportSettings() {
                   className="mari-chrome-field h-9 w-full px-2 text-right text-xs tabular-nums"
                 />
               </div>
-              <p className="mt-2 text-[0.625rem] leading-relaxed text-[var(--muted-foreground)]">
-                {automaticBackupQuery.data.lastError
-                  ? localizeUi("ui.panels.advancedsettings.automaticBackupErrorValue1", {
-                      value1: automaticBackupQuery.data.lastError,
-                    })
-                  : automaticBackupQuery.data.lastBackupAt
-                    ? localizeUi("ui.panels.advancedsettings.lastAutomaticBackupValue1", {
-                        value1: new Date(automaticBackupQuery.data.lastBackupAt).toLocaleString(),
+              {(automaticBackupQuery.data.lastError ||
+                automaticBackupQuery.data.lastBackupAt ||
+                automaticBackupQuery.data.enabled) && (
+                <p className="mt-2 text-[0.625rem] leading-relaxed text-[var(--muted-foreground)]">
+                  {automaticBackupQuery.data.lastError
+                    ? localizeUi("ui.panels.advancedsettings.automaticBackupErrorValue1", {
+                        value1: automaticBackupQuery.data.lastError,
                       })
-                    : automaticBackupQuery.data.enabled
-                      ? localizeUi("ui.panels.advancedsettings.automaticBackupWillBeCreatedShortly")
-                      : localizeUi("ui.panels.advancedsettings.automaticBackupsAreOff")}
-              </p>
+                    : automaticBackupQuery.data.lastBackupAt
+                      ? localizeUi("ui.panels.advancedsettings.lastAutomaticBackupValue1", {
+                          value1: new Date(automaticBackupQuery.data.lastBackupAt).toLocaleString(),
+                        })
+                      : localizeUi("ui.panels.advancedsettings.automaticBackupWillBeCreatedShortly")}
+                </p>
+              )}
               <div className="mt-2 flex items-start gap-1.5 rounded-md bg-[var(--background)]/45 px-2 py-1.5 text-[0.625rem] leading-relaxed text-[var(--muted-foreground)] ring-1 ring-[var(--border)]/60">
                 <FolderOpen size="0.75rem" className="mt-0.5 shrink-0 text-[var(--primary)]" aria-hidden="true" />
                 <p>{localizeUi("settings.transfer.automaticBackup.location")}</p>
@@ -7684,7 +7652,6 @@ function AdvancedSettings() {
 
       <SettingsSection
         title={localizeUi("settings.sections.features.title")}
-        description={localizeUi("settings.sections.features.description")}
         icon={<ToggleRight size="0.875rem" />}
         {...getSettingsSectionAnchorProps("features")}
       >
@@ -7929,11 +7896,10 @@ function AdvancedSettings() {
 
       <SettingsSection
         title={localizeUi("ui.panels.advancedsettings.supportDiagnostics")}
-        description={localizeUi("ui.panels.advancedsettings.supportDiagnosticsDescription")}
         icon={<LifeBuoy size="0.875rem" />}
         {...getSettingsSectionAnchorProps("support-diagnostics")}
       >
-        <SearchableSettingTarget controlId="copy-support-diagnostics">
+        <SearchableSettingTarget controlId="copy-support-diagnostics" className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => void handleCopySupportDiagnostics()}
@@ -7943,6 +7909,7 @@ function AdvancedSettings() {
             <Copy size="0.8125rem" />
             {localizeUi("ui.panels.advancedsettings.copySupportDiagnostics")}
           </button>
+          <HelpTooltip text={localizeUi("ui.panels.advancedsettings.supportDiagnosticsDescription")} />
         </SearchableSettingTarget>
       </SettingsSection>
 

@@ -575,9 +575,9 @@ test(
     await page.getByRole("tab", { name: "Appearance" }).click();
     await page.getByRole("button", { name: "All settings", exact: true }).click();
 
-    const cursorToggle = page.getByLabel("Custom Mouse Pointer");
+    const cursorToggle = page.getByLabel("Marinara mouse pointer");
     await expect(cursorToggle).toBeChecked();
-    await page.getByText("Custom Mouse Pointer", { exact: true }).click();
+    await page.getByText("Marinara mouse pointer", { exact: true }).click();
     await expect(cursorToggle).not.toBeChecked();
     await page.waitForTimeout(100);
 
@@ -590,7 +590,7 @@ test(
     expect(persistedCursorPreference).toBe(false);
 
     await page.reload();
-    await expect(page.getByLabel("Custom Mouse Pointer")).not.toBeChecked();
+    await expect(page.getByLabel("Marinara mouse pointer")).not.toBeChecked();
     await expect
       .poll(() => page.evaluate(() => document.documentElement.dataset.marinaraCustomCursor ?? null))
       .toBeNull();
@@ -6841,13 +6841,13 @@ for (const mode of ["conversation", "roleplay"] as const) {
       };
       const toggle = page
         .locator(`#settings-control-${mode}-always-display-swipe-menu`)
-        .getByLabel("Always display swipe menu", { exact: true });
+        .getByLabel("Always show swipe controls", { exact: true });
       const toggleLabel = page
         .locator(`#settings-control-${mode}-always-display-swipe-menu`)
-        .getByText("Always display swipe menu", { exact: true });
+        .getByText("Always show swipe controls", { exact: true });
       const otherToggle = page
         .locator(`#settings-control-${mode === "conversation" ? "roleplay" : "conversation"}-always-display-swipe-menu`)
-        .getByLabel("Always display swipe menu", { exact: true });
+        .getByLabel("Always show swipe controls", { exact: true });
       const expectOtherToggleChecked = () => expect(otherToggle).toBeChecked();
       await openAppearance();
       await expect(toggle).toBeChecked();
@@ -7866,12 +7866,12 @@ test("Roleplay can show streaming reasoning inline and control automatic collaps
     const showControl = page.locator("#settings-control-show-roleplay-thinking-in-messages");
 
     const keepControl = page.locator("#settings-control-keep-roleplay-thinking-expanded");
-    const showToggle = showControl.getByRole("checkbox", { name: "Show Thinking In Messages" });
-    const keepToggle = keepControl.getByRole("checkbox", { name: "Don't Collapse Thinking" });
+    const showToggle = showControl.getByRole("checkbox", { name: "Show reasoning in messages" });
+    const keepToggle = keepControl.getByRole("checkbox", { name: "Keep reasoning expanded" });
     await showControl.scrollIntoViewIfNeeded();
     await expect(showToggle).not.toBeChecked();
     await expect(keepToggle).toBeDisabled();
-    await showControl.getByText("Show Thinking In Messages", { exact: true }).click();
+    await showControl.getByText("Show reasoning in messages", { exact: true }).click();
     await expect(showToggle).toBeChecked();
     await expect(keepToggle).toBeEnabled();
 
@@ -7928,7 +7928,7 @@ test("Roleplay can show streaming reasoning inline and control automatic collaps
     await expect(liveMessage).toContainText("The visible response begins.");
     await updateLiveReasoningState(page, chat.id, "stop");
 
-    await keepControl.getByText("Don't Collapse Thinking", { exact: true }).click();
+    await keepControl.getByText("Keep reasoning expanded", { exact: true }).click();
     await expect(keepToggle).toBeChecked();
     await updateLiveReasoningState(page, chat.id, "start");
     await updateLiveReasoningState(page, chat.id, "append-thinking", "Reasoning that stays open.");
@@ -21871,10 +21871,10 @@ test("Roleplay reduced paint effects preserve semantic and custom styling", asyn
     await clickTopbarPanel(page, "settings");
     await page.getByRole("tab", { name: "Appearance" }).click();
     await page.getByRole("button", { name: "All settings", exact: true }).click();
-    const reducedPaintToggle = page.getByLabel("Reduced paint effects");
+    const reducedPaintToggle = page.getByLabel("Simplify Roleplay effects");
 
     await reducedPaintToggle.scrollIntoViewIfNeeded();
-    await page.getByText("Reduced paint effects", { exact: true }).click();
+    await page.getByText("Simplify Roleplay effects", { exact: true }).click();
     await expect(reducedPaintToggle).toBeChecked();
 
     await expect(surface).toHaveClass(/mari-rp-reduced-paint/);
