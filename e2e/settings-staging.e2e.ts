@@ -285,9 +285,9 @@ for (const permission of ["granted", "denied"] as const) {
         "Creates another AI response when you press Right Arrow or swipe left past the newest alternative. Requires intuitive swipe navigation.",
       ],
       [
-        "Mouse-wheel + click navigation",
+        "Mouse navigation in Game mode",
         "game-middle-mouse-navigation",
-        "Scroll up for earlier Game entries and down to go forward. Click the background to reveal text or advance. The on-screen Return button takes you back to where you left off.",
+        "Scroll through past narration. Clicking the scene background works like Reveal or Next. The on-screen Return button jumps back to your place in the latest narration.",
       ],
       [
         "Up arrow edits last message",

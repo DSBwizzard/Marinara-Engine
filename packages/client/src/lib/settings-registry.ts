@@ -766,10 +766,10 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     id: "game-middle-mouse-navigation",
     sectionId: "input-editing",
     labelKey: "settings.controls.gameMouseNavigation.label",
-    label: "Mouse-wheel + click navigation",
+    label: "Mouse navigation in Game mode",
     description: "Navigate Game mode with mouse wheel and background clicks.",
     descriptionKey: "settings.search.gameMiddleMouseNavigation.description",
-    aliases: ["middle mouse", "scroll", "game navigation"],
+    aliases: ["middle mouse", "scroll", "game navigation", "mouse-wheel + click navigation"],
     kind: "Toggle",
   },
   {
