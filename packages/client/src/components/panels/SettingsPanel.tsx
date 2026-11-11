@@ -2002,13 +2002,7 @@ function CustomQuickRepliesManager() {
           {localize("Add")}
         </button>
       </div>
-      {customQuickReplies.length === 0 ? (
-        <p className="px-1 pb-1 text-[0.65rem] leading-tight text-[var(--muted-foreground)]">
-          {localize(
-            "Add buttons that send a fixed message, macro, or slash command from the quick replies menu beside Send.",
-          )}
-        </p>
-      ) : (
+      {customQuickReplies.length > 0 && (
         <div className="grid min-w-0 max-w-full gap-1.5">
           {customQuickReplies.map((entry) => (
             <div

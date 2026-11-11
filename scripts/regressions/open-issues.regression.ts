@@ -5690,8 +5690,13 @@ assert.match(
 );
 assert.match(
   mariChatHistoryActionsSource,
-  /handleDeleteProfessorChat[\s\S]{0,500}showConfirmDialog/u,
-  "Deleting one Professor Mari chat must use the app confirmation dialog",
+  /handleDeleteProfessorChat = useCallback\([\s\S]{0,500}await confirmItemDelete\(/u,
+  "Deleting one Professor Mari chat must respect Confirm before deleting",
+);
+assert.match(
+  mariChatHistoryActionsSource,
+  /handleBulkDeleteProfessorChats = useCallback\([\s\S]{0,500}await showConfirmDialog\(/u,
+  "Deleting selected Professor Mari chats must always require confirmation",
 );
 // Every step row, failed ones included, opens to technical details with the tool's output (slice 72
 // moved the details into one `technicalDetails` helper that every step row renders).

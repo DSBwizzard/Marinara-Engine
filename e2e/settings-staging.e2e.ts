@@ -566,6 +566,15 @@ test("Quick replies use standard switches and keep the custom reply editor", asy
   await expect(actions).toBeHidden();
   await enabled.press("Space");
   await expect(actions).toBeVisible();
+  const help = master.getByRole("button", { name: "Show help", exact: true });
+  const helperCopy = page.getByText(
+    "Add buttons that send a fixed message, macro, or slash command from the quick replies menu beside Send.",
+    { exact: true },
+  );
+  await expect(helperCopy).toHaveCount(0);
+  await help.click();
+  await expect(helperCopy).toBeVisible();
+  await help.press("Escape");
 
   const switches = ["Post only", "Guide reply", "Impersonate"].map((name) =>
     actions.getByRole("checkbox", { name, exact: true }),

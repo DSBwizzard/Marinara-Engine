@@ -7313,7 +7313,7 @@
   "settings.help.generationCompletionNotifications": "Shows a notification when a generation you requested finishes.",
   "settings.help.messagesPerPage": "Sets how many recent messages a chat loads at once. Use Load More for older messages, or 0 to load everything.",
   "settings.help.panelBackground": "Colors the Tracker Panel background. Accepts CSS colors and gradients.",
-  "settings.help.quickReplies": "Adds actions beside Send to post your draft without a reply, guide the AI, or let the AI write as you.",
+  "settings.help.quickReplies": "Add buttons that send a fixed message, macro, or slash command from the quick replies menu beside Send.",
   "settings.help.quoteStyle": "Changes the quotation marks in chat inputs and displayed AI messages to the selected style.",
   "settings.help.streamingSpeed": "Controls how quickly generated text appears. Lower values reveal text more slowly.",
   "settings.help.textOutlineColor": "Colors the outline around chat text. Requires an outline width above 0.",
