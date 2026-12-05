@@ -4382,6 +4382,9 @@ function AppearanceSettings() {
           </div>
         </div>
       </SettingsSection>
+      <SettingsTopic sectionId="roleplay-tracker" className="flex scroll-mt-3 flex-col gap-3">
+        <TrackerPanelAppearanceDrawer />
+      </SettingsTopic>
       <SettingsSection
         title={localizeUi("settings.sections.conversationDisplay.title")}
         icon={<MessageCircle size="0.875rem" />}
@@ -4600,9 +4603,6 @@ function AppearanceSettings() {
           </SearchableSettingTarget>
         </div>
       </SettingsSection>
-      <SettingsTopic sectionId="roleplay-tracker" className="flex scroll-mt-3 flex-col gap-3">
-        <TrackerPanelAppearanceDrawer />
-      </SettingsTopic>
       <SettingsSection
         title={localizeUi("settings.sections.roleplayMessages.title")}
         icon={<Image size="0.875rem" />}
