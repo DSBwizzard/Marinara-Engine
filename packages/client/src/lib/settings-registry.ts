@@ -1710,7 +1710,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
   },
   {
     id: "restart-server",
-    sectionId: "admin-access",
+    sectionId: "updates",
     labelKey: "settings.serverRestart.action",
     label: "Restart Server",
     description: "Restart the server; active generations stop.",
@@ -1755,7 +1755,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
     sectionId: "message-tools",
     labelKey: "settings.controls.showTimestamps.label",
     label: "Show message timestamps",
-    description: "Display date and time on chat messages.",
+    description: "Shows message times in Conversation and Classic Roleplay. Grouped messages share a time.",
     descriptionKey: "settings.search.showMessageTimestamps.description",
     aliases: ["time", "date", "metadata"],
     kind: "Toggle",
@@ -1843,7 +1843,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
   },
   {
     id: "debug-mode",
-    sectionId: "message-tools",
+    sectionId: "support-diagnostics",
     labelKey: "settings.controls.debugMode.label",
     label: "Debug mode",
     description: "Log model payloads in the server console.",
@@ -1853,7 +1853,7 @@ export const SETTINGS_SEARCHABLE_CONTROLS: readonly SettingsSearchableControlMet
   },
   {
     id: "tap-timings",
-    sectionId: "message-tools",
+    sectionId: "support-diagnostics",
     labelKey: "settings.controls.tapTimings.label",
     label: "Show tap timings",
     description: "Show how long each tap or click takes on this device, to find what feels slow.",
