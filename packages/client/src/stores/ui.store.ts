@@ -782,6 +782,7 @@ export interface UIState {
   trackerPanelCollapsedSections: TrackerPanelCollapsedSections;
   trackerPanelSectionOrder: TrackerPanelSectionOrder;
   settingsTab: string;
+  settingsShowAll: boolean;
   /** A page of the Connections panel ("device:local-model", ...) that a button elsewhere asked to open. Not saved. */
   connectionsPanelPage: string | null;
   /** Transient control id that the Settings panel should reveal and focus. */
@@ -1469,6 +1470,7 @@ export interface UIState {
   closeRightPanel: () => void;
   toggleRightPanel: (panel: Panel) => void;
   setSettingsTab: (tab: string) => void;
+  setSettingsShowAll: (showAll: boolean) => void;
   setActiveEditorField: (field: { id: string; label: string } | null) => void;
   setMariFieldDraft: (draft: UIState["mariFieldDraft"]) => void;
   revealMariField: (entityId: string, path: string, options?: { scroll?: boolean }) => void;
@@ -2559,6 +2561,7 @@ export function pickPersistedUIState(current: UIState) {
     rightPanel: state.rightPanel,
     sidebarSide: state.sidebarSide,
     settingsTab: state.settingsTab,
+    settingsShowAll: state.settingsShowAll,
     characterDetailId: state.characterDetailId,
     lorebookDetailId: state.lorebookDetailId,
     presetDetailId: state.presetDetailId,
@@ -2864,6 +2867,7 @@ export const useUIStore = create<UIState>()(
         trackerPanelCollapsedSections: {},
         trackerPanelSectionOrder: [...TRACKER_DATA_PANEL_SECTIONS],
         settingsTab: "general",
+        settingsShowAll: false,
         connectionsPanelPage: null,
         activeEditorField: null,
         connectionTestFailures: {},
@@ -3336,6 +3340,7 @@ export const useUIStore = create<UIState>()(
           }),
 
         setSettingsTab: (tab) => set({ settingsTab: tab }),
+        setSettingsShowAll: (showAll) => set({ settingsShowAll: showAll }),
         setActiveEditorField: (field) => set({ activeEditorField: field }),
         setMariFieldDraft: (draft) => set({ mariFieldDraft: draft }),
         revealMariField: (entityId, path, options) => set({ mariRevealField: { entityId, path, ...options } }),
@@ -5037,6 +5042,7 @@ export const useUIStore = create<UIState>()(
         return {
           ...currentState,
           ...persisted,
+          settingsShowAll: persisted.settingsShowAll === true,
           mariFloating: persisted.mariFloating === true,
           mariFloatRect: normalizeMariFloatRect(persisted.mariFloatRect),
           mariFloatZone: isMariFloatZone(persisted.mariFloatZone) ? persisted.mariFloatZone : null,
